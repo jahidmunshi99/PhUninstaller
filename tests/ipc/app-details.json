@@ -1,0 +1,9 @@
+{
+  "id": "00000000-0000-0000-0000-000000000000",
+  "source": "windowsRegistry",
+  "identifier": "Example",
+  "location": null,
+  "isLocationRecorded": false,
+  "signature": { "kind": "signed", "by": "Example Ltd" },
+  "state": "notRunning"
+}

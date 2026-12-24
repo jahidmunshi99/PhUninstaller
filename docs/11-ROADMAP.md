@@ -23,19 +23,21 @@ Each phase starts and ends with the owner's approval. Nothing that removes files
 
 The other questions in [decisions](decisions/README.md) stay open. The proposals are used until the owner says otherwise.
 
-## Phase 1: foundation (now)
+## Phase 1: foundation (done)
 
 - [x] Workspace, app window, side bar, settings, theme, English text file
 - [x] Command and job structure with schemas on both sides
 - [x] CI for Windows, macOS and Linux
 - [x] Designs of Applications, Review, Result and History, in `app/designs/`
-- [ ] A person has started the test build on Windows 11 and on a Mac
+- [x] The owner has tried the test builds and reported on 2026-12-24 that everything is fine
 - [x] The owner approved the designs on 2026-12-24
 - [ ] The owner has chosen the icon. The one in the test builds is a placeholder
 
 **Ends when:** an installer from CI starts on a clean Windows 11 and a clean Mac, and the owner approves the designs.
 
-## Phase 2: app list, read-only
+## Phase 2: app list, read-only (now)
+
+Approved by the owner on 2026-12-24.
 
 - APP-01 to APP-05, SET-03, `phu list`, `phu info`
 

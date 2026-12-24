@@ -1,0 +1,18 @@
+[
+  {
+    "type": "app",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "name": "Example",
+    "publisher": "Example Ltd",
+    "version": "1.0",
+    "installed": "2026-12-24",
+    "scope": "allUsers"
+  },
+  {
+    "type": "update",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "size": { "kind": "known", "bytes": 100 }
+  },
+  { "type": "place", "place": "storePackages", "hidden": 3, "unreadable": 1 },
+  { "type": "placeFailed", "place": "registryAllUsers" }
+]

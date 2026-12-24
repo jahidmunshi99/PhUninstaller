@@ -8,11 +8,11 @@ These rules apply to every AI agent that works in this repository. Claude Code r
 - **Type:** desktop uninstaller and leftover cleaner
 - **Platforms:** Windows 11 x64 and macOS 15+ in 1.0, Linux later
 - **License:** MIT
-- **Current phase:** 1, foundation (approved by the owner on 2026-12-24). See [docs/11-ROADMAP.md](docs/11-ROADMAP.md)
+- **Current phase:** 2, app list, read-only (approved by the owner on 2026-12-24). See [docs/11-ROADMAP.md](docs/11-ROADMAP.md)
 
 ## Phase gate
 
-Do not start a phase without the owner's approval. Phase 1 builds no scanning and removes nothing. When a phase starts or ends, update the line above and the roadmap.
+Do not start a phase without the owner's approval. Phase 2 only reads: nothing in it may change a file, a registry key or a setting of the system. When a phase starts or ends, update the line above and the roadmap.
 
 ## Technology
 

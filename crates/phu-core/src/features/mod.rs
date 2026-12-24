@@ -1,4 +1,6 @@
-//! The list of features. Each one gets its own folder here when it is built.
+//! The list of features. Each one gets its own module here when it is built.
+
+pub mod apps;
 
 use serde::{Deserialize, Serialize};
 
@@ -46,7 +48,11 @@ pub struct Feature {
 
 /// Every feature, in the order of the side bar.
 pub const FEATURES: [Feature; 7] = [
-    planned(FeatureId::Apps),
+    // Preview: it lists apps, and uninstalling them follows in Phase 4.
+    Feature {
+        id: FeatureId::Apps,
+        stage: Stage::Preview,
+    },
     planned(FeatureId::Leftovers),
     planned(FeatureId::Cleanup),
     planned(FeatureId::Startup),

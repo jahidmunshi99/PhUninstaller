@@ -5,8 +5,11 @@ pub mod commands;
 pub mod logging;
 
 use std::error::Error;
+use std::sync::Arc;
 
+use phu_core::features::apps::Apps;
 use phu_core::jobs::Jobs;
+use phu_core::platform::Platform;
 use phu_core::settings::SettingsStore;
 use phu_platform::AppFolders;
 use tauri::webview::NewWindowResponse;
@@ -34,7 +37,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         }
     };
 
-    with_commands(tauri::Builder::default(), store)
+    with_commands(tauri::Builder::default(), store, phu_platform::current())
         .setup(move |app| {
             open_window(app.handle(), theme)?;
             Ok(())
@@ -70,21 +73,32 @@ fn context<R: tauri::Runtime>() -> tauri::Context<R> {
 fn with_commands<R: tauri::Runtime>(
     builder: tauri::Builder<R>,
     store: SettingsStore,
+    platform: Arc<dyn Platform>,
 ) -> tauri::Builder<R> {
     builder
         .manage(store)
         .manage(Jobs::default())
+        .manage(Arc::new(Apps::new(Arc::clone(&platform))))
+        .manage(platform)
         .invoke_handler(tauri::generate_handler![
+            commands::apps::apps_details,
+            commands::apps::apps_show_folder,
             commands::info::app_info,
             commands::jobs::job_cancel,
             commands::jobs::job_start,
             commands::settings::settings_get,
             commands::settings::settings_set,
+            commands::system::system_access,
+            commands::system::system_open,
         ])
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
+    use phu_core::model::app::Scope;
+    use phu_platform::fake::{self, FakePlatform};
     use serde_json::{Value, json};
     use tauri::ipc::{CallbackFn, InvokeBody};
     use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
@@ -102,7 +116,12 @@ mod tests {
     impl TestApp {
         fn new() -> Self {
             let folder = tempfile::tempdir().unwrap();
-            let app = with_commands(mock_builder(), SettingsStore::new(folder.path()))
+            let platform = FakePlatform {
+                all_users: vec![fake::app("Example", Scope::AllUsers, None)],
+                ..FakePlatform::default()
+            };
+            let store = SettingsStore::new(folder.path());
+            let app = with_commands(mock_builder(), store, Arc::new(platform))
                 .build(context())
                 .unwrap();
             let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
@@ -188,10 +207,52 @@ mod tests {
         let error = TestApp::new()
             .call(
                 "job_start",
-                json!({ "feature": "apps", "events": "__CHANNEL__:1" }),
+                json!({ "feature": "updates", "events": "__CHANNEL__:1" }),
             )
             .unwrap_err();
         assert_eq!(error, example("error"));
+    }
+
+    #[test]
+    fn a_question_needs_an_app_of_the_list() {
+        let app = TestApp::new();
+        let id = fake::app("Example", Scope::AllUsers, None).id;
+        let ask = |command: &str| app.call(command, json!({ "appId": id }));
+        assert_eq!(ask("apps_details").unwrap_err()["code"], "APP_NOT_FOUND");
+
+        let start = json!({ "feature": "apps", "events": "__CHANNEL__:1" });
+        assert!(app.call("job_start", start).unwrap().is_string());
+        // The list is there a moment after the start.
+        let end = Instant::now() + Duration::from_secs(20);
+        let details = loop {
+            match ask("apps_details") {
+                Ok(details) => break details,
+                Err(error) => assert!(Instant::now() < end, "{error}"),
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        let mut expected = example("app-details");
+        expected["id"] = json!(id);
+        assert_eq!(details, expected);
+        assert_eq!(ask("apps_show_folder").unwrap_err()["code"], "OPEN_FAILED");
+        let path = json!({ "appId": "C:\\Windows" });
+        let refused = app.call("apps_show_folder", path).unwrap_err();
+        assert_eq!(refused["code"], "APP_NOT_FOUND");
+    }
+
+    #[test]
+    fn only_known_settings_pages_can_be_opened() {
+        let app = TestApp::new();
+        assert_eq!(
+            app.call("system_access", json!({})),
+            Ok(json!({ "fullDiskAccess": "notNeeded" }))
+        );
+        let open = |page: &str| {
+            app.call("system_open", json!({ "page": page }))
+                .unwrap_err()
+        };
+        assert_eq!(open("fullDiskAccess")["code"], "OPEN_FAILED");
+        assert!(open("https://example.com").get("code").is_none());
     }
 
     #[test]

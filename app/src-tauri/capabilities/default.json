@@ -5,9 +5,13 @@
   "windows": ["main"],
   "permissions": [
     "allow-app-info",
+    "allow-apps-details",
+    "allow-apps-show-folder",
     "allow-job-cancel",
     "allow-job-start",
     "allow-settings-get",
-    "allow-settings-set"
+    "allow-settings-set",
+    "allow-system-access",
+    "allow-system-open"
   ]
 }

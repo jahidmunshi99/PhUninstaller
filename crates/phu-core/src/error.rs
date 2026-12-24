@@ -10,6 +10,12 @@ pub enum ErrorCode {
     FeatureUnavailable,
     /// No running job has this id.
     JobNotFound,
+    /// The system did not let us read the installed apps.
+    AppsUnreadable,
+    /// The last list has no app with this id.
+    AppNotFound,
+    /// The file manager or a settings page did not open.
+    OpenFailed,
     /// The settings file exists but could not be read.
     SettingsUnreadable,
     /// The settings could not be written. The old file is still there.

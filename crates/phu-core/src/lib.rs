@@ -4,4 +4,7 @@
 pub mod error;
 pub mod features;
 pub mod jobs;
+pub mod measure;
+pub mod model;
+pub mod platform;
 pub mod settings;

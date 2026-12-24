@@ -62,8 +62,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
-      - run: cargo clippy --locked -p phu-core -p phu-platform --all-targets -- -D warnings
-      - run: cargo test --locked -p phu-core -p phu-platform
+      - run: cargo clippy --locked -p phu-core -p phu-platform -p phu-cli --all-targets -- -D warnings
+      - run: cargo test --locked -p phu-core -p phu-platform -p phu-cli
 
   build:
     name: Build (${{ matrix.name }})
@@ -89,6 +89,11 @@ jobs:
         working-directory: app
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
+      - name: List the apps of this machine
+        run: |
+          cargo run --locked -q -p phu-cli -- list --sizes
+          app="$([ "$RUNNER_OS" = Windows ] && echo 'Microsoft Edge' || echo 'Google Chrome')"
+          cargo run --locked -q -p phu-cli -- info "$app"
       - run: pnpm tauri build --bundles ${{ matrix.bundle }} -- --locked
         working-directory: app
       - name: Check the signature

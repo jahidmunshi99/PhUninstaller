@@ -31,7 +31,7 @@ pub enum Outcome {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum JobEvent {
-    /// How many entries were looked at so far.
+    /// How many entries are finished so far.
     Progress {
         /// The count so far.
         checked: u64,
@@ -56,7 +56,7 @@ pub enum JobEvent {
 /// Given to the work of a job, to report and to see if it should stop.
 pub struct JobContext {
     cancelled: Arc<AtomicBool>,
-    send: Box<dyn Fn(JobEvent) + Send>,
+    send: Box<dyn Fn(JobEvent) + Send + Sync>,
 }
 
 impl JobContext {
@@ -92,7 +92,7 @@ impl Jobs {
     /// `Internal` if the system gives no thread.
     pub fn start(
         &self,
-        send: impl Fn(JobEvent) + Send + 'static,
+        send: impl Fn(JobEvent) + Send + Sync + 'static,
         work: impl FnOnce(&JobContext) -> Result<(), EngineError> + Send + 'static,
     ) -> Result<JobId, EngineError> {
         let id = JobId(Uuid::new_v4().to_string());
