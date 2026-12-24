@@ -73,8 +73,13 @@ jobs:
         include:
           - { name: Windows, os: windows-2025, bundle: nsis, file: windows-x64 }
           - { name: macOS, os: macos-15, bundle: app, file: macos-apple-silicon }
+          # GitHub often has no free Mac with Apple silicon. This one makes an app for both kinds of
+          # Mac on an Intel machine. Only its Intel half is started here.
+          - { name: macOS on Intel, os: macos-15-intel, bundle: app, file: macos-universal, target: universal-apple-darwin }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    env:
+      OUT: ${{ matrix.target && format('target/{0}/release', matrix.target) || 'target/release' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -89,14 +94,17 @@ jobs:
         working-directory: app
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
-      - run: pnpm tauri build --bundles ${{ matrix.bundle }} -- --locked
+      - if: matrix.target == 'universal-apple-darwin'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: pnpm tauri build --bundles ${{ matrix.bundle }} ${{ matrix.target && format('--target {0}', matrix.target) }} -- --locked
         working-directory: app
       - name: Check the signature
         if: runner.os == 'macOS'
         run: |
-          app="target/release/bundle/macos/PhUninstaller.app"
+          app="$OUT/bundle/macos/PhUninstaller.app"
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dvvv "$app" 2>&1 | grep -E 'flags=.*adhoc.*runtime'
+          lipo -archs "$app/Contents/MacOS/phuninstaller"
       - name: Install it for all users
         if: runner.os == 'Windows'
         shell: pwsh
@@ -111,7 +119,7 @@ jobs:
             app="$(cygpath "$PROGRAMFILES")/PhUninstaller/phuninstaller.exe"
             logs="$(cygpath "$LOCALAPPDATA")/PhUninstaller/logs"
           else
-            app="target/release/bundle/macos/PhUninstaller.app/Contents/MacOS/phuninstaller"
+            app="$OUT/bundle/macos/PhUninstaller.app/Contents/MacOS/phuninstaller"
             logs="$HOME/Library/Logs/PhUninstaller"
           fi
           "$app" & pid=$!
@@ -146,7 +154,7 @@ jobs:
             cp target/release/bundle/nsis/*-setup.exe "out/$name.exe"
           else
             mkdir dmg
-            ditto "target/release/bundle/macos/PhUninstaller.app" "dmg/PhUninstaller.app"
+            ditto "$OUT/bundle/macos/PhUninstaller.app" "dmg/PhUninstaller.app"
             ln -s /Applications dmg/Applications
             hdiutil create -volname "PhUninstaller TEST BUILD" -srcfolder dmg -format UDZO "out/$name.dmg"
           fi
