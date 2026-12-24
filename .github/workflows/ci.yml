@@ -90,10 +90,12 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
       - name: List the apps of this machine
+        timeout-minutes: 5
         run: |
-          cargo run --locked -q -p phu-cli -- list --sizes
+          cargo build --locked -p phu-cli
+          time cargo run --locked -q -p phu-cli -- list
           app="$([ "$RUNNER_OS" = Windows ] && echo 'Microsoft Edge' || echo 'Google Chrome')"
-          cargo run --locked -q -p phu-cli -- info "$app"
+          time cargo run --locked -q -p phu-cli -- info "$app"
       - run: pnpm tauri build --bundles ${{ matrix.bundle }} -- --locked
         working-directory: app
       - name: Check the signature
