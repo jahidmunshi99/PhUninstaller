@@ -1,6 +1,6 @@
 # 10. Build and release
 
-There is nothing to build yet. This is the plan for Phase 1 and later.
+The app builds, but there is no release yet. The parts about signing, updates and releases are the plan for Phase 7.
 
 ## Tools
 
@@ -16,16 +16,16 @@ There is nothing to build yet. This is the plan for Phase 1 and later.
 
 ```text
 cargo test --workspace                    engine tests
-cargo run -p phu-cli -- list              read-only check on this computer
 cd app && pnpm install && pnpm tauri dev  start the app
-cd app && pnpm check                      format, lint, types, tests
+cd app && pnpm check                      format, lint, types, tests, licenses
+cd app && pnpm e2e                        tests in a browser
 ```
 
 ## CI for every pull request
 
 1. Rust: format, clippy without warnings, tests on Windows, macOS and Linux.
 2. Interface: format, lint, JSDoc type check, tests, build.
-3. System tests on Windows and macOS.
+3. Installers for Windows and macOS. The Windows one is installed and removed again, and both apps are started to see that the interface reaches the engine. System tests join in Phase 4.
 4. Known weaknesses and licenses: `cargo deny`, `pnpm audit`.
 5. GitHub Actions are pinned to a commit. The default token can only read.
 
@@ -65,7 +65,7 @@ The check is off until the user agrees. The app shows the version and notes, and
 
 ## Versions
 
-Semantic versions. The version is written once in `Cargo.toml`; a script copies it to `package.json` and `tauri.conf.json`, and CI compares them.
+Semantic versions. The version is written once in `Cargo.toml`; Tauri reads it from there. `package.json` has a copy, and `pnpm check` compares the two.
 
 ## Release steps
 

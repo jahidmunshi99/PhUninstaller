@@ -1,7 +1,7 @@
 # 0003: Platforms
 
 - **Date:** 2026-12-24
-- **Status:** Proposed
+- **Status:** Accepted by the owner on 2026-12-24
 
 ## Context
 

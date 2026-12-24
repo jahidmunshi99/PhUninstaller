@@ -1,0 +1,6 @@
+dist/
+dist-designs/
+src-tauri/
+pnpm-lock.yaml
+test-results/
+playwright-report/

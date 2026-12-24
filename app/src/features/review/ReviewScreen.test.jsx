@@ -1,0 +1,58 @@
+/** @file Tests for the review and the result. */
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, test, vi } from 'vitest';
+import { sampleData } from '../../../designs/sample-data.js';
+import { PlatformProvider } from '../../lib/platform.js';
+import { ResultScreen } from './ResultScreen.jsx';
+import { ReviewScreen } from './ReviewScreen.jsx';
+
+const plan = sampleData('windows').plan('Harbor Notes');
+
+test('only ids go back, and only of what is ticked', async () => {
+  const onConfirm = vi.fn();
+  render(<ReviewScreen plan={plan} onCancel={vi.fn()} onConfirm={onConfirm} />);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  await userEvent.click(screen.getByRole('checkbox', { name: /ProgramData/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Uninstall and move' }));
+  expect(onConfirm).toHaveBeenCalledExactlyOnceWith(['roaming', 'registry']);
+});
+
+test('loose matches are hidden and never ticked at the start', async () => {
+  render(<ReviewScreen plan={plan} onCancel={vi.fn()} onConfirm={vi.fn()} />);
+  expect(screen.getAllByRole('checkbox')).toHaveLength(4);
+  await userEvent.click(screen.getByRole('button', { name: 'Show' }));
+  expect(screen.getAllByRole('checkbox')).toHaveLength(6);
+  expect(screen.getByRole('checkbox', { name: /harbor-data/ })).not.toBeChecked();
+});
+
+test('without an uninstaller and without a tick there is nothing to confirm', async () => {
+  const mac = sampleData('macos').plan('Harbor Notes');
+  render(
+    <PlatformProvider value="macos">
+      <ReviewScreen plan={mac} onCancel={vi.fn()} onConfirm={vi.fn()} />
+    </PlatformProvider>,
+  );
+  expect(screen.queryByText('Cannot be undone')).toBeNull();
+  for (const box of screen.getAllByRole('checkbox', { checked: true })) await userEvent.click(box);
+  expect(screen.getByRole('button', { name: 'Move to Trash' })).toBeDisabled();
+});
+
+test('the headline of the result counts what was left', () => {
+  const item = {
+    id: 'a',
+    name: 'a',
+    place: 'C:\\a',
+    size: /** @type {const} */ ({ kind: 'unknown' }),
+  };
+  const buttons = { onRetry: vi.fn(), onHistory: vi.fn(), onClose: vi.fn() };
+  const { rerender } = render(<ResultScreen appName="Beta" items={[]} {...buttons} />);
+  const heading = screen.getByRole('heading', { level: 1 });
+  expect(heading).toHaveTextContent('Beta was removed. Nothing was left behind');
+  rerender(<ResultScreen appName="Beta" items={[{ ...item, left: null }]} {...buttons} />);
+  expect(heading).toHaveTextContent(/^Beta was removed$/);
+  rerender(
+    <ResultScreen appName="Beta" items={[{ ...item, left: { code: 'tooLarge' } }]} {...buttons} />,
+  );
+  expect(heading).toHaveTextContent('1 item was left in place');
+});

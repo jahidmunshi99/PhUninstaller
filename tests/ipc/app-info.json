@@ -1,0 +1,13 @@
+{
+  "version": "0.1.0",
+  "platform": "windows",
+  "features": [
+    { "id": "apps", "stage": "off" },
+    { "id": "leftovers", "stage": "off" },
+    { "id": "cleanup", "stage": "off" },
+    { "id": "startup", "stage": "off" },
+    { "id": "extensions", "stage": "off" },
+    { "id": "updates", "stage": "off" },
+    { "id": "history", "stage": "off" }
+  ]
+}

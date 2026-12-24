@@ -1,0 +1,12 @@
+/* The page around the designs. The window itself uses only the styles of the app. */
+@reference '../src/styles/index.css';
+
+.stage {
+  @apply bg-chrome flex min-h-full flex-col gap-4 p-4;
+}
+.stage-window {
+  width: 1100px;
+  height: 720px;
+  transform-origin: 0 0;
+  @apply rounded-card bg-panel border-control flex flex-col overflow-hidden border shadow-lg;
+}

@@ -1,0 +1,57 @@
+/*
+ * The colours of the app. Components use the names, never the values. The table with their meaning
+ * is in docs/08-UI-UX.md, and tokens.test.js checks the contrast.
+ */
+:root {
+  color-scheme: light;
+  --surface-chrome: #f3f4f6;
+  --surface-panel: #ffffff;
+  --surface-hover: #e9ebee;
+  --text-primary: #111418;
+  --text-secondary: #4a525d;
+  --text-on-accent: #ffffff;
+  --accent-base: #1557b0;
+  --accent-soft: #e3eefc;
+  --line-control: #7c8591;
+  --line-divider: #c6cbd2;
+  --danger-base: #b0123f;
+  --warning-base: #755c00;
+  --success-base: #1b7038;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --surface-chrome: #16191d;
+  --surface-panel: #1b1f24;
+  --surface-hover: #262b32;
+  --text-primary: #f1f3f5;
+  --text-secondary: #a3acb7;
+  --text-on-accent: #0a1b33;
+  --accent-base: #7db3ff;
+  --accent-soft: #1a2f4f;
+  --line-control: #6c7683;
+  --line-divider: #323840;
+  --danger-base: #ff8fa8;
+  --warning-base: #f2d04b;
+  --success-base: #6fd38f;
+}
+
+/* With a Windows contrast theme the colours of the system win, in light and dark. */
+@media (forced-colors: active) {
+  :root,
+  :root[data-theme='dark'] {
+    --surface-chrome: Canvas;
+    --surface-panel: Canvas;
+    --surface-hover: Canvas;
+    --text-primary: CanvasText;
+    --text-secondary: CanvasText;
+    --text-on-accent: HighlightText;
+    --accent-base: Highlight;
+    --accent-soft: Canvas;
+    --line-control: CanvasText;
+    --line-divider: CanvasText;
+    --danger-base: CanvasText;
+    --warning-base: CanvasText;
+    --success-base: CanvasText;
+  }
+}

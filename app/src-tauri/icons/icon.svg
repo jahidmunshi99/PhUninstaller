@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="#1557b0"/>
+  <!-- A tray that holds what was removed, and an arrow that brings it back. -->
+  <path d="M232 560v152a72 72 0 0 0 72 72h416a72 72 0 0 0 72-72V560" fill="none" stroke="#fff" stroke-width="72" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M392 620V420a120 120 0 0 1 240 0v40" fill="none" stroke="#7db3ff" stroke-width="72" stroke-linecap="round"/>
+  <path d="M532 420l100 100 100-100" fill="none" stroke="#7db3ff" stroke-width="72" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

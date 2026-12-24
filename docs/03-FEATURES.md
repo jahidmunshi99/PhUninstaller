@@ -1,6 +1,6 @@
 # 03. Features
 
-**Status:** `planned`, `building`, `built` (code and automated tests), `tested` (also tried by hand on that system). Everything is `planned` today.
+**Status:** `planned`, `building`, `built` (code and automated tests), `tested` (also tried by hand on that system). Everything that removes files is `planned`.
 
 **Phase** refers to the [roadmap](11-ROADMAP.md). W = Windows, M = macOS.
 
@@ -136,7 +136,7 @@
 
 | Id | Feature | Platform | Phase | Status |
 |---|---|---|---|---|
-| SET-01 | Theme: system, light, dark | W M | 1 | planned |
+| SET-01 | Theme: system, light, dark | W M | 1 | built |
 | SET-02 | Update check for PhUninstaller, off until the user turns it on | W M | 7 | planned |
 | SET-03 | Full Disk Access: what is hidden and how to allow it | M | 2 | planned |
 | SET-04 | Expert mode | W M | 3 | planned |

@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/phu-core", "crates/phu-platform", "app/src-tauri"]
+
+[workspace.package]
+# The only place where the version is written by hand. See docs/10-BUILD-AND-RELEASE.md.
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT"
+repository = "https://github.com/jahidmunshi99/PhUninstaller"
+publish = false
+
+[workspace.dependencies]
+phu-core = { path = "crates/phu-core", version = "0.1.0" }
+phu-platform = { path = "crates/phu-platform", version = "0.1.0" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+tracing = "0.1"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

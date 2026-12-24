@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The only things the window may ask the engine to do.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-app-info",
+    "allow-job-cancel",
+    "allow-job-start",
+    "allow-settings-get",
+    "allow-settings-set"
+  ]
+}

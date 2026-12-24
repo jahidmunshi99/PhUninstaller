@@ -1,0 +1,86 @@
+/*
+ * Styles for the whole app: Tailwind with only the names of the design system, so a colour or text
+ * size outside it cannot be written by accident.
+ */
+@import 'tailwindcss';
+@import './tokens.css';
+
+@theme {
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --font-*: initial;
+  --breakpoint-*: initial;
+
+  --font-sans:
+    'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Nirmala UI', 'Kohinoor Bangla', sans-serif;
+  --font-mono: 'Cascadia Mono', ui-monospace, 'SF Mono', Consolas, monospace;
+
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.125rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-strong: 1rem;
+  --text-strong--line-height: 1.5rem;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.75rem;
+  --text-headline: 1.75rem;
+  --text-headline--line-height: 2.25rem;
+
+  --radius-control: 6px;
+  --radius-card: 10px;
+
+  --color-chrome: var(--surface-chrome);
+  --color-panel: var(--surface-panel);
+  --color-hover: var(--surface-hover);
+  --color-accent: var(--accent-base);
+  --color-accent-soft: var(--accent-soft);
+  --color-control: var(--line-control);
+  --color-divider: var(--line-divider);
+  --color-danger: var(--danger-base);
+  --color-warning: var(--warning-base);
+  --color-success: var(--success-base);
+  --color-primary: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-on-accent: var(--text-on-accent);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-panel text-body text-primary font-sans;
+    /* A desktop app: text is selected where it helps, such as paths, and nowhere else. */
+    cursor: default;
+    user-select: none;
+  }
+  * {
+    border-color: var(--line-divider);
+  }
+  svg {
+    flex: none;
+  }
+}
+
+@utility focus-ring {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  &:focus-visible,
+  &[data-focus-visible] {
+    outline-color: var(--accent-base);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

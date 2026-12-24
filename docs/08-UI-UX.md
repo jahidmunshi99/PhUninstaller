@@ -133,7 +133,7 @@ Target: WCAG 2.2 AA.
 |---|---|
 | Move to Recycle Bin (Windows), Move to Trash (macOS) | Delete, Clean, Purge |
 | Delete permanently | Remove, when it is permanent |
-| Put back | Undo, Rollback |
+| Put back (the action), Back in place (the state) | Undo, Rollback |
 | Leftovers | Junk, Garbage |
 | 2 items could not be moved | Operation failed |
 
@@ -141,4 +141,6 @@ All text is in `app/src/locales/en.json`. English only in 1.0. Keep sentences wh
 
 ## Before a screen is built
 
-The owner sees a picture or a clickable sketch of each new screen first. Applications, Review, Result and History are drawn in Phase 1.
+The owner sees a picture or a clickable sketch of each new screen first.
+
+Applications, Review, Result and History are drawn in `app/designs/`. They use the real components with made-up apps. `pnpm dev` shows them at `http://localhost:1430/designs/`, and `pnpm build:designs` makes one HTML file to send.

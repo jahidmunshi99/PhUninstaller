@@ -2,7 +2,7 @@
 
 A desktop app that uninstalls programs properly, finds the files they leave behind, and lets you put a removal back.
 
-> **Status: planning.** This repository holds the design documents only. There is no application code and nothing to download yet. The first code starts when the owner approves Phase 1 in the [roadmap](docs/11-ROADMAP.md).
+> **Status: Phase 1, foundation.** The app opens and has settings, but it does not list or remove anything yet, and there is no release to download. See the [roadmap](docs/11-ROADMAP.md).
 
 ## What it will do
 

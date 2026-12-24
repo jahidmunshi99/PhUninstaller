@@ -14,20 +14,23 @@ Each phase starts and ends with the owner's approval. Nothing that removes files
 | 7 | Updates, installer, beta, 1.0 | Yes |
 | 8 | Linux and further features | Yes |
 
-## Phase 0: documents (now)
+## Phase 0: documents (done)
 
 - [x] Review of the reference app
 - [x] Product, architecture, safety, matching, platform, UI, test, release documents
 - [x] Skills for AI coding agents
-- [ ] The owner has read the open questions in [decisions](decisions/README.md) and answered or accepted the proposals
-- [ ] The owner approves Phase 1
+- [x] The owner approved Phase 1 on 2026-12-24, with Windows and macOS first
 
-## Phase 1: foundation
+The other questions in [decisions](decisions/README.md) stay open. The proposals are used until the owner says otherwise.
 
-- Workspace, app window, side bar, settings, theme, English text file
-- CI on Windows, macOS and Linux
-- Command and job structure with schemas on both sides
-- Designs of Applications, Review, Result and History
+## Phase 1: foundation (now)
+
+- [x] Workspace, app window, side bar, settings, theme, English text file
+- [x] Command and job structure with schemas on both sides
+- [x] CI for Windows, macOS and Linux
+- [x] Designs of Applications, Review, Result and History, in `app/designs/`
+- [ ] A person has started the test build on Windows 11 and on a Mac
+- [ ] The owner has approved the designs and the icon
 
 **Ends when:** an installer from CI starts on a clean Windows 11 and a clean Mac, and the owner approves the designs.
 

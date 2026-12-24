@@ -25,6 +25,8 @@ flowchart TD
 
 ## Folder structure
 
+This is the plan for 1.0. A part is created in the phase that needs it. Phase 1 has `phu-core`, `phu-platform`, `app` and `tests/ipc`.
+
 ```text
 PhUninstaller/
   AGENTS.md  CLAUDE.md  README.md  LICENSE  THIRD_PARTY_NOTICES.md
@@ -50,6 +52,7 @@ PhUninstaller/
     phu-cli/src/
   app/
     package.json  vite.config.js  jsconfig.json
+    designs/                  clickable designs with made-up apps, not part of the app
     src/
       main.jsx  App.jsx
       features/               one folder per feature, same names as in phu-core
@@ -61,6 +64,7 @@ PhUninstaller/
       tauri.conf.json  capabilities/
       src/                    commands/, jobs.rs, state.rs, main.rs
   tests/
+    ipc/                      examples that both sides check
     corpus/                   made-up app and folder sets for matching tests
     vm/                       steps for hand tests in a virtual machine
   docs/
@@ -156,8 +160,8 @@ Every command has a schema on both sides. The engine rejects unknown fields. All
 |---|---|---|---|
 | `app_info` | none | version, platform, features available | 1 |
 | `settings_get`, `settings_set` | settings | settings | 1 |
-| `job_start` | feature name, options | `jobId` | 2 |
-| `job_cancel` | `jobId` | none | 2 |
+| `job_start` | feature name, channel | `jobId`. In Phase 1 always `FEATURE_UNAVAILABLE` | 1 |
+| `job_cancel` | `jobId` | none | 1 |
 | `apps_details` | `appId` | details | 2 |
 | `plan_create` | feature name, list of ids | plan | 3 |
 | `plan_execute` | `planId`, `itemIds`, `skipUninstaller` | `jobId`; the result comes as an event | 4 |
@@ -167,7 +171,9 @@ Every command has a schema on both sides. The engine rejects unknown fields. All
 | `startup_set` | item id, on or off | the state read back from the system | 6 |
 | `system_open` | one of a fixed list of settings pages | none | 2 |
 
-Events: `job:progress`, `job:partial` (rows as they are found), `job:done`, `job:failed`.
+`job_start` also takes a channel. The job sends its messages there, in this order: any number of `progress` (how many entries were checked) and `partial` (rows as they are found), then exactly one `done` or `failed`. `done` says `finished` or `cancelled`. Each job has its own channel, so no message can arrive before the interface knows the job.
+
+The files in `tests/ipc/` hold one example of each form. The tests of both sides read them.
 
 Errors always have this form, and the interface chooses the text by `code`:
 
@@ -194,7 +200,7 @@ The safety rules protect these folders, so the app cannot offer its own journal 
 
 ## Main dependencies
 
-Current versions on 2026-12-24, read from crates.io and the npm registry. Exact versions are fixed in the lock files in Phase 1.
+Current versions on 2026-12-24, read from crates.io and the npm registry. Exact versions are fixed in the lock files.
 
 | Dependency | Version | Used for |
 |---|---|---|

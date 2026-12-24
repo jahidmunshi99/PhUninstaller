@@ -8,7 +8,7 @@ A decision record says what was chosen, why, and what it costs. Accepted records
 |---|---|---|
 | [0001](0001-new-code-base.md) | New code base, adapting single parts of the reference app | Proposed |
 | [0002](0002-technology.md) | Tauri 2, Rust, React with JavaScript, Tailwind | Proposed |
-| [0003](0003-platforms.md) | Windows 11 and macOS 15 first, Linux later | Proposed |
+| [0003](0003-platforms.md) | Windows 11 and macOS 15 first, Linux later | Accepted 2026-12-24 |
 | [0004](0004-license-and-name.md) | MIT license, name PhUninstaller | Proposed |
 | [0005](0005-own-recycle-layer.md) | Own code for the Recycle Bin and the Trash | Proposed |
 | [0006](0006-elevated-helper.md) | Separate helper for administrator rights, installed for all users | Proposed |
@@ -18,7 +18,6 @@ A decision record says what was chosen, why, and what it costs. Accepted records
 
 | No. | Question | Proposal used in the documents |
 |---|---|---|
-| Q1 | Which systems come first? | Windows 11 and macOS 15+, then Linux |
 | Q2 | Which extra features do you want? | None assumed. See [12](../12-ADDING-FEATURES.md) |
 | Q3 | JavaScript or TypeScript for the interface? | JavaScript, as in Ph Reader and PhCapture |
 | Q4 | Which name goes in the license? | Jahid Munshi, as in Ph Reader |
