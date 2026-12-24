@@ -16,6 +16,10 @@ pub enum ErrorCode {
     AppNotFound,
     /// The file manager or a settings page did not open.
     OpenFailed,
+    /// The system does not name its folders, so nothing can be checked.
+    PlacesUnknown,
+    /// This plan was replaced by a newer one.
+    PlanNotFound,
     /// The settings file exists but could not be read.
     SettingsUnreadable,
     /// The settings could not be written. The old file is still there.

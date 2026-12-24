@@ -6,13 +6,14 @@ use std::path::Path;
 
 use phu_core::error::{EngineError, ErrorCode};
 use phu_core::model::app::Scope;
-use phu_core::platform::{AppPlace, AppsFound};
+use phu_core::model::target::{Hive, RegistryKey, Target};
+use phu_core::platform::{AppPlace, AppsFound, FoundEntry};
 use winreg::RegKey;
 use winreg::enums::{
     HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY,
 };
 
-use super::entry::{Entry, to_app};
+use super::entry::{Entry, Listed, to_app};
 use super::shared::SharedFolders;
 
 const UNINSTALL: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
@@ -47,11 +48,53 @@ pub fn apps(place: AppPlace, shared: &SharedFolders) -> Result<AppsFound, Engine
             |folder| Path::new(folder).is_dir(),
         );
         match app {
-            Some(app) => found.apps.push(app),
-            None => found.hidden += 1,
+            Some(Listed {
+                app,
+                is_hidden: false,
+            }) => found.apps.push(app),
+            hidden => {
+                found.hidden += 1;
+                found.hidden_apps.extend(hidden.map(|it| it.app));
+            }
         }
     }
     Ok(found)
+}
+
+/// Lists the keys in a key. One that does not exist is empty.
+///
+/// # Errors
+///
+/// If it cannot be read.
+pub fn look_in(key: &RegistryKey) -> io::Result<Vec<FoundEntry>> {
+    let hive = match key.hive {
+        Hive::CurrentUser => HKEY_CURRENT_USER,
+        Hive::AllUsers => HKEY_LOCAL_MACHINE,
+    };
+    let view = if key.is_32_bit {
+        KEY_WOW64_32KEY
+    } else {
+        KEY_WOW64_64KEY
+    };
+    let found = match RegKey::predef(hive).open_subkey_with_flags(&key.path, KEY_READ | view) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        found => found?,
+    };
+    found
+        .enum_keys()
+        .map(|name| {
+            let name = name?;
+            Ok(FoundEntry {
+                target: Target::RegistryKey(RegistryKey {
+                    path: format!("{}\\{name}", key.path),
+                    ..key.clone()
+                }),
+                name,
+                is_folder: true,
+                starts: None,
+            })
+        })
+        .collect()
 }
 
 fn read(name: String, key: &RegKey) -> Entry {

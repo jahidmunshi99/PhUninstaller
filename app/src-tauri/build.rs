@@ -7,6 +7,8 @@ fn main() {
         "apps_show_folder",
         "job_cancel",
         "job_start",
+        "plan_create",
+        "plan_measure",
         "settings_get",
         "settings_set",
         "system_access",

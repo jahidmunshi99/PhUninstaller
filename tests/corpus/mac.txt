@@ -1,0 +1,54 @@
+system mac
+app Harbor Notes | Lantern Works | /Applications/Harbor Notes.app | com.lantern.notes
+app Harbor Tasks | Lantern Works | /Applications/Harbor Tasks.app | com.lantern.tasks
+app Harbor Notes Beta | Lantern Works | /Applications/Harbor Notes Beta.app | com.lantern.notes.beta
+app Fern | Hana Okafor | /Users/sam/Applications/Fern.app | com.github.fern
+app Journal Pro | Example | /Applications/Tools/Journal Pro.app | com.example.journal
+hidden app Music | | /System/Applications/Music.app | com.apple.Music
+hidden app Journal | | /System/Applications/Journal.app | com.apple.journal
+starts /Users/sam/Library/LaunchAgents/helper.plist => /Applications/Harbor Notes.app/Contents/MacOS/helper
+starts /Users/sam/Library/LaunchAgents/other.plist => /Applications/Harbor Tasks.app/Contents/MacOS/helper
+
+remove Harbor Notes
+/Applications/Harbor Notes.app => tick
+/Applications/Harbor Notes Beta.app => none
+/Users/sam/Library/Application Support/com.lantern.notes => tick
+/Users/sam/Library/Application Support/Harbor Notes => tick
+/Users/sam/Library/Application Support/Harbor Tasks => none
+/Users/sam/Library/Application Support/Lantern Works/Harbor Notes => tick
+/Users/sam/Library/Application Support/Lantern Works/Harbor Tasks => none
+/Users/sam/Library/Application Support/Lantern Works => none
+/Users/sam/Library/Preferences/com.lantern.notes.plist => tick
+/Users/sam/Library/Preferences/com.lantern.notes.helper.plist => tick
+/Users/sam/Library/Preferences/com.lantern.notes.beta.plist => none
+/Users/sam/Library/Preferences/com.lantern.tasks.plist => none
+/Users/sam/Library/Preferences/com.lantern.shared.plist => shared Harbor Tasks
+/Users/sam/Library/Preferences/ByHost/com.lantern.notes.0A1B2C3D.plist => tick
+/Users/sam/Library/Containers/com.lantern.notes => tick
+/Users/sam/Library/Group Containers/ABCDE12345.com.lantern.notes => tick
+/Users/sam/Library/Group Containers/ABCDE12345.com.lantern => missed
+/Users/sam/Library/Saved Application State/com.lantern.notes.savedState => tick
+/Users/sam/Library/LaunchAgents/helper.plist => tick
+/Users/sam/Library/LaunchAgents/other.plist => none
+/Users/sam/Library/Caches/com.lanternfish.notes => none
+/private/var/db/receipts/com.lantern.notes.pkg.bom => tick
+/Library/Application Support/Harbor Notes => tick
+/Users/sam/Documents/Harbor Notes => none
+
+remove Harbor Notes Beta
+/Applications/Harbor Notes Beta.app => tick
+/Users/sam/Library/Preferences/com.lantern.notes.beta.plist => tick
+/Users/sam/Library/Preferences/com.lantern.notes.plist => none
+/Users/sam/Library/Preferences/com.lantern.shared.plist => shared Harbor Notes
+
+remove Fern
+/Users/sam/Applications/Fern.app => tick
+/Users/sam/Library/Application Support/Fern => weak
+/Users/sam/Library/Preferences/com.github.other.plist => none
+/Users/sam/Library/Preferences/com.github.fern.plist => tick
+
+remove Journal Pro
+/Applications/Tools/Journal Pro.app => tick
+/Users/sam/Library/Application Support/Journal => none
+/Users/sam/Library/Containers/com.apple.journal => none
+/Users/sam/Library/Containers/com.example.journal => tick

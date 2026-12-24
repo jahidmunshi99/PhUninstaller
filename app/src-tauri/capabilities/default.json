@@ -9,6 +9,8 @@
     "allow-apps-show-folder",
     "allow-job-cancel",
     "allow-job-start",
+    "allow-plan-create",
+    "allow-plan-measure",
     "allow-settings-get",
     "allow-settings-set",
     "allow-system-access",

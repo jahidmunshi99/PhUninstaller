@@ -95,6 +95,9 @@ pub struct App {
     /// Where the icon is, in the words of the system. Only `phu-platform` reads it.
     #[serde(skip)]
     pub icon: Option<String>,
+    /// The command that uninstalls it, as the system recorded it. Never run as text.
+    #[serde(skip)]
+    pub uninstall: Option<String>,
 }
 
 /// If the app is running.

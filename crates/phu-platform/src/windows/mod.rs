@@ -3,9 +3,11 @@
 pub mod entry;
 #[cfg(windows)]
 mod icon;
+pub mod places;
 #[cfg(windows)]
 mod registry;
 pub mod shared;
+pub mod shortcut;
 #[cfg(windows)]
 mod signature;
 #[cfg(windows)]
@@ -16,23 +18,34 @@ pub use system::Windows;
 
 #[cfg(windows)]
 mod system {
+    use std::io;
     use std::os::windows::process::CommandExt;
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
     use phu_core::error::{EngineError, ErrorCode};
+    use phu_core::matching::rules::PlaceKind;
+    use phu_core::model::app::Scope;
     use phu_core::model::app::{App, AppSource, Extras, RunState, Signature};
-    use phu_core::platform::{AppPlace, AppsFound, FullDiskAccess, Platform, SettingsPage};
+    use phu_core::model::target::{Hive, Target};
+    use phu_core::platform::{
+        AppPlace, AppsFound, FoundEntry, FullDiskAccess, Platform, SettingsPage, Surroundings,
+        Uninstaller,
+    };
+    use phu_core::safety::paths::Facts;
+    use phu_core::safety::text::{Style, comparable, is_inside};
 
+    use super::places::{self, Folders};
     use super::shared::SharedFolders;
-    use super::{entry, icon, registry, signature, store};
-    use crate::running;
+    use super::{entry, icon, registry, shortcut, signature, store};
+    use crate::{own_folders, running, tree};
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
     /// Windows 11.
     pub struct Windows {
         shared: SharedFolders,
+        folders: Option<Folders>,
     }
 
     impl Windows {
@@ -41,6 +54,7 @@ mod system {
             store::join_apartment();
             Self {
                 shared: SharedFolders::of_this_computer(),
+                folders: Folders::of_this_computer(),
             }
         }
     }
@@ -108,6 +122,93 @@ mod system {
             program.map_or(Signature::Unknown, |file| signature::of(&file))
         }
 
+        fn publisher(&self, app: &App) -> Option<String> {
+            app.publisher.clone()
+        }
+
+        fn programs(&self, app: &App) -> Vec<String> {
+            let Some(location) = &app.location else {
+                return Vec::new();
+            };
+            let entries = tree::look_in(&location.path, |_| None).unwrap_or_default();
+            entries
+                .into_iter()
+                .filter_map(|entry| {
+                    let (name, end) = entry.name.rsplit_once('.')?;
+                    end.eq_ignore_ascii_case("exe").then(|| name.to_owned())
+                })
+                .collect()
+        }
+
+        fn uninstaller(&self, app: &App) -> Option<Uninstaller> {
+            let needs_admin = app.scope == Scope::AllUsers;
+            let command = match app.source {
+                AppSource::WindowsStore => return Some(Uninstaller::Store),
+                // The recorded command sometimes opens the repair window instead.
+                AppSource::WindowsMsi | AppSource::WindowsMsi32 => {
+                    let code = app.identifier.as_deref()?;
+                    return Some(Uninstaller::Command {
+                        command: format!("msiexec.exe /x {code}"),
+                        needs_admin,
+                    });
+                }
+                _ => app.uninstall.clone()?,
+            };
+            // Without a folder it is a program of Windows, which Windows finds itself.
+            let is_missing = entry::program_of(&command)
+                .is_some_and(|program| program.contains('\\') && !Path::new(program).is_file());
+            Some(if is_missing {
+                Uninstaller::Missing { command }
+            } else {
+                Uninstaller::Command {
+                    command,
+                    needs_admin,
+                }
+            })
+        }
+
+        fn surroundings(&self) -> Result<Surroundings, EngineError> {
+            let folders = self.folders.as_ref().ok_or_else(|| {
+                EngineError::new(ErrorCode::PlacesUnknown, "Windows did not name a folder")
+            })?;
+            Ok(places::surroundings(folders, own_folders()))
+        }
+
+        fn look_in(&self, target: &Target, kind: PlaceKind) -> io::Result<Vec<FoundEntry>> {
+            match target {
+                Target::File(folder) => tree::look_in(folder, |file| {
+                    (kind == PlaceKind::Starters)
+                        .then(|| shortcut::program(file))
+                        .flatten()
+                }),
+                Target::RegistryKey(key) => registry::look_in(key),
+            }
+        }
+
+        fn facts(&self, target: &Target) -> Facts {
+            let Target::File(path) = target else {
+                return Facts::default();
+            };
+            let facts = tree::facts(path);
+            Facts {
+                is_remote: facts.real.as_deref().is_none_or(is_remote),
+                ..facts
+            }
+        }
+
+        fn needs_admin(&self, target: &Target) -> bool {
+            match target {
+                Target::File(path) => {
+                    let path = comparable(&path.to_string_lossy(), Style::Windows);
+                    self.folders.as_ref().is_none_or(|folders| {
+                        let home = comparable(&folders.profile, Style::Windows);
+                        !is_inside(&path, &home, Style::Windows)
+                    })
+                }
+                Target::RegistryKey(key) => key.hive == Hive::AllUsers,
+            }
+        }
+
         fn show_in_file_manager(&self, path: &Path) -> Result<(), EngineError> {
             let failed = |detail: &str| EngineError::new(ErrorCode::OpenFailed, detail);
             // Only folders: Explorer would start a program.
@@ -134,5 +235,17 @@ mod system {
                 "Windows has no such page",
             ))
         }
+    }
+
+    /// Asks Windows if the drive of a path is on another computer.
+    #[allow(unsafe_code)]
+    fn is_remote(path: &str) -> bool {
+        const DRIVE_REMOTE: u32 = 4;
+        let Some(drive) = path.get(..3) else {
+            return true;
+        };
+        let drive = windows::core::HSTRING::from(drive);
+        // SAFETY: the text ends with a zero and lives until the call ends.
+        unsafe { windows::Win32::Storage::FileSystem::GetDriveTypeW(&drive) == DRIVE_REMOTE }
     }
 }

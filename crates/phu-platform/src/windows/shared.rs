@@ -20,27 +20,14 @@ impl SharedFolders {
 
     /// Asks Windows for its folders, which can be on any drive.
     #[cfg(windows)]
-    #[allow(unsafe_code)]
     pub fn of_this_computer() -> Self {
-        use windows::Win32::System::Com::CoTaskMemFree;
         use windows::Win32::UI::Shell::{
             FOLDERID_CommonPrograms, FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads,
             FOLDERID_LocalAppData, FOLDERID_LocalAppDataLow, FOLDERID_Profile,
             FOLDERID_ProgramData, FOLDERID_ProgramFiles, FOLDERID_ProgramFilesCommon,
             FOLDERID_ProgramFilesCommonX86, FOLDERID_ProgramFilesX86, FOLDERID_Programs,
             FOLDERID_PublicDesktop, FOLDERID_RoamingAppData, FOLDERID_UserProgramFiles,
-            FOLDERID_UserProgramFilesCommon, FOLDERID_Windows, KF_FLAG_DEFAULT,
-            SHGetKnownFolderPath,
-        };
-        let path = |id: &windows::core::GUID| {
-            // SAFETY: the id is a constant of Windows. The text is copied and then given back once,
-            // as the function asks for.
-            unsafe {
-                let text = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
-                let copy = text.to_string().ok();
-                CoTaskMemFree(Some(text.0.cast()));
-                copy
-            }
+            FOLDERID_UserProgramFilesCommon, FOLDERID_Windows,
         };
         let mut parents: Vec<String> = [
             &FOLDERID_ProgramFiles,
@@ -62,13 +49,13 @@ impl SharedFolders {
             &FOLDERID_Downloads,
         ]
         .into_iter()
-        .filter_map(path)
+        .filter_map(known_folder)
         .collect();
         // Installers keep a copy of themselves here, for many apps in one folder.
-        if let Some(data) = path(&FOLDERID_ProgramData) {
+        if let Some(data) = known_folder(&FOLDERID_ProgramData) {
             parents.push(format!("{data}\\Package Cache"));
         }
-        Self::new(parents, path(&FOLDERID_Windows))
+        Self::new(parents, known_folder(&FOLDERID_Windows))
     }
 
     /// Tells if a folder is shared: one of the known folders, a folder above one, the root of a
@@ -85,6 +72,22 @@ impl SharedFolders {
                 .parents
                 .iter()
                 .any(|known| folder == *known || is_inside(known, &folder))
+    }
+}
+
+/// Asks Windows for one of its folders.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub fn known_folder(id: &windows::core::GUID) -> Option<String> {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+    // SAFETY: the id is a constant of Windows. The text is copied and then given back once, as the
+    // function asks for.
+    unsafe {
+        let text = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
+        let copy = text.to_string().ok();
+        CoTaskMemFree(Some(text.0.cast()));
+        copy
     }
 }
 

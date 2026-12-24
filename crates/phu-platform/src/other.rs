@@ -1,10 +1,17 @@
 //! Linux and everything else. The app list for Linux follows in Phase 8.
 
+use std::io;
 use std::path::Path;
 
 use phu_core::error::{EngineError, ErrorCode};
+use phu_core::matching::rules::PlaceKind;
 use phu_core::model::app::{App, Extras, RunState, Signature};
-use phu_core::platform::{AppPlace, AppsFound, FullDiskAccess, Platform, SettingsPage};
+use phu_core::model::target::Target;
+use phu_core::platform::{
+    AppPlace, AppsFound, FoundEntry, FullDiskAccess, Platform, SettingsPage, Surroundings,
+    Uninstaller,
+};
+use phu_core::safety::paths::Facts;
 
 /// A system without an app list.
 pub struct Other;
@@ -32,6 +39,34 @@ impl Platform for Other {
 
     fn signature(&self, _app: &App) -> Signature {
         Signature::Unknown
+    }
+
+    fn publisher(&self, app: &App) -> Option<String> {
+        app.publisher.clone()
+    }
+
+    fn programs(&self, _app: &App) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn uninstaller(&self, _app: &App) -> Option<Uninstaller> {
+        None
+    }
+
+    fn surroundings(&self) -> Result<Surroundings, EngineError> {
+        Err(not_supported(ErrorCode::PlacesUnknown))
+    }
+
+    fn look_in(&self, _target: &Target, _kind: PlaceKind) -> io::Result<Vec<FoundEntry>> {
+        Ok(Vec::new())
+    }
+
+    fn facts(&self, _target: &Target) -> Facts {
+        Facts::default()
+    }
+
+    fn needs_admin(&self, _target: &Target) -> bool {
+        true
     }
 
     fn show_in_file_manager(&self, _path: &Path) -> Result<(), EngineError> {

@@ -95,6 +95,17 @@ pub struct AppDetails {
     pub state: RunState,
 }
 
+/// All apps of this computer.
+#[derive(Debug, Clone)]
+pub struct Everything {
+    /// The apps in the list.
+    pub apps: Vec<App>,
+    /// Apps of the system.
+    pub hidden: Vec<App>,
+    /// False if something could not be read, so that an app may be missing.
+    pub is_complete: bool,
+}
+
 /// Finds the apps and remembers them, so that later questions need only an id.
 pub struct Apps {
     platform: Arc<dyn Platform>,
@@ -168,6 +179,37 @@ impl Apps {
             .map(|app| (app.id.clone(), app.clone()))
             .collect();
         Ok(apps)
+    }
+
+    /// Reads all apps again for a plan, with the hidden ones of the system.
+    ///
+    /// # Errors
+    ///
+    /// `AppsUnreadable` if not a single place could be read.
+    pub fn everything(&self) -> Result<Everything, EngineError> {
+        let mut all = Everything {
+            apps: Vec::new(),
+            hidden: Vec::new(),
+            is_complete: true,
+        };
+        let mut last_error = None;
+        for &place in self.platform.app_places() {
+            match self.platform.apps_in(place) {
+                Ok(found) => {
+                    all.apps.extend(found.apps);
+                    all.hidden.extend(found.hidden_apps);
+                    all.is_complete &= found.unreadable == 0;
+                }
+                Err(error) => {
+                    all.is_complete = false;
+                    last_error = Some(error);
+                }
+            }
+        }
+        match last_error {
+            Some(error) if all.apps.is_empty() => Err(error),
+            _ => Ok(all),
+        }
     }
 
     /// The size of an app. `None` if `is_cancelled` said so.

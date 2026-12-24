@@ -46,8 +46,11 @@ pub fn packages() -> std::result::Result<AppsFound, EngineError> {
     let mut found = AppsFound::default();
     for package in packages {
         match read(&package) {
-            Ok(Some(app)) => found.apps.push(app),
-            Ok(None) => found.hidden += 1,
+            Ok((app, false)) => found.apps.push(app),
+            Ok((app, true)) => {
+                found.hidden += 1;
+                found.hidden_apps.push(app);
+            }
             Err(error) => {
                 tracing::warn!(%error, "A package could not be read");
                 found.unreadable += 1;
@@ -57,15 +60,12 @@ pub fn packages() -> std::result::Result<AppsFound, EngineError> {
     Ok(found)
 }
 
-/// Reads one package. `None` for parts of Windows and for parts of other packages.
-fn read(package: &Package) -> Result<Option<App>> {
+/// Reads one package, and if it is hidden: parts of Windows and parts of other packages.
+fn read(package: &Package) -> Result<(App, bool)> {
     let is_part = package.IsFramework()? || package.IsResourcePackage()? || package.IsOptional()?;
-    if is_part
+    let is_hidden = is_part
         || package.SignatureKind()? == PackageSignatureKind::System
-        || package.GetAppListEntries()?.Size()? == 0
-    {
-        return Ok(None);
-    }
+        || package.GetAppListEntries()?.Size()? == 0;
     let id = package.Id()?;
     let version = id.Version()?;
     let family = id.FamilyName()?.to_string_lossy();
@@ -79,9 +79,13 @@ fn read(package: &Package) -> Result<Option<App>> {
         let day = OffsetDateTime::from_unix_timestamp(seconds).ok()?.date();
         (day.year() >= 1990).then(|| day.to_string())
     });
-    Ok(Some(App {
+    let app = App {
         id: AppId::new(AppSource::WindowsStore, Scope::CurrentUser, &family),
-        name: text(package.DisplayName()).unwrap_or_else(|| family.clone()),
+        // The shown name of a hidden package has to be looked up in it, which is slow.
+        name: (!is_hidden)
+            .then(|| text(package.DisplayName()))
+            .flatten()
+            .unwrap_or_else(|| family.clone()),
         source: AppSource::WindowsStore,
         scope: Scope::CurrentUser,
         version: Some(format!(
@@ -97,7 +101,9 @@ fn read(package: &Package) -> Result<Option<App>> {
         identifier: Some(id.FullName()?.to_string_lossy()),
         recorded_size: None,
         icon: None,
-    }))
+        uninstall: None,
+    };
+    Ok((app, is_hidden))
 }
 
 /// The logo of a package, if Windows has it as a PNG picture.

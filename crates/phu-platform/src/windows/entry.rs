@@ -38,24 +38,31 @@ pub struct Entry {
     pub release_type: Option<String>,
 }
 
-/// Turns an entry into an app. `None` if Windows does not show it either: parts of the system,
-/// updates, and entries without a name or without a way to uninstall them.
+/// An entry with a name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    /// The app.
+    pub app: App,
+    /// If Windows does not show it either: parts of the system, updates, and entries without a way
+    /// to uninstall them.
+    pub is_hidden: bool,
+}
+
+/// Turns an entry into an app. `None` if it has no name.
 pub fn to_app(
     entry: Entry,
     scope: Scope,
     is_32_bit: bool,
     shared: &SharedFolders,
     folder_exists: impl Fn(&str) -> bool,
-) -> Option<App> {
+) -> Option<Listed> {
     let name = filled(entry.name)?;
     let uninstall = filled(entry.uninstall);
     let is_update = filled(entry.parent).is_some()
         || entry
             .release_type
             .is_some_and(|kind| kind.contains("Update") || kind == "Hotfix");
-    if entry.is_system || is_update || (uninstall.is_none() && !entry.is_msi) {
-        return None;
-    }
+    let is_hidden = entry.is_system || is_update || (uninstall.is_none() && !entry.is_msi);
     let source = match (entry.is_msi, is_32_bit) {
         (false, false) => AppSource::WindowsRegistry,
         (false, true) => AppSource::WindowsRegistry32,
@@ -82,7 +89,7 @@ pub fn to_app(
             .filter_map(|file| Some(file.rsplit_once('\\')?.0.to_owned()))
             .find(is_usable)
     });
-    Some(App {
+    let app = App {
         id: AppId::new(source, scope, &entry.key),
         name,
         source,
@@ -100,7 +107,9 @@ pub fn to_app(
             .filter(|&size| size > 0)
             .map(|size| u64::from(size) * 1024),
         icon,
-    })
+        uninstall,
+    };
+    Some(Listed { app, is_hidden })
 }
 
 /// The file and the number of an icon.
@@ -124,7 +133,7 @@ fn split_icon(text: &str) -> (&str, i32) {
 
 /// The program at the start of a command. Windows allows a path with spaces and without quotes, so
 /// such a path ends at the first `.exe`.
-fn program_of(command: &str) -> Option<&str> {
+pub fn program_of(command: &str) -> Option<&str> {
     let command = command.trim();
     if let Some(rest) = command.strip_prefix('"') {
         return rest.split_once('"').map(|(program, _)| program);
@@ -173,6 +182,8 @@ mod tests {
 
     fn read(entry: Entry) -> Option<App> {
         to_app(entry, Scope::AllUsers, false, &shared(), |_| true)
+            .filter(|it| !it.is_hidden)
+            .map(|it| it.app)
     }
 
     fn folder(entry: Entry) -> Option<(String, bool)> {
@@ -267,7 +278,7 @@ mod tests {
             ..entry()
         };
         let app = to_app(entry, Scope::AllUsers, false, &shared(), |_| false).unwrap();
-        assert_eq!(app.location, None);
+        assert_eq!(app.app.location, None);
     }
 
     #[test]

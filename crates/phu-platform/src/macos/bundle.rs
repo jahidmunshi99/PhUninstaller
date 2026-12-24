@@ -38,8 +38,11 @@ fn look(folder: &Path, scope: Scope, depth: usize, found: &mut AppsFound) -> io:
             .is_some_and(|end| end.eq_ignore_ascii_case("app"))
         {
             match read(&path, scope) {
-                Some(app) => found.apps.push(app),
-                None => found.hidden += 1,
+                Some((app, false)) => found.apps.push(app),
+                hidden => {
+                    found.hidden += 1;
+                    found.hidden_apps.extend(hidden.map(|(app, _)| app));
+                }
             }
         } else if depth > 0
             && !entry.file_name().as_encoded_bytes().starts_with(b".")
@@ -51,9 +54,9 @@ fn look(folder: &Path, scope: Scope, depth: usize, found: &mut AppsFound) -> io:
     Ok(())
 }
 
-/// Reads one bundle. `None` for the apps that belong to macOS. An app whose description cannot be
+/// Reads one bundle, and if it is hidden because it belongs to macOS. An app whose description cannot be
 /// read is still listed, with its name.
-fn read(path: &Path, scope: Scope) -> Option<App> {
+fn read(path: &Path, scope: Scope) -> Option<(App, bool)> {
     // An iPad app is packed in another bundle, and this link leads to it.
     let inner = path.join("WrappedBundle");
     let contents = if inner.exists() {
@@ -78,15 +81,12 @@ fn read(path: &Path, scope: Scope) -> Option<App> {
     let is_apple = identifier
         .as_deref()
         .is_some_and(|id| id.starts_with("com.apple."));
-    if is_apple && !is_from_store {
-        return None;
-    }
     let source = if is_from_store {
         AppSource::MacAppStore
     } else {
         AppSource::MacBundle
     };
-    Some(App {
+    let app = App {
         id: AppId::new(source, scope, &path.to_string_lossy()),
         // The Finder shows the name of the file too.
         name: path.file_stem()?.to_string_lossy().into_owned(),
@@ -104,7 +104,22 @@ fn read(path: &Path, scope: Scope) -> Option<App> {
         icon: text("CFBundleIconFile")
             .and_then(|name| icon_file(&contents.join("Resources"), &name))
             .map(|file| file.to_string_lossy().into_owned()),
-    })
+        uninstall: None,
+    };
+    Some((app, is_apple && !is_from_store))
+}
+
+/// The program that a launch agent starts.
+/// <https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html>
+pub fn program_of_agent(file: &Path) -> Option<PathBuf> {
+    file.extension().filter(|end| *end == "plist")?;
+    let agent = Value::from_file(file).ok()?;
+    let agent = agent.as_dictionary()?;
+    let program = agent.get("Program").or_else(|| {
+        let arguments = agent.get("ProgramArguments")?.as_array()?;
+        arguments.first()
+    });
+    Some(PathBuf::from(program?.as_string()?))
 }
 
 /// The icon file. Its name comes from the app, so it must not lead out of the folder.
@@ -209,6 +224,28 @@ mod tests {
                 .apps
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_launch_agent_names_its_program_in_one_of_two_ways() {
+        let folder = tempfile::tempdir().unwrap();
+        let program = |text: &str| {
+            let file = folder.path().join("a.plist");
+            fs::write(&file, format!("<plist><dict>{text}</dict></plist>")).unwrap();
+            program_of_agent(&file)
+        };
+        let expected = Some(PathBuf::from("/a b/run"));
+        assert_eq!(
+            program("<key>Program</key><string>/a b/run</string>"),
+            expected
+        );
+        assert_eq!(
+            program(
+                "<key>ProgramArguments</key><array><string>/a b/run</string><string>x</string></array>"
+            ),
+            expected
+        );
+        assert_eq!(program("<key>Label</key><string>x</string>"), None);
     }
 
     #[test]

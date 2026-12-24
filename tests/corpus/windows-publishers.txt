@@ -1,0 +1,30 @@
+system windows
+app IntelliJ IDEA 2026.1 | JetBrains s.r.o. | C:\Program Files\JetBrains\IntelliJ IDEA 2026.1 | IntelliJ IDEA 2026.1
+app PyCharm 2026.1 | JetBrains s.r.o. | C:\Program Files\JetBrains\PyCharm 2026.1 | PyCharm 2026.1
+app PyCharm 2025.3 | JetBrains s.r.o. | C:\Program Files\JetBrains\PyCharm 2025.3 | PyCharm 2025.3
+app Brave | Brave Software Inc | C:\Program Files\BraveSoftware\Brave-Browser\Application | BraveSoftware Brave-Browser
+user app Lonely Editor | Lonely Works | C:\Users\Sam\AppData\Local\Programs\Lonely Editor | Lonely
+
+remove IntelliJ IDEA 2026.1
+C:\Program Files\JetBrains\IntelliJ IDEA 2026.1 => tick
+C:\Program Files\JetBrains\PyCharm 2026.1 => none
+C:\Users\Sam\AppData\Roaming\JetBrains\IntelliJIdea2026.1 => tick
+C:\Users\Sam\AppData\Roaming\JetBrains\PyCharm2026.1 => none
+C:\Users\Sam\AppData\Local\JetBrains\consentOptions => none
+C:\Users\Sam\AppData\Local\JetBrains => shared PyCharm 2026.1
+C:\Users\Sam\AppData\Local\BraveSoftware => none
+
+remove PyCharm 2025.3
+C:\Program Files\JetBrains\PyCharm 2025.3 => tick
+C:\Users\Sam\AppData\Roaming\JetBrains\PyCharm2025.3 => tick
+C:\Users\Sam\AppData\Roaming\JetBrains\PyCharm2026.1 => none
+C:\Users\Sam\AppData\Local\PyCharm => shared PyCharm 2026.1
+C:\Users\Sam\AppData\Local\JetBrains => shared IntelliJ IDEA 2026.1
+
+remove Lonely Editor
+C:\Users\Sam\AppData\Local\Programs\Lonely Editor => tick
+C:\Users\Sam\AppData\Roaming\Lonely Works\Settings => none
+C:\Users\Sam\AppData\Roaming\Lonely Works => likely
+C:\Users\Sam\AppData\Local\Lonely Works\Lonely Editor => tick
+C:\Users\Sam\AppData\Local\Lonely Works => none
+C:\Users\Sam\AppData\Local\BraveSoftware => none

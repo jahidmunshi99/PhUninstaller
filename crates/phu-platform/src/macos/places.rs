@@ -1,0 +1,129 @@
+//! Where macOS apps leave files, and what is protected.
+
+use phu_core::matching::rules::PlaceKind;
+use phu_core::model::target::Target;
+use phu_core::platform::{LeftoverPlace, Surroundings};
+use phu_core::safety::paths::Protection;
+use phu_core::safety::text::Style;
+
+/// The receipts of installer packages. The one exception, see the safety model.
+const RECEIPTS: &str = "/private/var/db/receipts";
+
+/// Everything the engine needs to know about the Mac of this user.
+pub fn surroundings(home: &str, own: Vec<String>) -> Surroundings {
+    let library = format!("{home}/Library");
+    let mut places = Vec::new();
+    let mut add = |folder: &str, names: &[&str], kind| {
+        places.extend(names.iter().map(|name| LeftoverPlace {
+            target: Target::File(format!("{folder}/{name}").into()),
+            kind,
+        }));
+    };
+    use PlaceKind::{AppData, Identifiers, Starters};
+    add(
+        &library,
+        &["Application Support", "Caches", "Logs"],
+        AppData,
+    );
+    add(
+        &library,
+        &[
+            "Preferences",
+            "Preferences/ByHost",
+            "Containers",
+            "Group Containers",
+            "Application Scripts",
+            "Saved Application State",
+            "HTTPStorages",
+            "WebKit",
+            "Cookies",
+        ],
+        Identifiers,
+    );
+    add(&library, &["LaunchAgents"], Starters);
+    add(
+        "/Library",
+        &["Application Support", "Caches", "Logs"],
+        AppData,
+    );
+    add(
+        "/Library",
+        &["Preferences", "PrivilegedHelperTools"],
+        Identifiers,
+    );
+    add("/Library", &["LaunchAgents", "LaunchDaemons"], Starters);
+    add("/private/var/db", &["receipts"], Identifiers);
+
+    let mut folders: Vec<String> = places
+        .iter()
+        .map(|place| place.target.to_string())
+        .filter(|path| path != RECEIPTS)
+        .collect();
+    folders.extend(["/Applications".into(), "/Applications/Utilities".into()]);
+    folders.extend([home.into(), format!("{home}/Applications")]);
+
+    let mut trees: Vec<String> = [
+        "/System",
+        "/bin",
+        "/sbin",
+        "/usr",
+        "/Library/Apple",
+        "/private/etc",
+        "/private/var",
+    ]
+    .map(Into::into)
+    .into();
+    trees.extend(
+        [
+            ".Trash",
+            ".ssh",
+            ".gnupg",
+            "Desktop",
+            "Documents",
+            "Downloads",
+            "Movies",
+            "Music",
+            "Pictures",
+            "Library/CloudStorage",
+            "Library/Keychains",
+            "Library/Mobile Documents",
+        ]
+        .map(|name| format!("{home}/{name}")),
+    );
+    Surroundings {
+        places,
+        protection: Protection {
+            style: Style::Unix,
+            folders,
+            trees,
+            exceptions: vec![RECEIPTS.into()],
+            profiles: "/Users".into(),
+            home: home.into(),
+            own,
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use phu_core::safety::paths::{Facts, check};
+
+    use super::*;
+
+    #[test]
+    fn no_place_itself_can_be_removed() {
+        let around = surroundings("/Users/sam", Vec::new());
+        for place in &around.places {
+            let text = place.target.to_string();
+            let verdict = |text: &str| {
+                let facts = Facts {
+                    real: Some(text.into()),
+                    ..Facts::default()
+                };
+                check(text, &around.protection, &facts, &[])
+            };
+            assert!(verdict(&text).is_err(), "{text}");
+            assert_eq!(verdict(&format!("{text}/com.example")), Ok(()), "{text}");
+        }
+    }
+}

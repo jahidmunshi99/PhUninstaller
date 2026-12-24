@@ -21,21 +21,25 @@ pub fn job_start(
     feature: FeatureId,
     events: Channel<JobEvent>,
 ) -> Result<JobId, EngineError> {
-    let send = move |event| {
-        // Fails only when the window is gone.
-        if let Err(error) = events.send(event) {
-            tracing::warn!(%error, "A message of a job was lost");
-        }
-    };
     match feature {
         FeatureId::Apps => {
             let apps = Arc::clone(&apps);
-            jobs.start(send, move |job| apps.scan(job))
+            jobs.start(sender(events), move |job| apps.scan(job))
         }
         _ => Err(EngineError::new(
             ErrorCode::FeatureUnavailable,
             format!("{feature:?} is not built yet"),
         )),
+    }
+}
+
+/// Sends the messages of a job to the window.
+pub(super) fn sender(events: Channel<JobEvent>) -> impl Fn(JobEvent) + Send + Sync {
+    move |event| {
+        // Fails only when the window is gone.
+        if let Err(error) = events.send(event) {
+            tracing::warn!(%error, "A message of a job was lost");
+        }
     }
 }
 

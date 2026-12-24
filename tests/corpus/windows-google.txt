@@ -1,0 +1,28 @@
+system windows
+app Google Chrome | Google LLC | C:\Program Files\Google\Chrome\Application | {CHROME}
+app Google Drive | Google LLC | C:\Program Files\Google\Drive File Stream\100.0 | {DRIVE}
+hidden app Google Update Helper | Google LLC | |
+starts C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Google Chrome.lnk => C:\Program Files\Google\Chrome\Application\chrome.exe
+starts C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Google Drive.lnk => C:\Program Files\Google\Drive File Stream\launch.exe
+
+remove Google Drive
+C:\Program Files\Google\Drive File Stream\100.0\GoogleDriveFS.exe => none
+C:\Program Files\Google\Drive File Stream\100.0 => tick
+C:\Program Files\Google\Chrome => none
+C:\Users\Sam\AppData\Local\Google\DriveFS\x => none
+C:\Users\Sam\AppData\Local\Google\DriveFS => missed
+C:\Users\Sam\AppData\Local\Google\Chrome\User Data => none
+C:\Users\Sam\AppData\Local\Google\Chrome => none
+C:\Users\Sam\AppData\Local\Google => none
+C:\Users\Sam\AppData\Roaming\Google Drive => tick
+HKCU\SOFTWARE\Google\Drive => tick
+HKCU\SOFTWARE\Google\Chrome => none
+C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Google Chrome.lnk => none
+
+remove Google Chrome
+C:\Program Files\Google\Chrome => tick
+C:\Users\Sam\AppData\Local\Google\Chrome => tick
+C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Google Chrome.lnk => tick
+C:\Users\Sam\AppData\Roaming\Google Drive => none
+HKCU\SOFTWARE\Google\Chrome => tick
+HKCU\SOFTWARE\Google\Drive => none

@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use phu_core::features::apps::Apps;
 use phu_core::jobs::Jobs;
+use phu_core::plan::store::Plans;
 use phu_core::platform::Platform;
 use phu_core::settings::SettingsStore;
 use phu_platform::AppFolders;
@@ -75,10 +76,13 @@ fn with_commands<R: tauri::Runtime>(
     store: SettingsStore,
     platform: Arc<dyn Platform>,
 ) -> tauri::Builder<R> {
+    let apps = Arc::new(Apps::new(Arc::clone(&platform)));
+    let plans = Plans::new(Arc::clone(&platform), Arc::clone(&apps));
     builder
         .manage(store)
         .manage(Jobs::default())
-        .manage(Arc::new(Apps::new(Arc::clone(&platform))))
+        .manage(apps)
+        .manage(Arc::new(plans))
         .manage(platform)
         .invoke_handler(tauri::generate_handler![
             commands::apps::apps_details,
@@ -86,6 +90,8 @@ fn with_commands<R: tauri::Runtime>(
             commands::info::app_info,
             commands::jobs::job_cancel,
             commands::jobs::job_start,
+            commands::plans::plan_create,
+            commands::plans::plan_measure,
             commands::settings::settings_get,
             commands::settings::settings_set,
             commands::system::system_access,
@@ -118,6 +124,7 @@ mod tests {
             let folder = tempfile::tempdir().unwrap();
             let platform = FakePlatform {
                 all_users: vec![fake::app("Example", Scope::AllUsers, None)],
+                files: vec![r"C:\ProgramData\Example\file".into()],
                 ..FakePlatform::default()
             };
             let store = SettingsStore::new(folder.path());
@@ -237,6 +244,25 @@ mod tests {
         assert_eq!(ask("apps_show_folder").unwrap_err()["code"], "OPEN_FAILED");
         let path = json!({ "appId": "C:\\Windows" });
         let refused = app.call("apps_show_folder", path).unwrap_err();
+        assert_eq!(refused["code"], "APP_NOT_FOUND");
+    }
+
+    #[test]
+    fn a_plan_has_the_agreed_form_and_can_be_measured() {
+        let app = TestApp::new();
+        let id = fake::app("Example", Scope::AllUsers, None).id;
+        let plan = app.call("plan_create", json!({ "appId": id })).unwrap();
+        let mut expected = example("plan");
+        // The ids are new every time.
+        expected["id"] = plan["id"].clone();
+        expected["appId"] = json!(id);
+        expected["items"][0]["id"] = plan["items"][0]["id"].clone();
+        assert_eq!(plan, expected);
+
+        let measure = json!({ "planId": plan["id"], "events": "__CHANNEL__:1" });
+        assert!(app.call("plan_measure", measure).unwrap().is_string());
+        let missing = json!({ "appId": "C:\\ProgramData\\Example" });
+        let refused = app.call("plan_create", missing).unwrap_err();
         assert_eq!(refused["code"], "APP_NOT_FOUND");
     }
 

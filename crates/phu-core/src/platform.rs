@@ -1,12 +1,16 @@
 //! What the engine asks of the operating system. `phu-platform` answers for each system, and a
 //! stand-in answers in tests.
 
-use std::path::Path;
+use std::io;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
 use crate::error::EngineError;
+use crate::matching::rules::PlaceKind;
 use crate::model::app::{App, Extras, RunState, Signature};
+use crate::model::target::Target;
+use crate::safety::paths::{Facts, Protection};
 
 /// One of the places where a system lists its apps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -35,6 +39,60 @@ pub struct AppsFound {
     pub hidden: u64,
     /// How many entries could not be read.
     pub unreadable: u64,
+    /// Apps of the system that are not shown. Their files must not be taken for leftovers.
+    pub hidden_apps: Vec<App>,
+}
+
+/// A place where apps leave files or keys.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeftoverPlace {
+    /// Where it is.
+    pub target: Target,
+    /// What it holds.
+    pub kind: PlaceKind,
+}
+
+/// The places of this computer, and what is protected there.
+#[derive(Debug, Clone)]
+pub struct Surroundings {
+    /// Where to look.
+    pub places: Vec<LeftoverPlace>,
+    /// What the safety rules need to know.
+    pub protection: Protection,
+}
+
+/// Something in a place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundEntry {
+    /// Its own name.
+    pub name: String,
+    /// Where it is.
+    pub target: Target,
+    /// If it is a folder or a key. A link is never a folder, because it is not followed.
+    pub is_folder: bool,
+    /// The program it starts, if it is a shortcut or a launch agent.
+    pub starts: Option<PathBuf>,
+}
+
+/// The app's own uninstaller.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Uninstaller {
+    /// A program that comes with the app.
+    #[serde(rename_all = "camelCase")]
+    Command {
+        /// The command as text, only to be shown.
+        command: String,
+        /// If it may ask for administrator rights.
+        needs_admin: bool,
+    },
+    /// The system names a program that does not exist.
+    Missing {
+        /// The command as text, only to be shown.
+        command: String,
+    },
+    /// Windows removes the package itself.
+    Store,
 }
 
 /// If PhUninstaller may read the protected folders of macOS.
@@ -83,6 +141,35 @@ pub trait Platform: Send + Sync {
 
     /// Checks who signed the app.
     fn signature(&self, app: &App) -> Signature;
+
+    /// The publisher, asked from the signature if the list does not name one.
+    fn publisher(&self, app: &App) -> Option<String>;
+
+    /// The names of the programs of an app, without `.exe`.
+    fn programs(&self, app: &App) -> Vec<String>;
+
+    /// The app's own uninstaller. `None` if this system has no such thing.
+    fn uninstaller(&self, app: &App) -> Option<Uninstaller>;
+
+    /// The places to look for leftovers, and what is protected.
+    ///
+    /// # Errors
+    ///
+    /// `PlacesUnknown` if the system does not name its folders. Without them nothing is safe.
+    fn surroundings(&self) -> Result<Surroundings, EngineError>;
+
+    /// Lists what is directly in a folder or key. One that does not exist is empty.
+    ///
+    /// # Errors
+    ///
+    /// The error of the system if it cannot be read.
+    fn look_in(&self, target: &Target, kind: PlaceKind) -> io::Result<Vec<FoundEntry>>;
+
+    /// What only the system can tell about a target.
+    fn facts(&self, target: &Target) -> Facts;
+
+    /// Tells if removing the target needs administrator rights.
+    fn needs_admin(&self, target: &Target) -> bool;
 
     /// Shows a file or folder in the file manager.
     ///

@@ -4,7 +4,10 @@
 pub mod error;
 pub mod features;
 pub mod jobs;
+pub mod matching;
 pub mod measure;
 pub mod model;
+pub mod plan;
 pub mod platform;
+pub mod safety;
 pub mod settings;

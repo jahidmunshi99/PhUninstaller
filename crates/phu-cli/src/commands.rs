@@ -7,12 +7,15 @@ use std::sync::Arc;
 
 use clap::{Parser, Subcommand};
 use phu_core::features::apps::{AppRow, Apps};
+use phu_core::matching::rules::Confidence;
 use phu_core::model::app::{App, RunState, Scope, Signature};
 use phu_core::model::size::Size;
-use phu_core::platform::Platform;
+use phu_core::plan::store::Plans;
+use phu_core::plan::{Item, ItemKind, Plan};
+use phu_core::platform::{Platform, Uninstaller};
 use serde_json::json;
 
-/// Lists installed apps. Nothing is changed or removed.
+/// Lists installed apps and what belongs to them. Nothing is changed or removed.
 #[derive(Debug, Parser)]
 #[command(name = "phu", version)]
 pub struct Arguments {
@@ -30,6 +33,14 @@ enum Command {
         /// Measure the size of every app, which takes a while
         #[arg(long)]
         sizes: bool,
+    },
+    /// Show what uninstalling an app would take. Nothing is removed
+    Plan {
+        /// The whole name of the app, or its id from `phu list --json`
+        app: String,
+        /// Write JSON
+        #[arg(long)]
+        json: bool,
     },
     /// Show everything about one app
     Info {
@@ -52,7 +63,7 @@ pub fn run(
     out: &mut dyn Write,
     messages: &mut dyn Write,
 ) -> io::Result<ExitCode> {
-    let apps = Apps::new(platform);
+    let apps = Arc::new(Apps::new(Arc::clone(&platform)));
     let notes = RefCell::new(Vec::new());
     let mut hidden = 0;
     let found = apps.list(|row| {
@@ -169,20 +180,88 @@ pub fn run(
                 }
                 Ok(ExitCode::SUCCESS)
             }
-            Err(matches) => {
-                if matches.is_empty() {
-                    writeln!(messages, "phu: no app is called \"{app}\"")?;
-                } else {
-                    writeln!(messages, "phu: \"{app}\" is not clear. Did you mean:")?;
-                    for app in matches {
-                        let (id, scope) = (app.id.as_str(), scope_text(app.scope));
-                        writeln!(messages, "  {id}  {} ({scope})", app.name)?;
-                    }
-                }
-                Ok(ExitCode::from(2))
+            Err(matches) => refuse(&app, &matches, messages),
+        },
+        Command::Plan { app, json } => match choose(&found, &app) {
+            Ok(app) => {
+                let plans = Plans::new(platform, Arc::clone(&apps));
+                let plan = plans
+                    .create(&app.id)
+                    .map_err(|error| io::Error::other(error.detail))?;
+                show_plan(&plans, &plan, json, out)?;
+                Ok(ExitCode::SUCCESS)
             }
+            Err(matches) => refuse(&app, &matches, messages),
         },
     }
+}
+
+/// Says that a name is not enough, and what comes close.
+fn refuse(wanted: &str, matches: &[&App], messages: &mut dyn Write) -> io::Result<ExitCode> {
+    if matches.is_empty() {
+        writeln!(messages, "phu: no app is called \"{wanted}\"")?;
+    } else {
+        writeln!(messages, "phu: \"{wanted}\" is not clear. Did you mean:")?;
+        for app in matches {
+            let (id, scope) = (app.id.as_str(), scope_text(app.scope));
+            writeln!(messages, "  {id}  {} ({scope})", app.name)?;
+        }
+    }
+    Ok(ExitCode::from(2))
+}
+
+fn show_plan(plans: &Plans, plan: &Plan, as_json: bool, out: &mut dyn Write) -> io::Result<()> {
+    let size = |item: &Item| (item.kind == ItemKind::File).then(|| plans.size(&item.target));
+    if as_json {
+        let mut answer = json!(plan);
+        for (index, item) in plan.items.iter().enumerate() {
+            answer["items"][index]["size"] = json!(size(item));
+        }
+        return writeln!(out, "{answer:#}");
+    }
+    writeln!(out, "Uninstalling {} would do this.", plan.app_name)?;
+    writeln!(out, "This is a preview. Nothing is removed.\n")?;
+    match &plan.uninstaller {
+        Some(Uninstaller::Command { command, .. }) => {
+            writeln!(out, "Run its own uninstaller: {command}")?;
+        }
+        Some(Uninstaller::Missing { command }) => {
+            writeln!(out, "Its own uninstaller is missing: {command}")?;
+        }
+        Some(Uninstaller::Store) => writeln!(out, "Windows removes the package")?,
+        None => {}
+    }
+    for item in &plan.items {
+        let mark = if item.is_ticked { "x" } else { " " };
+        let confidence = match item.confidence {
+            Confidence::Exact => "exact",
+            Confidence::Likely => "likely",
+            Confidence::Weak => "weak",
+        };
+        let size = size(item).map_or("registry key".into(), size_text);
+        writeln!(out, "[{mark}] {}", item.place)?;
+        let reason = &item.reason;
+        write!(out, "    {confidence}, {reason:?}, {size}")?;
+        if item.needs_admin {
+            write!(out, ", needs administrator rights")?;
+        }
+        if !item.shared_with.is_empty() {
+            write!(out, ", also used by {}", item.shared_with.join(", "))?;
+        }
+        writeln!(out)?;
+    }
+    for place in &plan.unreadable {
+        writeln!(out, "Not readable: {place}")?;
+    }
+    if !plan.is_list_complete {
+        writeln!(out, "The app list has a hole, so nothing is ticked.")?;
+    }
+    let ticked = plan.items.iter().filter(|item| item.is_ticked).count();
+    let (all, refused) = (plan.items.len(), plan.refused);
+    writeln!(
+        out,
+        "\n{all} items, {ticked} ticked, {refused} refused by the safety rules"
+    )
 }
 
 /// Finds the one app that is meant. It never guesses: without exactly one app with this id or this
@@ -297,6 +376,24 @@ mod tests {
             assert_eq!(out, "", "{wanted}");
             assert_eq!(messages.lines().count(), 1 + listed, "{wanted}");
         }
+    }
+
+    #[test]
+    fn a_plan_says_that_it_is_only_a_preview() {
+        let computer = FakePlatform {
+            files: vec![
+                r"C:\ProgramData\Harbor Notes\file".into(),
+                r"C:\ProgramData\Harbor Notes Cache\file".into(),
+            ],
+            ..platform()
+        };
+        let (code, out, _) = phu(computer, &["plan", "Harbor Notes"]);
+        assert_eq!(code, ExitCode::SUCCESS);
+        assert!(out.contains("Nothing is removed."));
+        assert!(out.contains("[x] C:\\ProgramData\\Harbor Notes\n"));
+        assert!(out.contains("[ ] C:\\ProgramData\\Harbor Notes Cache\n"));
+        assert!(out.ends_with("2 items, 1 ticked, 0 refused by the safety rules\n"));
+        assert_eq!(phu(platform(), &["plan", "Harbor"]).0, ExitCode::from(2));
     }
 
     #[test]

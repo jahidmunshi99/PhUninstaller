@@ -1,18 +1,25 @@
 //! Asks macOS.
 
 use std::ffi::OsStr;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use phu_core::error::{EngineError, ErrorCode};
+use phu_core::matching::rules::PlaceKind;
 use phu_core::model::app::{App, Extras, RunState, Scope, Signature};
-use phu_core::platform::{AppPlace, AppsFound, FullDiskAccess, Platform, SettingsPage};
+use phu_core::model::target::Target;
+use phu_core::platform::{
+    AppPlace, AppsFound, FoundEntry, FullDiskAccess, Platform, SettingsPage, Surroundings,
+    Uninstaller,
+};
+use phu_core::safety::paths::Facts;
 
-use super::{answers, bundle};
+use super::{answers, bundle, places};
 use crate::process::{Output, run};
-use crate::running;
+use crate::{own_folders, running, tree};
 
 const LIMIT: Duration = Duration::from_secs(10);
 /// Twice the size in the list, for sharp screens.
@@ -46,7 +53,15 @@ impl Platform for Macos {
                 .ok_or_else(|| unreadable("no home folder".into()))?;
             bundle::apps_in(&home.join("Applications"), Scope::CurrentUser)
         } else {
-            bundle::apps_in(Path::new("/Applications"), Scope::AllUsers)
+            bundle::apps_in(Path::new("/Applications"), Scope::AllUsers).map(|mut found| {
+                // The apps of macOS itself are not in the list, but their files are not leftovers.
+                let system = bundle::apps_in(Path::new("/System/Applications"), Scope::AllUsers);
+                match system {
+                    Ok(system) => found.hidden_apps.extend(system.hidden_apps),
+                    Err(error) => tracing::warn!(%error, "The apps of macOS are unknown"),
+                }
+                found
+            })
         };
         found.map_err(|error| unreadable(error.to_string()))
     }
@@ -99,6 +114,66 @@ impl Platform for Macos {
         }
     }
 
+    fn publisher(&self, app: &App) -> Option<String> {
+        app.publisher.clone().or_else(|| {
+            let location = app.location.as_ref()?;
+            answers::publisher(&named_signer(location.path.as_os_str()))
+        })
+    }
+
+    fn programs(&self, app: &App) -> Vec<String> {
+        let Some(location) = &app.location else {
+            return Vec::new();
+        };
+        tree::look_in(&location.path.join("Contents/MacOS"), |_| None)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|entry| entry.name)
+            .collect()
+    }
+
+    fn uninstaller(&self, _app: &App) -> Option<Uninstaller> {
+        None
+    }
+
+    fn surroundings(&self) -> Result<Surroundings, EngineError> {
+        let home = self.home.as_ref().and_then(|home| home.to_str());
+        let home =
+            home.ok_or_else(|| EngineError::new(ErrorCode::PlacesUnknown, "no home folder"))?;
+        Ok(places::surroundings(home, own_folders()))
+    }
+
+    fn look_in(&self, target: &Target, kind: PlaceKind) -> io::Result<Vec<FoundEntry>> {
+        let Target::File(folder) = target else {
+            return Ok(Vec::new());
+        };
+        tree::look_in(folder, |file| {
+            (kind == PlaceKind::Starters)
+                .then(|| bundle::program_of_agent(file))
+                .flatten()
+        })
+    }
+
+    fn facts(&self, target: &Target) -> Facts {
+        let Target::File(path) = target else {
+            return Facts::default();
+        };
+        let facts = tree::facts(path);
+        Facts {
+            is_remote: path.parent().is_none_or(is_remote),
+            ..facts
+        }
+    }
+
+    fn needs_admin(&self, target: &Target) -> bool {
+        let Target::File(path) = target else {
+            return true;
+        };
+        let owner = |path: &Path| fs::symlink_metadata(path).ok().map(|it| it.uid());
+        let me = self.home.as_deref().and_then(owner);
+        me.is_none() || owner(path) != me
+    }
+
     fn show_in_file_manager(&self, path: &Path) -> Result<(), EngineError> {
         // -R shows the item and does not open it.
         open(&[OsStr::new("-R"), path.as_os_str()])
@@ -139,6 +214,13 @@ fn ask(program: &str, args: &[&OsStr], path: &OsStr) -> Option<Output> {
 fn named_signer(path: &OsStr) -> Signature {
     ask("/usr/bin/codesign", &[OsStr::new("-dvv")], path)
         .map_or(Signature::Unknown, |answer| answers::signer(&answer.stderr))
+}
+
+/// Asks macOS if a folder is on another computer.
+fn is_remote(folder: &Path) -> bool {
+    /// The file system is on this computer.
+    const MNT_LOCAL: u32 = 0x1000;
+    rustix::fs::statfs(folder).map_or(true, |it| it.f_flags & MNT_LOCAL == 0)
 }
 
 /// Lets macOS turn an icon file into a PNG picture, in a folder that is removed again.
