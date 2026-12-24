@@ -30,7 +30,8 @@ The other questions in [decisions](decisions/README.md) stay open. The proposals
 - [x] CI for Windows, macOS and Linux
 - [x] Designs of Applications, Review, Result and History, in `app/designs/`
 - [ ] A person has started the test build on Windows 11 and on a Mac
-- [ ] The owner has approved the designs and the icon
+- [x] The owner approved the designs on 2026-12-24
+- [ ] The owner has chosen the icon. The one in the test builds is a placeholder
 
 **Ends when:** an installer from CI starts on a clean Windows 11 and a clean Mac, and the owner approves the designs.
 
