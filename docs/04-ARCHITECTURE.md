@@ -1,0 +1,211 @@
+# 04. Architecture
+
+## Overview
+
+```mermaid
+flowchart TD
+    UI["Interface: React in a WebView"] -->|"ids only"| HOST["Tauri host: phuninstaller"]
+    CLI["Command line: phu"] --> CORE
+    HOST --> CORE["phu-core: plans, matching, safety, journal"]
+    CORE -->|"traits"| PLAT["phu-platform: Windows, macOS, Linux"]
+    PLAT -->|"request file and its hash"| HELPER["phu-helper: administrator rights"]
+    HELPER --> SAFE["phu-core safety rules, checked again"]
+```
+
+| Part | Does | Must not |
+|---|---|---|
+| `phu-core` | Data types, matching, safety rules, plan building, execution order, journal | Contain code for one operating system, or start programs |
+| `phu-platform` | Everything that differs per system, behind traits | Decide what may be removed |
+| `phu-helper` | A short, fixed list of operations that need administrator rights | Accept a command to run |
+| `phu-cli` | The `phu` command | Contain logic of its own |
+| `app/src-tauri` | Commands, background jobs, state of the open plan | Contain matching or safety logic |
+| `app/src` | Screens | Hold paths or commands that it sends back |
+
+`phu-core` gets its operating system parts through traits, so its rules can be tested on any computer with a fake platform.
+
+## Folder structure
+
+```text
+PhUninstaller/
+  AGENTS.md  CLAUDE.md  README.md  LICENSE  THIRD_PARTY_NOTICES.md
+  Cargo.toml                  Rust workspace
+  rust-toolchain.toml
+  .claude/skills/             skills for AI coding agents
+  .github/workflows/          ci.yml, release.yml
+  crates/
+    phu-core/src/
+      model/                  App, Item, Evidence, Plan, Report
+      matching/               tokens, rules, sharing, ownership
+      safety/                 paths, registry, rules
+      plan/                   builder, store
+      execute/                order of steps, results
+      journal/                write, read, restore
+      features/               one folder per feature
+        apps/ leftovers/ startup/ extensions/ cleanup/ updates/
+      platform.rs             the traits that phu-platform implements
+    phu-platform/src/
+      windows/  macos/  linux/
+      fake/                   in-memory platform for tests
+    phu-helper/src/           elevated program (Windows and macOS)
+    phu-cli/src/
+  app/
+    package.json  vite.config.js  jsconfig.json
+    src/
+      main.jsx  App.jsx
+      features/               one folder per feature, same names as in phu-core
+      components/             shared controls
+      lib/                    ipc.js, schemas.js, format.js
+      locales/en.json
+      styles/tokens.css
+    src-tauri/
+      tauri.conf.json  capabilities/
+      src/                    commands/, jobs.rs, state.rs, main.rs
+  tests/
+    corpus/                   made-up app and folder sets for matching tests
+    vm/                       steps for hand tests in a virtual machine
+  docs/
+```
+
+## Data types
+
+These are design sketches. Field names may change when the code is written.
+
+```rust
+struct App {
+    id: AppId,                  // stable across scans, includes source and scope
+    name: String,
+    source: AppSource,          // WindowsRegistry, WindowsMsi, WindowsStore, MacBundle, ...
+    scope: Scope,               // CurrentUser, AllUsers
+    version: Option<String>,
+    publisher: Option<String>,
+    location: Option<PathBuf>,  // only what the system recorded
+    size: Size,
+    state: RunState,            // Running, NotRunning, Unknown
+}
+
+enum Size { Known(u64), Partial(u64), Unknown }
+
+struct Item {
+    id: ItemId,                 // random, valid only inside one plan
+    target: Target,             // File(PathBuf), RegistryKey(..), RegistryValue(..), StorePackage(..)
+    evidence: Vec<Evidence>,    // the reasons, strongest first
+    confidence: Confidence,     // Exact, Likely, Weak
+    shared_with: Vec<AppId>,
+    needs_admin: bool,
+    undo: Undo,                 // RecycleBin, Quarantine, RegistryExport, Reinstall, None
+    size: Size,
+    ticked: bool,
+}
+
+struct Plan {
+    id: PlanId,
+    created: Timestamp,
+    app: Option<AppId>,
+    uninstaller: Option<UninstallCommand>,
+    items: Vec<Item>,
+}
+
+struct UninstallCommand {
+    program: PathBuf,
+    args: Vec<String>,          // never one shell string
+    elevate: bool,              // only for entries registered for all users
+}
+```
+
+`AppId` contains the source and the scope, so the same program installed twice is two apps (R-20).
+
+## A removal, step by step
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant I as Interface
+    participant H as Host
+    participant C as Core
+    participant E as Helper
+    U->>I: Uninstall
+    I->>H: plan_create(appId)
+    H->>C: build plan
+    C-->>I: plan with ids, reasons, sizes
+    U->>I: reviews, presses Remove
+    I->>H: plan_execute(planId, itemIds)
+    H->>C: load the stored plan
+    C->>C: run the app's own uninstaller, look for the app again
+    C->>C: rebuild the leftover list, keep only approved items
+    loop each approved item
+        C->>C: safety check, journal "about to move"
+        C->>C: move, journal "moved to"
+    end
+    C->>E: items that need administrator rights, one prompt
+    E->>E: check hash, safety check, move
+    C-->>I: result per item
+```
+
+Rules for this flow:
+
+- A plan is valid for 15 minutes and can be executed once. After that the user gets a fresh one.
+- An item that changed between review and removal, for example a folder that became a link, is refused.
+- Leftovers found only after the uninstaller ran are shown for a second review. They are not removed automatically.
+- If the uninstaller fails or is cancelled, nothing else happens. "Remove the files anyway" is a separate choice with its own review.
+
+## Commands between interface and engine
+
+Every command has a schema on both sides. The engine rejects unknown fields. All scans are jobs, so the window stays responsive.
+
+| Command | Input | Output | Phase |
+|---|---|---|---|
+| `app_info` | none | version, platform, features available | 1 |
+| `settings_get`, `settings_set` | settings | settings | 1 |
+| `job_start` | feature name, options | `jobId` | 2 |
+| `job_cancel` | `jobId` | none | 2 |
+| `apps_details` | `appId` | details | 2 |
+| `plan_create` | feature name, list of ids | plan | 3 |
+| `plan_execute` | `planId`, `itemIds`, `skipUninstaller` | `jobId`; the result comes as an event | 4 |
+| `history_list` | page | entries | 4 |
+| `history_restore` | `entryId`, `itemIds` | result per item | 4 |
+| `quarantine_list`, `quarantine_purge` | `entryIds`, confirmation | sizes, result | 4 |
+| `startup_set` | item id, on or off | the state read back from the system | 6 |
+| `system_open` | one of a fixed list of settings pages | none | 2 |
+
+Events: `job:progress`, `job:partial` (rows as they are found), `job:done`, `job:failed`.
+
+Errors always have this form, and the interface chooses the text by `code`:
+
+```json
+{ "code": "RECYCLE_UNAVAILABLE", "itemId": "…", "detail": "for the log, never shown alone" }
+```
+
+## State
+
+- The engine owns apps, plans and jobs. The interface keeps what it needs to draw.
+- A list is `NotScanned`, `Scanning`, `Ready` or `Failed`. Empty is a kind of `Ready`.
+- After a removal or a restore, affected lists become `NotScanned`.
+
+## Files the app writes
+
+| What | Windows | macOS |
+|---|---|---|
+| Settings and journal | `%LOCALAPPDATA%\PhUninstaller\` | `~/Library/Application Support/PhUninstaller/` |
+| Registry exports, own user | `%LOCALAPPDATA%\PhUninstaller\registry\` | none |
+| Quarantine and exports for all users | `%ProgramData%\PhUninstaller\Quarantine\`, writable by administrators only | a dated folder in `~/.Trash` |
+| Logs, 7 days | `%LOCALAPPDATA%\PhUninstaller\logs\` | `~/Library/Logs/PhUninstaller/` |
+
+The safety rules protect these folders, so the app cannot offer its own journal for removal. Its own uninstaller asks whether to keep the history and warns if the quarantine is not empty.
+
+## Main dependencies
+
+Current versions on 2026-12-24, read from crates.io and the npm registry. Exact versions are fixed in the lock files in Phase 1.
+
+| Dependency | Version | Used for |
+|---|---|---|
+| tauri | 2.13.1 | Window and commands |
+| windows | 0.101.0 | Windows APIs: Recycle Bin, Store packages, processes |
+| winreg | 0.56.0 | Registry |
+| plist | 1.11.0 | macOS property lists |
+| walkdir | 3.1.1 | Sizes |
+| ureq | 3.6.0 | Version lookups |
+| react | 19.3.1 | Interface |
+| vite | 8.4.6 | Build |
+| vitest | 5.1.2 | Interface tests |
+
+`trash` is left out on purpose, see [decision 0005](decisions/0005-own-recycle-layer.md).

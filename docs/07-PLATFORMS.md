@@ -1,0 +1,116 @@
+# 07. Platforms
+
+Facts marked **check** come from reading or general knowledge and must be tried on a real computer in the phase named, before code depends on them.
+
+## Overview
+
+| | Windows 11 x64 | macOS 15+, Apple silicon | Linux |
+|---|---|---|---|
+| In 1.0 | Yes | Yes | No, engine tests only |
+| App list from | Registry, Store packages | `.app` bundles | apt, dnf, pacman, Flatpak, Snap, AppImage |
+| Uninstall | The app's own uninstaller | Move the bundle to the Trash | Package manager |
+| Bin | Recycle Bin | Trash | freedesktop.org trash |
+| Administrator rights | Windows prompt (UAC) | System password window | polkit |
+
+## Windows
+
+### App list
+
+| Source | Key or API | Scope |
+|---|---|---|
+| Programs, all users | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall` | All users |
+| 32-bit programs | the same key under `SOFTWARE\WOW6432Node` | All users |
+| Programs, own user | `HKCU\SOFTWARE\…\Uninstall` | Current user |
+| Store apps | `PackageManager` in the Windows API | Current user |
+
+- Hide entries without `DisplayName`, with `SystemComponent = 1`, or with `ParentKeyName`. Count them.
+- `InstallLocation` is often empty. A folder guessed from the icon or uninstaller path may be used for the size and the icon. It counts as evidence E-03 only when the main program is inside it and it is not a shared folder such as `Program Files`.
+- `EstimatedSize` is in KB and can be old. Show measured sizes when possible.
+- Read icons with the Windows API in the engine. Starting PowerShell is slow and can flash a window.
+- Start console programs with `CREATE_NO_WINDOW`.
+
+### Uninstalling
+
+| Installer | Know it by | Notes |
+|---|---|---|
+| MSI | `WindowsInstaller = 1` | `msiexec /x {code}`. Code 3010 means "restart needed" and is success. 1602 is cancelled |
+| Inno Setup | `unins000.exe` | Starts a copy of itself and ends early. Wait for the whole process group |
+| NSIS | `uninst*.exe` | Also continues from the temporary folder |
+| Squirrel, Electron | `Update.exe --uninstall` | Own user, no administrator rights |
+| Store | package | Removed through the API |
+
+- The exit code is a hint. After the end, look at the `Uninstall` entry and the folder again, for up to 30 seconds.
+- Put the uninstaller in a job object so that its child processes can be waited for. **Check** in Phase 4 for programs started through the Windows prompt.
+- Never restart the computer. Tell the user when a restart is needed.
+
+### Places for leftovers
+
+`AppData\Roaming`, `AppData\Local`, `AppData\LocalLow`, `AppData\Local\Programs`, `ProgramData`, `Program Files`, `Program Files (x86)`, Start menu, desktop shortcuts to the app, services, scheduled tasks, `HKCU\Software`, `HKLM\SOFTWARE`, `App Paths`.
+
+Services and scheduled tasks are only listed in 1.0. Removing them needs its own design and the owner's approval.
+
+### Startup
+
+| Place | Switch in `…\Explorer\StartupApproved\` |
+|---|---|
+| `Run`, 64-bit | `Run` |
+| `Run`, 32-bit on 64-bit Windows | `Run32` |
+| Startup folder | `StartupFolder` |
+
+The keys exist for the current user and for all users. The first byte of the value holds the state: even is on, odd is off. The value format is not documented by Microsoft, so **check** against Task Manager in Phase 6. Startup tasks of Store apps have their own API.
+
+### Recycle Bin
+
+Use the Shell's `ITransferSource::RecycleItem`. According to the `trash` library's changelog, `IFileOperation::DeleteItem` can delete permanently when an item cannot be recycled. **Check** in Phase 4: a file larger than the bin allows, a network share, a USB stick, a path over 260 characters.
+
+## macOS
+
+### App list
+
+- Look in `/Applications`, `~/Applications` and two levels of subfolders. Do not go inside an `.app`.
+- Also ask Spotlight for app bundles elsewhere, so that their files are not taken for leftovers.
+- Read `Contents/Info.plist`. Hide apps with `com.apple.` identifiers and apps in `/System`.
+- An app from the Mac App Store has `Contents/_MASReceipt/receipt`.
+
+### Places for leftovers
+
+In `~/Library`: `Application Support`, `Caches`, `Preferences`, `Preferences/ByHost`, `Containers`, `Group Containers`, `Application Scripts`, `Saved Application State`, `HTTPStorages`, `WebKit`, `Cookies`, `Logs`, `LaunchAgents`.
+
+In `/Library`: `Application Support`, `Caches`, `Preferences`, `Logs`, `LaunchAgents`, `LaunchDaemons`, `PrivilegedHelperTools`. Receipts in `/private/var/db/receipts`.
+
+### Permissions
+
+| Permission | Needed for | How |
+|---|---|---|
+| Full Disk Access | Reading containers, browser data and mail folders | The user switches it on in System Settings. An app cannot ask |
+| App Management | Moving another app's bundle | macOS may ask or refuse. Not part of Full Disk Access |
+| Administrator password | Items owned by root | System window |
+
+- Explain what is hidden and what is missed. The app works without Full Disk Access and marks sizes as unknown.
+- A permission applies after the app restarts.
+- Without an Apple Developer ID, permissions are tied to one exact build. The user may have to remove and add the entry again after every update. Say this in the app.
+
+### Trash
+
+`trashItemAtURL:resultingItemURL:` gives the new place. Always store it. Never search the Trash by name.
+
+### Startup
+
+Use `launchctl print-disabled`, `enable` and `disable`. The output says `true` on some versions and `disabled` on others. Login items can be listed, but there is no supported switch for other apps' items: open the settings page instead.
+
+## Linux, after 1.0
+
+- An app is a package with a launcher (`.desktop` file). Without this rule the list fills with system packages.
+- `dpkg-query -S` ends with an error if one path is unknown but still prints the others. Read the output.
+- Use `pkexec`, not `sudo`. A window has no terminal for the password.
+- `apt-get` and `dnf` need `-y`, `pacman` needs `--noconfirm`, or they wait forever.
+- Use `apt-get remove` by default. `--purge` also deletes system settings and has no undo, so it is a separate choice.
+- `~/.local/state` is not a log folder.
+
+## Rules for all adapters
+
+1. An adapter reports what the system says. It does not decide.
+2. Programs are started through one function with a list of arguments, a time limit and captured output.
+3. Parse output in a separate function with tests on real, saved output.
+4. An error is returned as an error. An empty list means there is nothing.
+5. Every fact from the system has a source noted in the code.

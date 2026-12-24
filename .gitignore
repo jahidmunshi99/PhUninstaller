@@ -1,0 +1,25 @@
+# Build output
+/target/
+/app/dist/
+/app/node_modules/
+/dist.noindex/
+
+# Scans of a real computer. They list everything installed on it.
+/app/src/fixtures/local/
+*.local.json
+
+# Signing keys and secrets
+*.pfx
+*.p12
+*.key
+.env
+.env.*
+!.env.example
+
+# Editors and systems
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.claude/settings.local.json

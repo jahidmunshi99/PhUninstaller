@@ -1,0 +1,80 @@
+# 11. Roadmap
+
+Each phase starts and ends with the owner's approval. Nothing that removes files is built before Phase 4, so the matching can first be judged on real computers without risk.
+
+| Phase | Result | Removes files |
+|---|---|---|
+| 0 | Documents and skills | No |
+| 1 | Empty app that builds on both systems, designs of the main screens | No |
+| 2 | App list | No |
+| 3 | Leftovers of an app, as a dry run | No |
+| 4 | Uninstall, move, put back | **Yes** |
+| 5 | Leftovers of removed apps, Cleanup | Yes |
+| 6 | Startup, Extensions | Yes |
+| 7 | Updates, installer, beta, 1.0 | Yes |
+| 8 | Linux and further features | Yes |
+
+## Phase 0: documents (now)
+
+- [x] Review of the reference app
+- [x] Product, architecture, safety, matching, platform, UI, test, release documents
+- [x] Skills for AI coding agents
+- [ ] The owner has read the open questions in [decisions](decisions/README.md) and answered or accepted the proposals
+- [ ] The owner approves Phase 1
+
+## Phase 1: foundation
+
+- Workspace, app window, side bar, settings, theme, English text file
+- CI on Windows, macOS and Linux
+- Command and job structure with schemas on both sides
+- Designs of Applications, Review, Result and History
+
+**Ends when:** an installer from CI starts on a clean Windows 11 and a clean Mac, and the owner approves the designs.
+
+## Phase 2: app list, read-only
+
+- APP-01 to APP-05, SET-03, `phu list`, `phu info`
+
+**Ends when:** the list is compared with Windows Settings and the Applications folder on at least two real computers, and every difference is explained.
+
+## Phase 3: dry run
+
+- Matching engine, test set, safety rules, review screen, `phu plan`
+- REM-01, REM-02, SET-04
+
+**Ends when:** no wrong tick in the test set, and the owner has checked the plans of at least 20 real apps.
+
+## Phase 4: uninstall and put back
+
+- Journal, bin on both systems, quarantine, helper, History
+- APP-06 to APP-09, REM-03 to REM-06, HIS-01 to HIS-03, `phu remove`
+
+**First task:** small tests for the points marked **check** in [07](07-PLATFORMS.md), in a virtual machine.
+
+**Ends when:** all hand tests in [09](09-TESTING.md) pass in virtual machines, everything that was moved was put back once, and the safety code has had its own review.
+
+## Phase 5: leftovers and cleanup
+
+- LEF-01, LEF-02, CLN-01 to CLN-04
+
+**Ends when:** on two real computers no folder of an installed app is listed.
+
+## Phase 6: startup and extensions
+
+- STA-01 to STA-04, EXT-01 to EXT-03
+
+**Ends when:** the state agrees with the system's own tools after every switch.
+
+## Phase 7: 1.0
+
+- UPD-01, UPD-02, SET-02, installer, signed updates, user guide, beta, 1.0
+
+**Ends when:** the release steps in [10](10-BUILD-AND-RELEASE.md) are done and no known bug can lose files.
+
+## Phase 8 and later
+
+- Linux: app list, then package removal, one package manager at a time
+- Bangla interface
+- Further features from [12](12-ADDING-FEATURES.md)
+
+The owner's features can move to an earlier phase. A feature that removes files cannot come before Phase 4.

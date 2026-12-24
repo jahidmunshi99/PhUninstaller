@@ -1,0 +1,80 @@
+# 09. Testing
+
+## Rule number one
+
+**No test may read or change the real files of the person running it.** Tests work in a temporary folder, with a fake home folder and a fake registry branch. The engine takes these places as input, so a test never needs the real ones.
+
+A debug build refuses to execute a plan outside a test folder unless `PHU_ALLOW_REAL_REMOVAL=1` is set.
+
+## Levels
+
+| Level | Tool | Checks | Runs |
+|---|---|---|---|
+| Unit | `cargo test` | Rules, parsing, matching | Every pull request, on Windows, macOS and Linux |
+| Property | `proptest` | Random paths and names against the safety rules | Every pull request |
+| Test set | `cargo test` with `tests/corpus` | Matching on made-up computers | Every pull request |
+| System | `cargo test --features system-tests` | Real bin, restore, registry branch made for the test | CI machines for Windows and macOS |
+| Interface | Vitest, Testing Library | Components, states, text | Every pull request |
+| Flow | Playwright with a fake engine | Review, result, history, keyboard, axe checks | Every pull request |
+| By hand | Virtual machine | Real apps, administrator prompts, look and feel | Before each phase ends and before each release |
+
+## Must always be covered
+
+| Area | Test |
+|---|---|
+| Safety | Every rule S-01 to S-11 has a case that is refused and a similar one that is allowed |
+| Safety | Random upper and lower case, slashes, Unicode forms and links never reach a protected folder |
+| Matching | No wrong tick in the test set |
+| Execution | Folder replaced by a link between review and removal is refused |
+| Execution | Stop after each journal line, start again, History is right |
+| Bin | An item that cannot be recycled stays in place |
+| Restore | Files come back with the same content, time and permissions |
+| Restore | An existing file is not overwritten |
+| Helper | Changed request file, unknown operation and protected path are refused |
+| Commands | An item id that is not in the plan is refused |
+| Commands | An expired or used plan is refused |
+| Interface | Unknown size is never shown as zero |
+
+## Bugs
+
+A bug fix starts with a test that fails for the same reason as the bug. Error messages in tests are copied from the real output, never typed.
+
+## Hand tests in a virtual machine
+
+Take a snapshot first. Never use a computer that holds real work for the first run of a new kind of removal.
+
+### Windows 11
+
+| Case | Example |
+|---|---|
+| Inno Setup | Git for Windows |
+| NSIS | 7-Zip or Notepad++ |
+| MSI | PuTTY |
+| Electron, own user | VS Code, user installation |
+| Store app | Any small app |
+| Shared publisher | Chrome and Google Drive, remove one |
+| Broken entry | Delete the program folder first, then uninstall |
+| Cancel | Press No in the app's own uninstaller, and in the Windows prompt |
+| Too large for the bin | Set the bin to 100 MB, remove a 500 MB folder |
+
+The installer type of each example is checked before the test, because publishers change it.
+
+### macOS
+
+| Case | Example |
+|---|---|
+| Drag and drop app | Firefox |
+| Mac App Store app | Any small app |
+| App installed by a package | One owned by root |
+| App in a subfolder | A test bundle |
+| Without and with Full Disk Access | Leftovers screen |
+
+Record every hand test in `docs/test-reports/<version>.md`: system version, what was done, result, what was not tried.
+
+## Claims
+
+| Word in documents and release notes | Means |
+|---|---|
+| Compiles | CI builds it |
+| Automated tests pass | CI ran them on that system |
+| Tested | A person did it on that system and wrote it down |

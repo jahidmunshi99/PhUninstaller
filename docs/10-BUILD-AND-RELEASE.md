@@ -1,0 +1,79 @@
+# 10. Build and release
+
+There is nothing to build yet. This is the plan for Phase 1 and later.
+
+## Tools
+
+| Tool | Version |
+|---|---|
+| Rust | Fixed in `rust-toolchain.toml` |
+| Node.js | 22.12 or later |
+| pnpm | Fixed in `package.json` |
+| Windows | Visual Studio Build Tools with C++, WebView2 (part of Windows 11) |
+| macOS | Xcode command-line tools |
+
+## Everyday commands
+
+```text
+cargo test --workspace                    engine tests
+cargo run -p phu-cli -- list              read-only check on this computer
+cd app && pnpm install && pnpm tauri dev  start the app
+cd app && pnpm check                      format, lint, types, tests
+```
+
+## CI for every pull request
+
+1. Rust: format, clippy without warnings, tests on Windows, macOS and Linux.
+2. Interface: format, lint, JSDoc type check, tests, build.
+3. System tests on Windows and macOS.
+4. Known weaknesses and licenses: `cargo deny`, `pnpm audit`.
+5. GitHub Actions are pinned to a commit. The default token can only read.
+
+Allowed licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, Unicode-3.0, MPL-2.0 for unchanged libraries. Anything else needs a decision.
+
+## Packages
+
+| System | Format | Installed in |
+|---|---|---|
+| Windows x64 | NSIS `.exe`, `perMachine` | Program Files, needs one administrator prompt |
+| macOS, Apple silicon | `.dmg` | `/Applications` |
+
+A portable Windows version is not planned, because the helper would be in a folder that other programs can change.
+
+## Signing
+
+Signing costs nothing or something, depending on the choice, so it is the owner's decision. Until then releases are unsigned and say so.
+
+| Option for Windows | Cost | Notes |
+|---|---|---|
+| No signature | Free | Windows shows a strong SmartScreen warning |
+| SignPath Foundation | Free for accepted open-source projects | Asks for an OSI license, public documentation, a released version, verifiable reputation, MFA and a code-signing policy page. Acceptance is their decision |
+| Azure Artifact Signing | About 10 USD a month | Individuals only in the USA and Canada. Organisations in the USA, Canada, EU and UK |
+| OV certificate | About 150 to 300 USD a year | Available worldwide. The key must be on a hardware token or in a cloud service |
+
+With all of them, new files can still show a warning until the publisher has built up a reputation. EV certificates no longer avoid this.
+
+macOS: ad-hoc signed and **not notarized**, as in the owner's decision for Ph Reader. The user opens System Settings, Privacy & Security, Open Anyway. The documents never tell users to switch off Gatekeeper.
+
+Sources, read on 2026-12-24: [Microsoft, code signing options](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), [SignPath Foundation terms](https://signpath.org/terms), [Tauri, Windows installer](https://v2.tauri.app/distribute/windows-installer/).
+
+## Updates of PhUninstaller itself
+
+Tauri's updater with its own signature. The private key is kept by the owner and in the repository's secrets, never in a file in the repository. If the key is lost, existing installations cannot update, so the owner keeps a second copy offline.
+
+The check is off until the user agrees. The app shows the version and notes, and installs only after a click.
+
+## Versions
+
+Semantic versions. The version is written once in `Cargo.toml`; a script copies it to `package.json` and `tauri.conf.json`, and CI compares them.
+
+## Release steps
+
+1. All checks pass on `main`.
+2. Hand tests for both systems are recorded.
+3. `CHANGELOG.md` and the status in [03](03-FEATURES.md) are correct.
+4. A tag `vX.Y.Z` starts the release workflow, which makes a **draft**.
+5. Download the draft's files, compare SHA-256, install on a clean virtual machine, update from the version before.
+6. The owner publishes.
+
+Older releases stay available. Uninstalling PhUninstaller is part of the hand test.
