@@ -19,6 +19,8 @@ cargo test --workspace                    engine tests
 cd app && pnpm install && pnpm tauri dev  start the app
 cd app && pnpm check                      format, lint, types, tests, licenses
 cd app && pnpm e2e                        tests in a browser
+cargo run -p phu-cli -- list              the installed apps as text, or --json
+cargo run -p phu-cli -- info "Name"       everything about one app
 ```
 
 ## CI for every pull request

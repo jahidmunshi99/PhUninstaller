@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+const details = JSON.parse(readFileSync('../tests/ipc/app-details.json', 'utf8'));
 const info = JSON.parse(readFileSync('../tests/ipc/app-info.json', 'utf8'));
 
 /**
@@ -10,18 +11,55 @@ const info = JSON.parse(readFileSync('../tests/ipc/app-info.json', 'utf8'));
  *
  * @param {import('@playwright/test').Page} page The page.
  * @param {string[]} [failing] Commands that end with an error.
+ * @param {number} [count] How many apps are installed.
  */
-async function open(page, failing = []) {
-  await page.addInitScript(([answer, broken]) => {
+async function open(page, failing = [], count = 20) {
+  await page.addInitScript(([answer, appDetails, broken, length]) => {
     let settings = { theme: 'system' };
+    /** @type {((message: unknown) => void)[]} */
+    const callbacks = [];
     /** @type {Record<string, (input: any) => unknown>} */
     const commands = {
       app_info: () => answer,
       settings_get: () => settings,
       settings_set: (input) => (settings = input.settings),
+      job_start: ({ events }) => {
+        const rows = Array.from({ length }, (_, index) => ({
+          type: 'app',
+          id: `app-${index}`,
+          name: `Example ${index}`,
+          publisher: index % 2 ? 'A publisher with quite a long name, Limited' : null,
+          version: '1.0',
+          installed: '2026-12-24',
+          scope: 'allUsers',
+        }));
+        const messages = [
+          { type: 'partial', rows },
+          {
+            type: 'partial',
+            rows: [{ type: 'place', place: 'storePackages', hidden: 3, unreadable: 1 }],
+          },
+          ...rows.map(({ id }, index) => ({
+            type: 'partial',
+            rows: [{ type: 'update', id, size: { kind: 'known', bytes: index * 1e6 } }],
+          })),
+          { type: 'done', outcome: 'finished' },
+        ];
+        messages.forEach((message, index) => callbacks[events.id]?.({ index, message }));
+        return 'job';
+      },
+      apps_details: ({ appId }) => ({
+        ...appDetails,
+        id: appId,
+        location: `C:\\Program Files\\${'A long folder name '.repeat(8)}`,
+      }),
+      apps_show_folder: () => null,
+      system_access: () => ({ fullDiskAccess: 'missing' }),
     };
     Object.assign(window, {
       __TAURI_INTERNALS__: {
+        transformCallback: (/** @type {any} */ callback) => callbacks.push(callback) - 1,
+        unregisterCallback: () => {},
         invoke: async (/** @type {string} */ command, /** @type {unknown} */ input) => {
           if (broken.includes(command)) {
             throw {
@@ -33,7 +71,7 @@ async function open(page, failing = []) {
         },
       },
     });
-  }, /** @type {const} */ ([info, failing]));
+  }, /** @type {const} */ ([info, details, failing, count]));
   await page.goto('http://localhost:4173');
 }
 
@@ -75,10 +113,24 @@ test('without an engine the window says so', async ({ page }) => {
 test('the smallest window shows everything', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 560 });
   await open(page);
+  await page.getByRole('row', { name: /Example 0/ }).click();
+  await expect(page.getByRole('button', { name: 'Open folder' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Example Ltd', { exact: true })).toBeInViewport({ ratio: 1 });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('radio')).toHaveCount(3);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBe(0);
+});
+
+test('a long list can be searched and sorted', async ({ page }) => {
+  await open(page, [], 300);
+  await expect(page.getByText('300 apps, 3 system entries hidden').first()).toBeVisible();
+  await page.getByRole('columnheader', { name: 'Size' }).click();
+  await page.getByRole('columnheader', { name: 'Size' }).click();
+  await expect(page.getByRole('row').nth(1)).toContainText('Example 299');
+  await page.getByRole('searchbox').fill('example 42');
+  await expect(page.getByRole('row')).toHaveCount(2);
 });

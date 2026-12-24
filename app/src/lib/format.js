@@ -63,7 +63,8 @@ export function addSizes(sizes) {
  */
 export function formatDay(date) {
   if (!date) return i18next.t('date.unknown');
-  return new Date(date).toLocaleDateString('en-GB', { dateStyle: 'medium' });
+  // A day without a time is read as UTC, so it must be written as UTC to stay the same day.
+  return new Date(date).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
 }
 
 /**

@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next';
 import { Label, Radio, RadioGroup } from 'react-aria-components';
 import { ScreenHeader } from '../../components/ScreenHeader.jsx';
+import { FullDiskAccess } from './FullDiskAccess.jsx';
 
 const THEMES = /** @type {const} */ (['system', 'light', 'dark']);
 
@@ -43,6 +44,7 @@ export function SettingsScreen({ settings, version, problem, onChange }) {
             </Radio>
           ))}
         </RadioGroup>
+        <FullDiskAccess />
         <section className="flex flex-col gap-1">
           <h2 className="text-strong font-semibold">{t('settings.about')}</h2>
           <p className="text-secondary select-text">{t('settings.version', { version })}</p>

@@ -1,13 +1,16 @@
 /** @file The picture of an app in a list. */
 
 /**
- * Stands in for the icon of an app: its first letter on a quiet tile. The real icons come with the
- * app list in Phase 2.
+ * Shows the icon of an app, or its first letter on a quiet tile if there is none.
  *
- * @param {{ name: string, isLarge?: boolean }} props The name of the app, and if the tile is large.
+ * @param {{ name: string, icon?: string | undefined, isLarge?: boolean }} props The name of the
+ *   app, its icon as a `data:` address, and if the tile is large.
  * @returns {import('react').ReactElement} The tile.
  */
-export function AppTile({ name, isLarge = false }) {
+export function AppTile({ name, icon, isLarge = false }) {
+  if (icon) {
+    return <img src={icon} alt="" className={`shrink-0 ${isLarge ? 'size-12' : 'size-7'}`} />;
+  }
   return (
     <span
       aria-hidden

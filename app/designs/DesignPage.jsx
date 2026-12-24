@@ -182,9 +182,14 @@ function Window({ platform, theme, onTheme }) {
       <main className="flex min-w-0 flex-1 flex-col">
         {screen === 'apps' && (
           <AppsScreen
-            apps={data.apps.filter((app) => !removed.includes(app.name))}
-            hidden={8}
-            onOpenFolder={() => {}}
+            list={{
+              ...data.list,
+              apps: data.list.apps.filter((app) => !removed.includes(app.name)),
+            }}
+            loadDetails={data.details}
+            onOpenFolder={() => Promise.resolve()}
+            onRefresh={() => {}}
+            onStop={() => {}}
             onUninstall={(app) => {
               setAppName(app.name);
               setScreen('review');

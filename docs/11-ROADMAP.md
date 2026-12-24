@@ -39,7 +39,8 @@ The other questions in [decisions](decisions/README.md) stay open. The proposals
 
 Approved by the owner on 2026-12-24.
 
-- APP-01 to APP-05, SET-03, `phu list`, `phu info`
+- [x] APP-01 to APP-05, SET-03, `phu list`, `phu info` are built
+- [ ] The list was compared on two real computers
 
 **Ends when:** the list is compared with Windows Settings and the Applications folder on at least two real computers, and every difference is explained.
 

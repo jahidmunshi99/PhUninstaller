@@ -2,9 +2,17 @@
  * @file The only place that talks to the engine. Every answer is checked, and every problem comes
  * out as an `EngineProblem` with a code.
  */
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import * as v from 'valibot';
-import { appInfoSchema, errorSchema, settingsSchema } from './schemas.js';
+import {
+  appDetailsSchema,
+  appInfoSchema,
+  errorSchema,
+  jobEventSchema,
+  jobIdSchema,
+  settingsSchema,
+  systemAccessSchema,
+} from './schemas.js';
 
 /** A problem from the engine. Screens choose their text by the code. */
 export class EngineProblem extends Error {
@@ -57,3 +65,62 @@ export const getSettings = () => call('settings_get', settingsSchema);
  * @returns {Promise<import('./schemas.js').Settings>} The settings as the engine saved them.
  */
 export const saveSettings = (settings) => call('settings_set', settingsSchema, { settings });
+
+/**
+ * Starts the scan of a feature.
+ *
+ * @param {import('./schemas.js').FeatureId} feature The feature.
+ * @param {(event: import('./schemas.js').JobEvent) => void} onEvent Gets every message. The last
+ *   one is always `done` or `failed`.
+ * @returns {Promise<string>} The id of the job.
+ */
+export function startJob(feature, onEvent) {
+  const events = new Channel((message) => {
+    const event = v.safeParse(jobEventSchema, message);
+    onEvent(
+      event.success
+        ? event.output
+        : { type: 'failed', error: { code: 'INTERNAL', detail: 'a message had the wrong form' } },
+    );
+  });
+  return call('job_start', jobIdSchema, { feature, events });
+}
+
+/**
+ * Asks a job to stop.
+ *
+ * @param {string} jobId The job.
+ * @returns {Promise<null>} Nothing. Fails if the job has ended.
+ */
+export const cancelJob = (jobId) => call('job_cancel', v.null(), { jobId });
+
+/**
+ * Asks for everything about one app.
+ *
+ * @param {string} appId The app.
+ * @returns {Promise<import('./schemas.js').AppDetails>} The answer.
+ */
+export const getAppDetails = (appId) => call('apps_details', appDetailsSchema, { appId });
+
+/**
+ * Shows the folder of an app in the file manager.
+ *
+ * @param {string} appId The app.
+ * @returns {Promise<null>} Nothing. Fails if the folder is gone.
+ */
+export const showAppFolder = (appId) => call('apps_show_folder', v.null(), { appId });
+
+/**
+ * Asks which permissions PhUninstaller has.
+ *
+ * @returns {Promise<import('./schemas.js').SystemAccess>} The answer.
+ */
+export const getSystemAccess = () => call('system_access', systemAccessSchema);
+
+/**
+ * Opens a page of the system's settings.
+ *
+ * @param {'fullDiskAccess'} page The page.
+ * @returns {Promise<null>} Nothing. Fails if it did not open.
+ */
+export const openSystemPage = (page) => call('system_open', v.null(), { page });

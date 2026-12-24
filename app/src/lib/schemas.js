@@ -30,6 +30,9 @@ export const errorSchema = v.object({
   code: v.picklist([
     'FEATURE_UNAVAILABLE',
     'JOB_NOT_FOUND',
+    'APPS_UNREADABLE',
+    'APP_NOT_FOUND',
+    'OPEN_FAILED',
     'SETTINGS_UNREADABLE',
     'SETTINGS_NOT_SAVED',
     'INTERNAL',
@@ -45,9 +48,83 @@ export const jobEventSchema = v.variant('type', [
   v.object({ type: v.literal('failed'), error: errorSchema }),
 ]);
 
+export const jobIdSchema = v.string();
+
+export const sizeSchema = v.variant('kind', [
+  v.object({ kind: v.literal('known'), bytes: v.number() }),
+  v.object({ kind: v.literal('partial'), bytes: v.number() }),
+  v.object({ kind: v.literal('unknown') }),
+]);
+
+const appPlaceSchema = v.picklist([
+  'registryAllUsers',
+  'registryAllUsers32',
+  'registryCurrentUser',
+  'storePackages',
+  'applications',
+  'userApplications',
+]);
+
+export const appRowSchema = v.variant('type', [
+  v.object({
+    type: v.literal('app'),
+    id: v.string(),
+    name: v.string(),
+    publisher: v.nullable(v.string()),
+    version: v.nullable(v.string()),
+    installed: v.nullable(v.string()),
+    scope: v.picklist(['currentUser', 'allUsers']),
+  }),
+  v.object({
+    type: v.literal('update'),
+    id: v.string(),
+    size: v.optional(sizeSchema),
+    icon: v.optional(v.pipe(v.string(), v.startsWith('data:image/png;base64,'))),
+    publisher: v.optional(v.string()),
+    installed: v.optional(v.string()),
+  }),
+  v.object({
+    type: v.literal('place'),
+    place: appPlaceSchema,
+    hidden: v.number(),
+    unreadable: v.number(),
+  }),
+  v.object({ type: v.literal('placeFailed'), place: appPlaceSchema }),
+]);
+
+export const appDetailsSchema = v.object({
+  id: v.string(),
+  source: v.picklist([
+    'windowsRegistry',
+    'windowsMsi',
+    'windowsRegistry32',
+    'windowsMsi32',
+    'windowsStore',
+    'macBundle',
+    'macAppStore',
+  ]),
+  identifier: v.nullable(v.string()),
+  location: v.nullable(v.string()),
+  isLocationRecorded: v.boolean(),
+  signature: v.variant('kind', [
+    v.object({ kind: v.literal('signed'), by: v.string() }),
+    v.object({ kind: v.picklist(['notSigned', 'invalid', 'unknown']) }),
+  ]),
+  state: v.picklist(['running', 'notRunning', 'unknown']),
+});
+
+export const systemAccessSchema = v.object({
+  fullDiskAccess: v.picklist(['notNeeded', 'granted', 'missing', 'unknown']),
+});
+
 /** @typedef {v.InferOutput<typeof platformSchema>} Platform */
 /** @typedef {v.InferOutput<typeof featureIdSchema>} FeatureId */
 /** @typedef {v.InferOutput<typeof appInfoSchema>} AppInfo */
 /** @typedef {v.InferOutput<typeof settingsSchema>} Settings */
 /** @typedef {v.InferOutput<typeof errorSchema>} EngineError */
 /** @typedef {v.InferOutput<typeof jobEventSchema>} JobEvent */
+/** @typedef {EngineError['code']} ErrorCode */
+/** @typedef {v.InferOutput<typeof appPlaceSchema>} AppPlace */
+/** @typedef {v.InferOutput<typeof appRowSchema>} AppRow */
+/** @typedef {v.InferOutput<typeof appDetailsSchema>} AppDetails */
+/** @typedef {v.InferOutput<typeof systemAccessSchema>} SystemAccess */

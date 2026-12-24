@@ -24,8 +24,12 @@ Facts marked **check** come from reading or general knowledge and must be tried 
 | Store apps | `PackageManager` in the Windows API | Current user |
 
 - Hide entries without `DisplayName`, with `SystemComponent = 1`, or with `ParentKeyName`. Count them.
+- Also hide updates (by `ReleaseType`), and entries without an uninstall command that Windows Installer does not manage. Windows Settings cannot remove those either.
+- Store packages: hide frameworks, resource and optional packages, packages signed by the system, and packages without an entry in the Start menu.
+- `InstallDate` has no fixed format. If it is not clearly a day, the day is unknown.
 - `InstallLocation` is often empty. A folder guessed from the icon or uninstaller path may be used for the size and the icon. It counts as evidence E-03 only when the main program is inside it and it is not a shared folder such as `Program Files`.
-- `EstimatedSize` is in KB and can be old. Show measured sizes when possible.
+- `EstimatedSize` is in KB and can be old. It is used only if the folder cannot be measured, and then shown as "about".
+- The signature is checked with `WinVerifyTrust`, only when an app is selected and without asking the internet if the certificate was revoked.
 - Read icons with the Windows API in the engine. Starting PowerShell is slow and can flash a window.
 - Start console programs with `CREATE_NO_WINDOW`.
 
@@ -68,9 +72,11 @@ Use the Shell's `ITransferSource::RecycleItem`. According to the `trash` library
 ### App list
 
 - Look in `/Applications`, `~/Applications` and two levels of subfolders. Do not go inside an `.app`.
-- Also ask Spotlight for app bundles elsewhere, so that their files are not taken for leftovers.
-- Read `Contents/Info.plist`. Hide apps with `com.apple.` identifiers and apps in `/System`.
+- From Phase 5 on, also ask Spotlight for app bundles elsewhere, so that their files are not taken for leftovers. The list does not show such apps yet.
+- Read `Contents/Info.plist`. Hide apps with `com.apple.` identifiers and apps in `/System`. Apple's own apps from the Mac App Store, such as Pages, can be removed and are shown.
 - An app from the Mac App Store has `Contents/_MASReceipt/receipt`.
+- The bundle does not name a publisher. The name comes from the signature (`codesign -dvv`), and the day of the installation from Spotlight (`mdls`, `kMDItemDateAdded`). Without them both are unknown.
+- PhUninstaller tests Full Disk Access by opening the TCC database of the user for reading. Nothing is read from it.
 
 ### Places for leftovers
 

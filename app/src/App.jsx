@@ -5,10 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { Button } from './components/Button.jsx';
 import { Notice } from './components/Notice.jsx';
 import { Sidebar } from './components/Sidebar.jsx';
+import { AppsScreen } from './features/apps/AppsScreen.jsx';
+import { useAppList } from './features/apps/useAppList.js';
 import { features } from './features/index.js';
 import { PlannedScreen } from './features/planned/PlannedScreen.jsx';
 import { SettingsScreen } from './features/settings/SettingsScreen.jsx';
-import { getAppInfo, getSettings, saveSettings } from './lib/ipc.js';
+import { getAppDetails, getAppInfo, getSettings, saveSettings, showAppFolder } from './lib/ipc.js';
 import { PlatformProvider } from './lib/platform.js';
 import { applyTheme } from './lib/theme.js';
 
@@ -31,6 +33,8 @@ export function App() {
     /** @type {import('./components/Sidebar.jsx').ScreenId} */ ('apps'),
   );
   const { settings, problem, change } = useSettings();
+  // Kept here, so that the list is still there after a look at another screen.
+  const { list, refresh, stop } = useAppList(info !== null);
 
   const start = useCallback(() => {
     getAppInfo().then(
@@ -64,9 +68,17 @@ export function App() {
       <div className="flex h-full">
         <Sidebar current={screen} onOpen={setScreen} />
         <main className="flex min-w-0 flex-1 flex-col">
-          {feature ? (
-            <PlannedScreen feature={feature} />
-          ) : (
+          {screen === 'apps' && (
+            <AppsScreen
+              list={list}
+              loadDetails={getAppDetails}
+              onOpenFolder={showAppFolder}
+              onRefresh={refresh}
+              onStop={stop}
+            />
+          )}
+          {feature && screen !== 'apps' && <PlannedScreen feature={feature} />}
+          {!feature && (
             <SettingsScreen
               settings={settings}
               version={info.version}

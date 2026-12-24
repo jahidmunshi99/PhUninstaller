@@ -1,5 +1,5 @@
 /** @file The list of installed apps. */
-import { ArrowDown, ArrowUp, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CircleAlert, RotateCw, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -15,24 +15,13 @@ import {
 } from 'react-aria-components';
 import { AppTile } from '../../components/AppTile.jsx';
 import { Button } from '../../components/Button.jsx';
+import { Notice } from '../../components/Notice.jsx';
 import { ScreenHeader } from '../../components/ScreenHeader.jsx';
 import { formatDay, formatSize } from '../../lib/format.js';
 import { usePlatform } from '../../lib/platform.js';
+import { AppDetails } from './AppDetails.jsx';
 
-/**
- * An app as the list shows it.
- *
- * @typedef {object} AppRow
- * @property {string} id Its id from the engine.
- * @property {string} name Its name.
- * @property {string | null} publisher Who made it, if the system recorded it.
- * @property {string | null} version Its version.
- * @property {import('../../lib/format.js').Size} size Its size.
- * @property {string | null} installed The day it was installed, as ISO date.
- * @property {'currentUser' | 'allUsers'} scope For whom it is installed.
- * @property {boolean} isRunning If it is running now.
- */
-
+/** @typedef {import('./app-list.js').AppItem} AppItem */
 /** @typedef {import('react-aria-components').SortDescriptor} Sort */
 
 const COLUMNS = /** @type {const} */ ([
@@ -44,14 +33,21 @@ const COLUMNS = /** @type {const} */ ([
 ]);
 
 /**
- * The apps in a table, with search, sorting and the actions for the selected one.
+ * The apps in a table, with search, sorting and more about the selected one.
  *
- * @param {{ apps: AppRow[], hidden: number, onUninstall: (app: AppRow) => void, onOpenFolder: (app: AppRow) => void }} props
- *   The apps, how many system entries are not shown, and the two actions.
+ * @param {object} props What to show and do.
+ * @param {import('./app-list.js').AppList} props.list The apps and how far the scan is.
+ * @param {(appId: string) => Promise<import('../../lib/schemas.js').AppDetails>} props.loadDetails
+ *   Asks for more about one app. Must stay the same function.
+ * @param {(appId: string) => Promise<unknown>} props.onOpenFolder Shows the folder of an app.
+ * @param {() => void} props.onRefresh Reads the list again.
+ * @param {() => void} props.onStop Stops measuring.
+ * @param {(app: AppItem) => void} [props.onUninstall] Starts the removal. Missing until Phase 4.
  * @returns {import('react').ReactElement} The screen.
  */
-export function AppsScreen({ apps, hidden, onUninstall, onOpenFolder }) {
+export function AppsScreen({ list, loadDetails, onOpenFolder, onRefresh, onStop, onUninstall }) {
   const { t } = useTranslation();
+  const { apps, phase } = list;
   const platform = usePlatform();
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState(
@@ -60,18 +56,52 @@ export function AppsScreen({ apps, hidden, onUninstall, onOpenFolder }) {
   const [selectedId, setSelectedId] = useState(/** @type {string | null} */ (null));
 
   const rows = useMemo(() => findAndSort(apps, search, sort), [apps, search, sort]);
-  // Only an app that can be seen can be uninstalled.
+  // Only an app that can be seen can be acted on.
   const selected = rows.find((app) => app.id === selectedId);
 
+  const isBusy = phase === 'reading' || phase === 'measuring';
+
+  if (phase === 'failed' || (phase === 'ready' && apps.length === 0)) {
+    return (
+      <>
+        <ScreenHeader title={t('nav.apps')} />
+        <Notice
+          icon={CircleAlert}
+          title={t(list.problem ? 'apps.failed' : 'apps.empty')}
+          action={<Button onPress={onRefresh}>{t('broken.again')}</Button>}
+        >
+          <p>{t(list.problem ? `problem.${list.problem}` : 'apps.emptyText')}</p>
+          <Holes list={list} />
+        </Notice>
+      </>
+    );
+  }
+
+  const count = t('apps.note', {
+    apps: t('apps.count', { count: apps.length }),
+    hidden: t('apps.hidden', { count: list.hidden }),
+  });
+  const note = {
+    reading: t('apps.reading'),
+    measuring: t('apps.measuring', { note: count, measured: list.measured, count: apps.length }),
+    ready: count,
+    stopped: t('apps.stopped', { note: count }),
+  }[phase];
   return (
     <>
-      <ScreenHeader
-        title={t('nav.apps')}
-        note={t('apps.note', {
-          apps: t('apps.count', { count: apps.length }),
-          hidden: t('apps.hidden', { count: hidden }),
-        })}
-      >
+      <ScreenHeader title={t('nav.apps')} note={note}>
+        {/* Read out only when the phase changes, not for every measured app. */}
+        <p role="status" className="sr-only">
+          {phase === 'measuring' ? count : note}
+        </p>
+        {isBusy ? (
+          <Button onPress={onStop}>{t('apps.stop')}</Button>
+        ) : (
+          <Button onPress={onRefresh}>
+            <RotateCw size={14} aria-hidden />
+            {t('apps.refresh')}
+          </Button>
+        )}
         <SearchField
           aria-label={t('apps.search')}
           value={search}
@@ -91,6 +121,7 @@ export function AppsScreen({ apps, hidden, onUninstall, onOpenFolder }) {
           </AriaButton>
         </SearchField>
       </ScreenHeader>
+      <Holes list={list} />
 
       <div className="min-h-0 flex-1 overflow-y-auto border-t">
         <Table
@@ -125,7 +156,9 @@ export function AppsScreen({ apps, hidden, onUninstall, onOpenFolder }) {
           <TableBody
             items={rows}
             renderEmptyState={() => (
-              <p className="text-secondary px-6 py-8">{t('apps.none', { search })}</p>
+              <p className="text-secondary px-6 py-8">
+                {phase === 'reading' ? t('apps.reading') : t('apps.none', { search })}
+              </p>
             )}
           >
             {(app) => (
@@ -135,7 +168,7 @@ export function AppsScreen({ apps, hidden, onUninstall, onOpenFolder }) {
               >
                 <Cell className="py-0 pr-3 pl-6">
                   <span className="flex min-w-0 items-center gap-3">
-                    <AppTile name={app.name} />
+                    <AppTile name={app.name} icon={app.icon} />
                     <span className="truncate font-medium" title={app.name}>
                       {app.name}
                     </span>
@@ -148,7 +181,11 @@ export function AppsScreen({ apps, hidden, onUninstall, onOpenFolder }) {
                   {app.version ?? t('apps.unknown')}
                 </Cell>
                 <Cell className="px-3 text-right tabular-nums">
-                  {formatSize(app.size, platform)}
+                  {app.size ? (
+                    formatSize(app.size, platform)
+                  ) : (
+                    <span className="text-secondary">{t('size.pending')}</span>
+                  )}
                 </Cell>
                 <Cell className="text-secondary pr-6 pl-3 whitespace-nowrap tabular-nums">
                   {formatDay(app.installed)}
@@ -159,21 +196,15 @@ export function AppsScreen({ apps, hidden, onUninstall, onOpenFolder }) {
         </Table>
       </div>
 
-      <footer className="bg-chrome flex min-h-16 shrink-0 items-center gap-3 border-t px-6 py-3">
+      <footer className="bg-chrome flex min-h-16 shrink-0 flex-col justify-center border-t px-6 py-3">
         {selected ? (
-          <>
-            <div className="mr-auto min-w-0">
-              <p className="truncate font-semibold">{selected.name}</p>
-              <p className="text-small text-secondary">
-                {t(selected.scope === 'allUsers' ? 'apps.scopeAll' : 'apps.scopeUser')}
-                {selected.isRunning && ` · ${t('apps.running')}`}
-              </p>
-            </div>
-            <Button onPress={() => onOpenFolder(selected)}>{t('apps.openFolder')}</Button>
-            <Button look="primary" onPress={() => onUninstall(selected)}>
-              {t('apps.uninstall')}
-            </Button>
-          </>
+          <AppDetails
+            key={selected.id}
+            app={selected}
+            loadDetails={loadDetails}
+            onOpenFolder={onOpenFolder}
+            {...(onUninstall && { onUninstall })}
+          />
         ) : (
           <p className="text-secondary">{t('apps.choose')}</p>
         )}
@@ -183,12 +214,32 @@ export function AppsScreen({ apps, hidden, onUninstall, onOpenFolder }) {
 }
 
 /**
+ * Says what is missing in the list.
+ *
+ * @param {{ list: import('./app-list.js').AppList }} props The list.
+ * @returns {import('react').ReactElement | null} The lines, or nothing if the list is complete.
+ */
+function Holes({ list }) {
+  const { t } = useTranslation();
+  const holes = list.failedPlaces.map((place) => t(`apps.placeFailed.${place}`));
+  if (list.unreadable > 0) holes.push(t('apps.unreadable', { count: list.unreadable }));
+  if (holes.length === 0) return null;
+  return (
+    <ul className="text-warning flex shrink-0 flex-col gap-1 px-6 pb-3">
+      {holes.map((hole) => (
+        <li key={hole}>{hole}</li>
+      ))}
+    </ul>
+  );
+}
+
+/**
  * Finds the apps for a search and puts them in order. Unknown values always come last.
  *
- * @param {AppRow[]} apps All apps.
+ * @param {AppItem[]} apps All apps.
  * @param {string} search What the user typed.
  * @param {Sort} sort Column and direction.
- * @returns {AppRow[]} The apps to show.
+ * @returns {AppItem[]} The apps to show.
  */
 export function findAndSort(apps, search, sort) {
   const wanted = search.trim().toLocaleLowerCase();
@@ -196,11 +247,13 @@ export function findAndSort(apps, search, sort) {
   /**
    * Reads what an app is sorted by.
    *
-   * @param {AppRow} app An app.
+   * @param {AppItem} app An app.
    * @returns {string | number | null} The value, or null if it is unknown.
    */
   const value = (app) => {
-    if (sort.column === 'size') return app.size.kind === 'unknown' ? null : app.size.bytes;
+    if (sort.column === 'size') {
+      return !app.size || app.size.kind === 'unknown' ? null : app.size.bytes;
+    }
     return app[/** @type {'name' | 'publisher' | 'version' | 'installed'} */ (sort.column)];
   };
   return apps

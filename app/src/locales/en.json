@@ -10,12 +10,17 @@
     "history": "History",
     "settings": "Settings"
   },
-  "size": { "unknown": "Unknown", "partial": "about {{size}}" },
-  "date": { "unknown": "Unknown" },
+  "size": {
+    "unknown": "Unknown",
+    "partial": "about {{size}}",
+    "pending": "Measuring"
+  },
+  "date": {
+    "unknown": "Unknown"
+  },
   "planned": {
     "title": "Not built yet",
     "phase": "It is planned for Phase {{phase}}.",
-    "apps": "This screen will list every installed app with its size, publisher and version, and uninstall it together with its leftovers.",
     "leftovers": "This screen will find files from apps that are already gone.",
     "cleanup": "This screen will clear caches, logs, crash reports and build output.",
     "startup": "This screen will switch off programs that start with the computer, and switch them back on.",
@@ -25,17 +30,34 @@
   },
   "settings": {
     "theme": "Theme",
-    "themes": { "system": "Same as the system", "light": "Light", "dark": "Dark" },
+    "themes": {
+      "system": "Same as the system",
+      "light": "Light",
+      "dark": "Dark"
+    },
     "about": "About",
     "version": "PhUninstaller {{version}}",
-    "license": "Free and open source, under the MIT License."
+    "license": "Free and open source, under the MIT License.",
+    "access": {
+      "title": "Full Disk Access",
+      "granted": "PhUninstaller has Full Disk Access.",
+      "missing": "PhUninstaller does not have Full Disk Access.",
+      "unknown": "It could not be found out if PhUninstaller has Full Disk Access.",
+      "why": "macOS hides some folders from every app, for example the data of Mail, Safari and Messages. The list of apps is complete without this permission. Later, the search for leftovers will need it to look into those folders.",
+      "how": "Open the settings and switch PhUninstaller on. If it is not in the list, add it with the plus button. Then quit PhUninstaller and open it again. After an update you may have to remove it from the list and add it once more.",
+      "open": "Open System Settings",
+      "notOpened": "System Settings did not open. You find the page under Privacy & Security, Full Disk Access."
+    }
   },
   "problem": {
     "SETTINGS_UNREADABLE": "Your settings could not be read, so the default settings are used for now.",
     "SETTINGS_NOT_SAVED": "This change could not be saved. Your earlier setting is still in use.",
     "FEATURE_UNAVAILABLE": "This feature is not available yet.",
     "JOB_NOT_FOUND": "This has already ended.",
-    "INTERNAL": "Something in PhUninstaller went wrong. The log file has the details."
+    "INTERNAL": "Something in PhUninstaller went wrong. The log file has the details.",
+    "APPS_UNREADABLE": "The system did not let PhUninstaller read the list of installed apps.",
+    "APP_NOT_FOUND": "This app is no longer in the list. Read the list again.",
+    "OPEN_FAILED": "The folder could not be opened. It may be gone."
   },
   "broken": {
     "title": "PhUninstaller could not start fully",
@@ -62,7 +84,48 @@
     "running": "Running now",
     "openFolder": "Open folder",
     "uninstall": "Uninstall",
-    "choose": "Select an app to uninstall it or see its folder."
+    "choose": "Select an app to see more about it.",
+    "reading": "Reading the installed apps",
+    "measuring": "{{note}}. Measuring sizes, {{measured}} of {{count}}",
+    "stopped": "{{note}}. Measuring was stopped",
+    "stop": "Stop measuring",
+    "refresh": "Read again",
+    "empty": "No apps were found",
+    "emptyText": "PhUninstaller read every place it knows, and all of them are empty.",
+    "failed": "The list could not be read",
+    "unreadable_one": "{{count}} entry could not be read and is missing here.",
+    "unreadable_other": "{{count}} entries could not be read and are missing here.",
+    "placeFailed": {
+      "registryAllUsers": "The apps installed for all users could not be read, so they are missing here.",
+      "registryAllUsers32": "The 32-bit apps installed for all users could not be read, so they are missing here.",
+      "registryCurrentUser": "The apps installed only for you could not be read, so they are missing here.",
+      "storePackages": "The apps from the Microsoft Store could not be read, so they are missing here.",
+      "applications": "The Applications folder could not be read, so its apps are missing here.",
+      "userApplications": "The Applications folder in your home folder could not be read, so its apps are missing here."
+    },
+    "uninstallLater": "PhUninstaller cannot uninstall yet",
+    "loading": "Reading more about this app",
+    "workedOut": "(worked out, not recorded by the system)",
+    "facts": {
+      "folder": "Folder",
+      "signature": "Signed by",
+      "source": "Listed in",
+      "identifier": "Name in the system"
+    },
+    "signatures": {
+      "notSigned": "Not signed",
+      "invalid": "The signature is not valid",
+      "unknown": "Could not be checked"
+    },
+    "sources": {
+      "windowsRegistry": "Windows registry",
+      "windowsMsi": "Windows registry, by Windows Installer",
+      "windowsRegistry32": "Windows registry, 32-bit",
+      "windowsMsi32": "Windows registry, 32-bit, by Windows Installer",
+      "windowsStore": "Microsoft Store and app packages",
+      "macBundle": "Applications folder",
+      "macAppStore": "Mac App Store"
+    }
   },
   "review": {
     "title": "Remove {{name}}?",

@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import info from '../../tests/ipc/app-info.json';
+import rows from '../../tests/ipc/app-rows.json';
 import { App } from './App.jsx';
 import en from './locales/en.json';
 import { features } from './features/index.js';
@@ -41,4 +42,94 @@ test('an answer in the wrong form is a problem and not shown', async () => {
   mockIPC(() => ({ version: 1 }));
   render(<App />);
   expect(await screen.findByText(en.broken.title)).toBeVisible();
+});
+
+/**
+ * Stands in for the engine.
+ *
+ * @param {Record<string, (input: any) => unknown>} more Commands that differ.
+ * @returns {void}
+ */
+const mockEngine = (more) =>
+  mockIPC((command, input) => {
+    if (more[command]) return more[command](input);
+    if (command === 'app_info') return info;
+    if (command === 'settings_get') return { theme: 'system' };
+    return null;
+  });
+
+test('the apps are read at the start and again on demand', async () => {
+  let scans = 0;
+  mockEngine({
+    job_start: ({ feature, events }) => {
+      expect(feature).toBe('apps');
+      scans += 1;
+      events.onmessage({ type: 'partial', rows });
+      events.onmessage({ type: 'done', outcome: 'finished' });
+      return `job-${scans}`;
+    },
+  });
+  render(<App />);
+  expect(await screen.findByRole('row', { name: /Example/ })).toHaveTextContent('100 B');
+  await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Applications' }));
+  expect(screen.getByRole('row', { name: /Example/ })).toBeVisible();
+  expect(scans).toBe(1);
+  await userEvent.click(screen.getByRole('button', { name: 'Read again' }));
+  expect(await screen.findByRole('row', { name: /Example/ })).toHaveTextContent('100 B');
+  expect(scans).toBe(2);
+});
+
+test('measuring can be stopped', async () => {
+  /** @type {any} */
+  let channel;
+  mockEngine({
+    job_start: ({ events }) => {
+      channel = events;
+      events.onmessage({ type: 'partial', rows: rows.slice(0, 1) });
+      return 'job-1';
+    },
+    job_cancel: ({ jobId }) => {
+      expect(jobId).toBe('job-1');
+      channel.onmessage({ type: 'done', outcome: 'cancelled' });
+      return null;
+    },
+  });
+  render(<App />);
+  await screen.findByRole('row', { name: /Example/ });
+  await userEvent.click(screen.getByRole('button', { name: 'Stop measuring' }));
+  expect(await screen.findByRole('button', { name: 'Read again' })).toBeVisible();
+  expect(screen.getByRole('row', { name: /Example/ })).toHaveTextContent('Unknown');
+});
+
+test('a scan that does not start says why', async () => {
+  mockEngine({
+    job_start: () => Promise.reject({ code: 'APPS_UNREADABLE', detail: '' }),
+  });
+  render(<App />);
+  expect(await screen.findByText(en.problem.APPS_UNREADABLE)).toBeVisible();
+});
+
+test('Full Disk Access is explained only where it exists', async () => {
+  let fullDiskAccess = 'notNeeded';
+  /** @type {unknown[]} */
+  const opened = [];
+  mockEngine({
+    system_access: () => ({ fullDiskAccess }),
+    system_open: (input) => {
+      opened.push(input);
+      return null;
+    },
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+  expect(screen.queryByText(en.settings.access.title)).toBeNull();
+  fullDiskAccess = 'missing';
+  window.dispatchEvent(new Event('focus'));
+  await userEvent.click(await screen.findByRole('button', { name: en.settings.access.open }));
+  expect(opened).toEqual([{ page: 'fullDiskAccess' }]);
+  fullDiskAccess = 'granted';
+  window.dispatchEvent(new Event('focus'));
+  expect(await screen.findByText(en.settings.access.granted)).toBeVisible();
+  expect(screen.queryByRole('button', { name: en.settings.access.open })).toBeNull();
 });

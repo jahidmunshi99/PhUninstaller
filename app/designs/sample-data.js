@@ -1,5 +1,7 @@
 /** @file Made-up apps for the designs. No real product is meant. */
 
+import { EMPTY_LIST } from '../src/features/apps/app-list.js';
+
 const MB = 1024 ** 2;
 
 /**
@@ -30,7 +32,8 @@ const APPS = [
  *
  * @param {'windows' | 'macos'} platform The system.
  * @returns {{
- *   apps: import('../src/features/apps/AppsScreen.jsx').AppRow[],
+ *   list: import('../src/features/apps/app-list.js').AppList,
+ *   details: (appId: string) => Promise<import('../src/lib/schemas.js').AppDetails>,
  *   plan: (appName: string) => import('../src/features/review/ReviewScreen.jsx').PlanView,
  *   leftInPlace: Record<string, { code: string, value?: string }>,
  *   history: import('../src/features/history/HistoryScreen.jsx').HistoryEntry[],
@@ -39,16 +42,32 @@ const APPS = [
 export function sampleData(platform) {
   const isWindows = platform === 'windows';
   return {
-    apps: APPS.map(([name, publisher, version, size, installed, isRunning = false], index) => ({
-      id: `app-${index}`,
-      name,
-      publisher,
-      version,
-      size: size === null ? { kind: 'unknown' } : mb(size),
-      installed,
-      scope: index % 3 === 0 ? 'allUsers' : 'currentUser',
-      isRunning,
-    })),
+    list: {
+      ...EMPTY_LIST,
+      phase: 'ready',
+      hidden: 8,
+      apps: APPS.map(([name, publisher, version, size, installed], index) => ({
+        id: `app-${index}`,
+        name,
+        publisher,
+        version,
+        size: size === null ? { kind: 'unknown' } : mb(size),
+        installed,
+        scope: index % 3 === 0 ? 'allUsers' : 'currentUser',
+      })),
+    },
+    details: async (id) => {
+      const [name = '', publisher, , , , isRunning] = APPS[Number(id.slice(4))] ?? [];
+      return {
+        id,
+        source: isWindows ? 'windowsRegistry' : 'macBundle',
+        identifier: isWindows ? name : `com.example.${name.toLowerCase().replaceAll(' ', '-')}`,
+        location: isWindows ? `C:\\Program Files\\${name}` : `/Applications/${name}.app`,
+        isLocationRecorded: true,
+        signature: publisher ? { kind: 'signed', by: publisher } : { kind: 'notSigned' },
+        state: isRunning ? 'running' : 'notRunning',
+      };
+    },
     plan: isWindows ? windowsPlan : macosPlan,
     leftInPlace: isWindows ? { logs: { code: 'inUse', value: 'Harbor Tasks' } } : {},
     history: [

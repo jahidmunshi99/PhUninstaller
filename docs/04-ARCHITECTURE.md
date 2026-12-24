@@ -25,7 +25,7 @@ flowchart TD
 
 ## Folder structure
 
-This is the plan for 1.0. A part is created in the phase that needs it. Phase 1 has `phu-core`, `phu-platform`, `app` and `tests/ipc`.
+This is the plan for 1.0. A part is created in the phase that needs it. So far there are `phu-core`, `phu-platform`, `phu-cli`, `app` and `tests/ipc`.
 
 ```text
 PhUninstaller/
@@ -36,18 +36,19 @@ PhUninstaller/
   .github/workflows/          ci.yml, release.yml
   crates/
     phu-core/src/
-      model/                  App, Item, Evidence, Plan, Report
+      model/                  App and Size; later Item, Evidence, Plan, Report
+      measure.rs              size of a folder
       matching/               tokens, rules, sharing, ownership
       safety/                 paths, registry, rules
       plan/                   builder, store
       execute/                order of steps, results
       journal/                write, read, restore
-      features/               one folder per feature
-        apps/ leftovers/ startup/ extensions/ cleanup/ updates/
+      features/               one file or folder per feature
+        apps, leftovers, startup, extensions, cleanup, updates
       platform.rs             the traits that phu-platform implements
     phu-platform/src/
       windows/  macos/  linux/
-      fake/                   in-memory platform for tests
+      fake.rs                 in-memory platform for tests
     phu-helper/src/           elevated program (Windows and macOS)
     phu-cli/src/
   app/
@@ -82,12 +83,13 @@ struct App {
     scope: Scope,               // CurrentUser, AllUsers
     version: Option<String>,
     publisher: Option<String>,
-    location: Option<PathBuf>,  // only what the system recorded
-    size: Size,
-    state: RunState,            // Running, NotRunning, Unknown
+    location: Option<Location>, // the folder, and if the system recorded it or we worked it out
+    installed: Option<String>,  // a day
+    recorded_size: Option<u64>, // from the installer, used only if the folder cannot be measured
 }
 
-enum Size { Known(u64), Partial(u64), Unknown }
+// Asked for separately, because they take time: Size, icon, Signature, RunState.
+enum Size { Known { bytes }, Partial { bytes }, Unknown }
 
 struct Item {
     id: ItemId,                 // random, valid only inside one plan
@@ -116,7 +118,7 @@ struct UninstallCommand {
 }
 ```
 
-`AppId` contains the source and the scope, so the same program installed twice is two apps (R-20).
+`AppId` is made from the source, the scope and the key of the system, so the same program installed twice is two apps (R-20). It is a hash, so it does not show the path.
 
 ## A removal, step by step
 
@@ -160,9 +162,11 @@ Every command has a schema on both sides. The engine rejects unknown fields. All
 |---|---|---|---|
 | `app_info` | none | version, platform, features available | 1 |
 | `settings_get`, `settings_set` | settings | settings | 1 |
-| `job_start` | feature name, channel | `jobId`. In Phase 1 always `FEATURE_UNAVAILABLE` | 1 |
+| `job_start` | feature name, channel | `jobId`, or `FEATURE_UNAVAILABLE` for a feature that is not built | 1 |
 | `job_cancel` | `jobId` | none | 1 |
-| `apps_details` | `appId` | details | 2 |
+| `apps_details` | `appId` | folder, source, name in the system, signature, running or not | 2 |
+| `apps_show_folder` | `appId` | none; opens the file manager | 2 |
+| `system_access` | none | state of Full Disk Access | 2 |
 | `plan_create` | feature name, list of ids | plan | 3 |
 | `plan_execute` | `planId`, `itemIds`, `skipUninstaller` | `jobId`; the result comes as an event | 4 |
 | `history_list` | page | entries | 4 |
@@ -172,6 +176,13 @@ Every command has a schema on both sides. The engine rejects unknown fields. All
 | `system_open` | one of a fixed list of settings pages | none | 2 |
 
 `job_start` also takes a channel. The job sends its messages there, in this order: any number of `progress` (how many entries were checked) and `partial` (rows as they are found), then exactly one `done` or `failed`. `done` says `finished` or `cancelled`. Each job has its own channel, so no message can arrive before the interface knows the job.
+
+The rows of the `apps` job come in two steps, so that the list shows at once:
+
+1. `app` for every app, and for every place either `place` (how many entries are hidden or not readable) or `placeFailed`.
+2. `update` with the icon, and then `update` with the size. Up to four apps are measured at the same time. `progress` counts the measured ones.
+
+After a cancel the apps stay and the sizes that are missing are unknown. The interface shows the messages in bundles, ten times a second.
 
 The files in `tests/ipc/` hold one example of each form. The tests of both sides read them.
 
@@ -209,6 +220,9 @@ Current versions on 2026-12-24, read from crates.io and the npm registry. Exact 
 | winreg | 0.56.0 | Registry |
 | plist | 1.11.0 | macOS property lists |
 | walkdir | 3.1.1 | Sizes |
+| sysinfo | 0.40 | Running programs |
+| clap | 4.6 | Arguments of `phu` |
+| png | see `Cargo.lock` | Icons on Windows |
 | ureq | 3.6.0 | Version lookups |
 | react | 19.3.1 | Interface |
 | vite | 8.4.6 | Build |
