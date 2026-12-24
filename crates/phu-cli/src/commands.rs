@@ -121,6 +121,7 @@ pub fn run(
         }
         Command::Info { app, json } => match choose(&found, &app) {
             Ok(app) => {
+                let app = &apps.complete(app);
                 let details = apps
                     .details(&app.id)
                     .map_err(|error| io::Error::other(error.detail))?;

@@ -94,7 +94,7 @@ jobs:
         run: |
           cargo build --locked -p phu-cli
           time cargo run --locked -q -p phu-cli -- list
-          app="$([ "$RUNNER_OS" = Windows ] && echo 'Microsoft Edge' || echo 'Google Chrome')"
+          app="$([ "$RUNNER_OS" = Windows ] && echo 'Git' || echo 'Google Chrome')"
           time cargo run --locked -q -p phu-cli -- info "$app"
       - run: pnpm tauri build --bundles ${{ matrix.bundle }} -- --locked
         working-directory: app
@@ -123,12 +123,13 @@ jobs:
           fi
           "$app" & pid=$!
           for _ in $(seq 60); do
-            grep -qs 'The app list was read' "$logs"/* && break
+            grep -qs 'The icons were read' "$logs"/* && break
             sleep 1
           done
           cat "$logs"/*
           grep -q 'The interface has started' "$logs"/*
-          grep -q 'The app list was read' "$logs"/*
+          grep -qE 'The app list was read apps=[1-9]' "$logs"/*
+          grep -qE 'The icons were read icons=[1-9]' "$logs"/*
           kill -0 "$pid"
           if [ "$RUNNER_OS" = Windows ]; then
             taskkill //F //T //IM phuninstaller.exe

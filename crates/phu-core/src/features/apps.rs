@@ -181,6 +181,16 @@ impl Apps {
         Some(size_of(app, measured))
     }
 
+    /// The app with the publisher and the day that take a moment to find out.
+    pub fn complete(&self, app: &App) -> App {
+        let extras = self.platform.extras(app);
+        App {
+            publisher: extras.publisher.or_else(|| app.publisher.clone()),
+            installed: extras.installed.or_else(|| app.installed.clone()),
+            ..app.clone()
+        }
+    }
+
     /// Everything about one app.
     ///
     /// # Errors
@@ -221,8 +231,12 @@ impl Apps {
 
     /// Reads icons first, because they are quick, then sizes.
     fn look_closer(&self, apps: &[App], job: &JobContext) {
+        let icons = AtomicUsize::new(0);
         self.for_each(apps, job, |app| {
             let extras = self.platform.extras(app);
+            if extras.icon.is_some() {
+                icons.fetch_add(1, Ordering::Relaxed);
+            }
             Some(AppRow::Update {
                 id: app.id.clone(),
                 size: None,
@@ -233,6 +247,7 @@ impl Apps {
                 installed: extras.installed,
             })
         });
+        tracing::info!(icons = icons.into_inner(), "The icons were read");
         let mut checked = 0;
         self.for_each_with(
             apps,
