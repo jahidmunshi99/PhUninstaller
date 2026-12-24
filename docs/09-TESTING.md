@@ -18,7 +18,7 @@ A debug build refuses to execute a plan outside a test folder unless `PHU_ALLOW_
 | Flow | Playwright with a fake engine | Review, result, history, keyboard, axe checks | Every pull request |
 | By hand | Virtual machine | Real apps, administrator prompts, look and feel | Before each phase ends and before each release |
 
-In Phase 2 CI also runs `phu list` and `phu info` on its Windows and macOS machines. They only read, so this shows that the real registry, Store and Applications folder can be read. A person still has to compare the list with the system.
+CI also runs `phu list`, `phu info` and `phu plan` on its Windows and macOS machines. They only read, so this shows that the real registry, Store and Applications folder can be read. A person still has to compare the list with the system.
 
 ## Must always be covered
 

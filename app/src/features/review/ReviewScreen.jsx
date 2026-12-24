@@ -9,38 +9,26 @@ import { addSizes, formatSize } from '../../lib/format.js';
 import { usePlatform } from '../../lib/platform.js';
 
 /**
- * One item of a plan.
+ * One item of a plan with its size, which is null while it is measured.
  *
- * @typedef {object} PlanItem
- * @property {string} id Its id, valid only in this plan.
- * @property {string} name Last part of its place.
- * @property {string} place The whole path or registry key.
- * @property {'file' | 'registry'} kind What it is.
- * @property {{ code: string, value?: string }} reason Why it belongs to the app.
- * @property {'exact' | 'likely' | 'weak'} confidence How sure the engine is.
- * @property {boolean} isTicked If the engine suggests to remove it.
- * @property {boolean} needsAdmin If it needs administrator rights.
- * @property {import('../../lib/format.js').Size} size Its size.
+ * @typedef {import('../../lib/schemas.js').Plan['items'][number] & { size: import('../../lib/format.js').Size | null }} PlanItem
  */
 
 /**
  * A plan as the screen shows it.
  *
- * @typedef {object} PlanView
- * @property {string} id Its id.
- * @property {string} appName The app it removes.
- * @property {{ command: string, needsAdmin: boolean } | null} uninstaller The app's own uninstaller.
- * @property {PlanItem[]} items Everything that was found.
+ * @typedef {Omit<import('../../lib/schemas.js').Plan, 'items'> & { items: PlanItem[] }} PlanView
  */
 
 /**
- * The review. What cannot be undone comes first and is named as such. Only ids go back.
+ * The review. What cannot be undone comes first and is named as such. Only ids go back. Without
+ * `onConfirm` it is a preview: it says so, and nothing on it removes anything.
  *
- * @param {{ plan: PlanView, onCancel: () => void, onConfirm: (itemIds: string[]) => void }} props
- *   The plan, and what the two buttons do.
+ * @param {{ plan: PlanView, icon?: string | undefined, onCancel: () => void, onConfirm?: (itemIds: string[]) => void }} props
+ *   The plan, the icon of the app, and what the two buttons do.
  * @returns {import('react').ReactElement} The screen.
  */
-export function ReviewScreen({ plan, onCancel, onConfirm }) {
+export function ReviewScreen({ plan, icon, onCancel, onConfirm }) {
   const { t } = useTranslation();
   const platform = usePlatform();
   const [ticked, setTicked] = useState(
@@ -55,7 +43,13 @@ export function ReviewScreen({ plan, onCancel, onConfirm }) {
   const weak = plan.items.filter((item) => item.confidence === 'weak');
   const others = plan.items.filter((item) => item.confidence !== 'weak');
   const chosen = plan.items.filter((item) => ticked.has(item.id));
-  const needsAdmin = plan.uninstaller?.needsAdmin || chosen.some((item) => item.needsAdmin);
+  const { uninstaller } = plan;
+  const needsAdmin =
+    (uninstaller?.kind === 'command' && uninstaller.needsAdmin) ||
+    chosen.some((item) => item.needsAdmin);
+  const sizes = chosen.flatMap(({ size }) => (size ? [size] : []));
+  const size =
+    sizes.length < chosen.length ? t('review.measuring') : formatSize(addSizes(sizes), platform);
 
   /**
    * Remembers a choice.
@@ -95,19 +89,34 @@ export function ReviewScreen({ plan, onCancel, onConfirm }) {
           {t('review.back')}
         </Button>
         <div className="mt-3 mb-6 flex items-center gap-4">
-          <AppTile name={plan.appName} isLarge />
+          <AppTile name={plan.appName} icon={icon} isLarge />
           <h1 ref={heading} tabIndex={-1} className="text-headline font-semibold outline-none">
-            {t('review.title', { name: plan.appName })}
+            {t(onConfirm ? 'review.title' : 'review.previewTitle', { name: plan.appName })}
           </h1>
         </div>
 
-        {plan.uninstaller && (
+        {!onConfirm && (
+          <p className="bg-accent-soft rounded-card mb-6 px-4 py-3 font-medium">
+            {t('review.preview')}
+          </p>
+        )}
+        <Holes plan={plan} />
+
+        {uninstaller && (
           <section className="mb-8">
-            <GroupHeading title={t('review.uninstaller')} badge={t('review.oneWay')} isOneWay />
-            <p className="text-small mt-3 font-mono break-all select-text">
-              {plan.uninstaller.command}
+            <GroupHeading
+              title={t(`review.uninstallers.${uninstaller.kind}`)}
+              badge={t('review.oneWay')}
+              isOneWay
+            />
+            {uninstaller.kind !== 'store' && (
+              <p className="text-small mt-3 font-mono break-all select-text">
+                {uninstaller.command}
+              </p>
+            )}
+            <p className="text-small text-secondary mt-1">
+              {t(`review.uninstallerNotes.${uninstaller.kind}`)}
             </p>
-            <p className="text-small text-secondary mt-1">{t('review.uninstallerNote')}</p>
           </section>
         )}
 
@@ -120,6 +129,7 @@ export function ReviewScreen({ plan, onCancel, onConfirm }) {
             {t('review.itemsNote', { context: platform })}
           </p>
           <ul className="mt-1 divide-y">{others.map(row)}</ul>
+          {others.length === 0 && <p className="mt-3">{t('review.nothing')}</p>}
           {weak.length > 0 && (
             <>
               <p className="text-secondary mt-3 flex items-center gap-1">
@@ -148,26 +158,51 @@ export function ReviewScreen({ plan, onCancel, onConfirm }) {
           <p className="font-semibold tabular-nums">
             {t('review.selected', {
               count: chosen.length,
-              size: formatSize(addSizes(chosen.map((item) => item.size)), platform),
+              size,
             })}
           </p>
-          {needsAdmin && (
+          {needsAdmin && onConfirm && (
             <p className="text-small text-secondary">
               {t('review.askAdmin', { context: platform })}
             </p>
           )}
         </div>
-        <Button onPress={onCancel}>{t('review.cancel')}</Button>
-        <Button
-          look="primary"
-          isDisabled={!plan.uninstaller && chosen.length === 0}
-          onPress={() => onConfirm(chosen.map((item) => item.id))}
-        >
-          {needsAdmin && <ShieldAlert size={16} aria-hidden />}
-          {t('review.confirm', { context: platform })}
-        </Button>
+        <Button onPress={onCancel}>{t(onConfirm ? 'review.cancel' : 'review.close')}</Button>
+        {onConfirm && (
+          <Button
+            look="primary"
+            isDisabled={!uninstaller && chosen.length === 0}
+            onPress={() => onConfirm(chosen.map((item) => item.id))}
+          >
+            {needsAdmin && <ShieldAlert size={16} aria-hidden />}
+            {t('review.confirm', { context: platform })}
+          </Button>
+        )}
       </footer>
     </>
+  );
+}
+
+/**
+ * Says what the plan could not see, so that a short list is not taken for a complete one.
+ *
+ * @param {{ plan: PlanView }} props The plan.
+ * @returns {import('react').ReactElement | null} The lines, or nothing.
+ */
+function Holes({ plan }) {
+  const { t } = useTranslation();
+  const { isListComplete, unreadable, refused } = plan;
+  if (isListComplete && unreadable.length === 0 && refused === 0) return null;
+  return (
+    <ul className="mb-6 flex flex-col gap-1">
+      {!isListComplete && <li className="text-warning">{t('review.listIncomplete')}</li>}
+      {unreadable.map((place) => (
+        <li key={place} className="text-warning break-all">
+          {t('review.unreadable', { place })}
+        </li>
+      ))}
+      {refused > 0 && <li className="text-secondary">{t('review.refused', { count: refused })}</li>}
+    </ul>
   );
 }
 
@@ -209,12 +244,15 @@ function ItemRow({ item, isTicked, onChange }) {
         <p className="font-medium break-words">{item.name}</p>
         <p className="text-caption text-secondary font-mono break-all select-text">{item.place}</p>
         <p className="text-small text-secondary mt-0.5">
-          {t(`review.reason.${item.reason.code}`, { value: item.reason.value })}
+          {t(`review.reason.${item.reason.code}`, item.reason)}
+          {item.sharedWith.length > 0 &&
+            ` · ${t('review.sharedWith', { apps: item.sharedWith.join(', ') })}`}
           {item.needsAdmin && ` · ${t('review.admin')}`}
         </p>
       </div>
       <p className="text-secondary shrink-0 text-right tabular-nums">
-        {item.kind === 'registry' ? t('review.registry') : formatSize(item.size, platform)}
+        {item.kind === 'registry' && t('review.registry')}
+        {item.kind === 'file' && (item.size ? formatSize(item.size, platform) : t('size.pending'))}
       </p>
     </li>
   );

@@ -33,6 +33,8 @@ export const errorSchema = v.object({
     'APPS_UNREADABLE',
     'APP_NOT_FOUND',
     'OPEN_FAILED',
+    'PLACES_UNKNOWN',
+    'PLAN_NOT_FOUND',
     'SETTINGS_UNREADABLE',
     'SETTINGS_NOT_SAVED',
     'INTERNAL',
@@ -117,6 +119,63 @@ export const systemAccessSchema = v.object({
   fullDiskAccess: v.picklist(['notNeeded', 'granted', 'missing', 'unknown']),
 });
 
+const reasonSchema = v.variant('code', [
+  v.object({
+    code: v.picklist([
+      'identifier',
+      'partOfIdentifier',
+      'inPublisherFolder',
+      'publisher',
+      'publisherPrefix',
+      'programName',
+    ]),
+    value: v.string(),
+  }),
+  v.object({
+    code: v.picklist([
+      'bundle',
+      'installFolder',
+      'workedOutFolder',
+      'startsApp',
+      'sameName',
+      'sameProgramName',
+      'containsName',
+      'shortName',
+    ]),
+  }),
+]);
+
+export const planSchema = v.object({
+  id: v.string(),
+  appId: v.string(),
+  appName: v.string(),
+  uninstaller: v.nullable(
+    v.variant('kind', [
+      v.object({ kind: v.literal('command'), command: v.string(), needsAdmin: v.boolean() }),
+      v.object({ kind: v.literal('missing'), command: v.string() }),
+      v.object({ kind: v.literal('store') }),
+    ]),
+  ),
+  items: v.array(
+    v.object({
+      id: v.string(),
+      name: v.string(),
+      place: v.string(),
+      kind: v.picklist(['file', 'registry']),
+      reason: reasonSchema,
+      confidence: v.picklist(['exact', 'likely', 'weak']),
+      sharedWith: v.array(v.string()),
+      isTicked: v.boolean(),
+      needsAdmin: v.boolean(),
+    }),
+  ),
+  isListComplete: v.boolean(),
+  unreadable: v.array(v.string()),
+  refused: v.number(),
+});
+
+export const itemSizeSchema = v.object({ id: v.string(), size: sizeSchema });
+
 /** @typedef {v.InferOutput<typeof platformSchema>} Platform */
 /** @typedef {v.InferOutput<typeof featureIdSchema>} FeatureId */
 /** @typedef {v.InferOutput<typeof appInfoSchema>} AppInfo */
@@ -128,3 +187,4 @@ export const systemAccessSchema = v.object({
 /** @typedef {v.InferOutput<typeof appRowSchema>} AppRow */
 /** @typedef {v.InferOutput<typeof appDetailsSchema>} AppDetails */
 /** @typedef {v.InferOutput<typeof systemAccessSchema>} SystemAccess */
+/** @typedef {v.InferOutput<typeof planSchema>} Plan */

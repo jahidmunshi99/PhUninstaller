@@ -97,6 +97,16 @@ jobs:
           app="$([ "$RUNNER_OS" = Windows ] && echo 'Git' || echo 'Google Chrome')"
           time cargo run --locked -q -p phu-cli -- info "$app"
           time cargo run --locked -q -p phu-cli -- plan "$app"
+      - name: Preview the removal of a few apps of this machine
+        timeout-minutes: 10
+        run: |
+          phu="target/debug/phu"
+          # Everything is only read. The output is for a person to judge the matching.
+          for app in 'Google Chrome' 'Mozilla Firefox (x64 en-US)' 'Firefox' 'Microsoft Edge' \
+            'Node.js' 'Azure Cosmos DB Emulator' 'R for Windows 4.6.2' 'CMake' 'PowerShell' \
+            'Windows Terminal' 'Python Launcher'; do
+            "$phu" plan "$app" || true
+          done
       - run: pnpm tauri build --bundles ${{ matrix.bundle }} -- --locked
         working-directory: app
       - name: Check the signature

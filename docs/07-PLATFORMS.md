@@ -52,6 +52,8 @@ Facts marked **check** come from reading or general knowledge and must be tried 
 
 `AppData\Roaming`, `AppData\Local`, `AppData\LocalLow`, `AppData\Local\Programs`, `ProgramData`, `Program Files`, `Program Files (x86)`, Start menu, desktop shortcuts to the app, services, scheduled tasks, `HKCU\Software`, `HKLM\SOFTWARE`, `App Paths`.
 
+Built in Phase 3: all of these except desktop shortcuts, services, scheduled tasks and `App Paths`.
+
 Services and scheduled tasks are only listed in 1.0. Removing them needs its own design and the owner's approval.
 
 ### Startup

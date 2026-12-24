@@ -15,9 +15,11 @@ import { Button } from '../../components/Button.jsx';
  * @param {(appId: string) => Promise<unknown>} props.onOpenFolder Shows its folder.
  * @param {(app: import('./app-list.js').AppItem) => void} [props.onUninstall] Starts the removal.
  *   Missing until Phase 4, except in the designs.
+ * @param {(app: import('./app-list.js').AppItem) => void} [props.onPreview] Shows what a removal
+ *   would take.
  * @returns {import('react').ReactElement} The panel.
  */
-export function AppDetails({ app, loadDetails, onOpenFolder, onUninstall }) {
+export function AppDetails({ app, loadDetails, onOpenFolder, onUninstall, onPreview }) {
   const { t } = useTranslation();
   const [details, setDetails] = useState(/** @type {Details | null} */ (null));
   const [problem, setProblem] = useState(/** @type {string | null} */ (null));
@@ -63,6 +65,11 @@ export function AppDetails({ app, loadDetails, onOpenFolder, onUninstall }) {
         <Button isDisabled={!details?.location} onPress={openFolder}>
           {t('apps.openFolder')}
         </Button>
+        {onPreview && (
+          <Button look="primary" onPress={() => onPreview(app)}>
+            {t('apps.preview')}
+          </Button>
+        )}
         {onUninstall && (
           <Button look="primary" onPress={() => onUninstall(app)}>
             {t('apps.uninstall')}

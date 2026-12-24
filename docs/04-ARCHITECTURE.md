@@ -36,11 +36,11 @@ PhUninstaller/
   .github/workflows/          ci.yml, release.yml
   crates/
     phu-core/src/
-      model/                  App and Size; later Item, Evidence, Plan, Report
+      model/                  App, Size, Target; later Report
       measure.rs              size of a folder
-      matching/               tokens, rules, sharing, ownership
-      safety/                 paths, registry, rules
-      plan/                   builder, store
+      matching/               names, rules
+      safety/                 paths, registry, text
+      plan/                   Plan, Item, builder, store
       execute/                order of steps, results
       journal/                write, read, restore
       features/               one file or folder per feature
@@ -167,7 +167,8 @@ Every command has a schema on both sides. The engine rejects unknown fields. All
 | `apps_details` | `appId` | folder, source, name in the system, signature, running or not | 2 |
 | `apps_show_folder` | `appId` | none; opens the file manager | 2 |
 | `system_access` | none | state of Full Disk Access | 2 |
-| `plan_create` | feature name, list of ids | plan | 3 |
+| `plan_create` | `appId` | plan without sizes; lists of ids of other features follow in Phase 5 | 3 |
+| `plan_measure` | `planId`, channel | `jobId`; the size of each item comes as a row | 3 |
 | `plan_execute` | `planId`, `itemIds`, `skipUninstaller` | `jobId`; the result comes as an event | 4 |
 | `history_list` | page | entries | 4 |
 | `history_restore` | `entryId`, `itemIds` | result per item | 4 |
@@ -181,6 +182,8 @@ The rows of the `apps` job come in two steps, so that the list shows at once:
 
 1. `app` for every app, and for every place either `place` (how many entries are hidden or not readable) or `placeFailed`.
 2. `update` with the icon, and then `update` with the size. Up to four apps are measured at the same time. `progress` counts the measured ones.
+
+After `plan_create` the app list is read again, so an app that was installed a moment ago is not overlooked. The engine keeps only the newest plan.
 
 After a cancel the apps stay and the sizes that are missing are unknown. The interface shows the messages in bundles, ten times a second.
 

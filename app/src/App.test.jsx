@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import info from '../../tests/ipc/app-info.json';
+import plan from '../../tests/ipc/plan.json';
 import rows from '../../tests/ipc/app-rows.json';
 import { App } from './App.jsx';
 import en from './locales/en.json';
@@ -132,4 +133,70 @@ test('Full Disk Access is explained only where it exists', async () => {
   window.dispatchEvent(new Event('focus'));
   expect(await screen.findByText(en.settings.access.granted)).toBeVisible();
   expect(screen.queryByRole('button', { name: en.settings.access.open })).toBeNull();
+});
+
+/** @type {(input: any) => string} A scan that finds one app and ends. */
+const oneApp = ({ events }) => {
+  events.onmessage({ type: 'partial', rows });
+  events.onmessage({ type: 'done', outcome: 'finished' });
+  return 'scan';
+};
+
+test('the preview of a removal asks with ids, shows sizes when they come, and stops when left', async () => {
+  /** @type {any} */
+  let channel;
+  /** @type {unknown[]} */
+  const stopped = [];
+  const [item] = plan.items;
+  mockEngine({
+    job_start: oneApp,
+    apps_details: () => Promise.reject({ code: 'APP_NOT_FOUND', detail: '' }),
+    plan_create: ({ appId }) => {
+      expect(appId).toBe(rows[0]?.id);
+      return plan;
+    },
+    plan_measure: ({ planId, events }) => {
+      expect(planId).toBe(plan.id);
+      channel = events;
+      return 'measure';
+    },
+    job_cancel: ({ jobId }) => {
+      stopped.push(jobId);
+      return null;
+    },
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole('row', { name: /Example/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Preview removal' }));
+  expect(await screen.findByText(en.review.preview)).toBeVisible();
+  expect(screen.getByText('1 item selected, measuring sizes')).toBeVisible();
+  channel.onmessage({
+    type: 'partial',
+    rows: [{ id: item?.id, size: { kind: 'known', bytes: 2048 } }],
+  });
+  expect(await screen.findByText('1 item selected, 2 KB')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(await screen.findByRole('row', { name: /Example/ })).toBeVisible();
+  expect(stopped).toContain('measure');
+});
+
+test('without a plan the preview says why and can be tried again', async () => {
+  let isBroken = true;
+  mockEngine({
+    job_start: oneApp,
+    apps_details: () => Promise.reject({ code: 'APP_NOT_FOUND', detail: '' }),
+    plan_create: () =>
+      isBroken ? Promise.reject({ code: 'PLACES_UNKNOWN', detail: '' }) : { ...plan, items: [] },
+    plan_measure: ({ events }) => {
+      events.onmessage({ type: 'done', outcome: 'finished' });
+      return 'measure';
+    },
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole('row', { name: /Example/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Preview removal' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(en.problem.PLACES_UNKNOWN);
+  isBroken = false;
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText(en.review.nothing)).toBeVisible();
 });

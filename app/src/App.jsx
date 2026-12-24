@@ -9,6 +9,7 @@ import { AppsScreen } from './features/apps/AppsScreen.jsx';
 import { useAppList } from './features/apps/useAppList.js';
 import { features } from './features/index.js';
 import { PlannedScreen } from './features/planned/PlannedScreen.jsx';
+import { PreviewScreen } from './features/review/PreviewScreen.jsx';
 import { SettingsScreen } from './features/settings/SettingsScreen.jsx';
 import { getAppDetails, getAppInfo, getSettings, saveSettings, showAppFolder } from './lib/ipc.js';
 import { PlatformProvider } from './lib/platform.js';
@@ -31,6 +32,9 @@ export function App() {
   const [isBroken, setBroken] = useState(false);
   const [screen, setScreen] = useState(
     /** @type {import('./components/Sidebar.jsx').ScreenId} */ ('apps'),
+  );
+  const [previewed, setPreviewed] = useState(
+    /** @type {import('./features/apps/app-list.js').AppItem | null} */ (null),
   );
   const { settings, problem, change } = useSettings();
   // Kept here, so that the list is still there after a look at another screen.
@@ -66,15 +70,25 @@ export function App() {
   return (
     <PlatformProvider value={info.platform}>
       <div className="flex h-full">
-        <Sidebar current={screen} onOpen={setScreen} />
+        <Sidebar
+          current={screen}
+          onOpen={(id) => {
+            setScreen(id);
+            setPreviewed(null);
+          }}
+        />
         <main className="flex min-w-0 flex-1 flex-col">
-          {screen === 'apps' && (
+          {screen === 'apps' && previewed && (
+            <PreviewScreen app={previewed} onClose={() => setPreviewed(null)} />
+          )}
+          {screen === 'apps' && !previewed && (
             <AppsScreen
               list={list}
               loadDetails={getAppDetails}
               onOpenFolder={showAppFolder}
               onRefresh={refresh}
               onStop={stop}
+              onPreview={setPreviewed}
             />
           )}
           {feature && screen !== 'apps' && <PlannedScreen feature={feature} />}

@@ -43,9 +43,18 @@ const COLUMNS = /** @type {const} */ ([
  * @param {() => void} props.onRefresh Reads the list again.
  * @param {() => void} props.onStop Stops measuring.
  * @param {(app: AppItem) => void} [props.onUninstall] Starts the removal. Missing until Phase 4.
+ * @param {(app: AppItem) => void} [props.onPreview] Shows what a removal would take.
  * @returns {import('react').ReactElement} The screen.
  */
-export function AppsScreen({ list, loadDetails, onOpenFolder, onRefresh, onStop, onUninstall }) {
+export function AppsScreen({
+  list,
+  loadDetails,
+  onOpenFolder,
+  onRefresh,
+  onStop,
+  onUninstall,
+  onPreview,
+}) {
   const { t } = useTranslation();
   const { apps, phase } = list;
   const platform = usePlatform();
@@ -204,6 +213,7 @@ export function AppsScreen({ list, loadDetails, onOpenFolder, onRefresh, onStop,
             loadDetails={loadDetails}
             onOpenFolder={onOpenFolder}
             {...(onUninstall && { onUninstall })}
+            {...(onPreview && { onPreview })}
           />
         ) : (
           <p className="text-secondary">{t('apps.choose')}</p>

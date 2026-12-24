@@ -20,23 +20,25 @@ A path is refused when any of these is true:
 |---|---|
 | S-01 | It is empty, relative, or contains `..`, `*`, `?` or a null character |
 | S-02 | It has fewer than two parts below the drive or root |
-| S-03 | It is a protected folder itself (list A) |
+| S-03 | It is a protected folder itself (list A), or contains one |
 | S-04 | It is inside a protected tree (list B), unless an exception applies |
 | S-05 | A parent folder is a link or junction, and the real place fails any of these rules |
 | S-06 | It is on a network drive |
-| S-07 | It is a Windows device path or alternate stream, such as `\\.\` or `file.txt:stream`, or has a name ending in a dot or a space |
+| S-07 | It is a Windows device path or alternate stream, such as `\\.\` or `file.txt:stream`, has a name ending in a dot or a space, or is a short name such as `PROGRA~1` |
 | S-08 | It is a drive root, a mount point or another user's profile |
 | S-09 | It belongs to PhUninstaller itself: program, journal or quarantine |
 | S-10 | It contains the location of another installed app |
 | S-11 | It is not the same file or folder as at review time (file id and type) |
 
-Comparison ignores upper and lower case on every system, treats `/` and `\` as equal on Windows, and compares Unicode in one normal form. Windows short names such as `PROGRA~1` are expanded first.
+Comparison ignores upper and lower case on every system, treats `/` and `\` as equal on Windows, and compares Unicode in one normal form. Windows short names are refused, not expanded, because one of them can mean different folders.
+
+Rules S-01 to S-10 are built in Phase 3 and already decide what a plan may show. S-11 comes with the removal itself in Phase 4, together with the second check right before each move. If the real place of a path cannot be found out, it is refused.
 
 **A link is moved as a link.** Its target is never followed, measured or removed.
 
 ### List A: never remove the folder itself
 
-The home folder, `Documents`, `Desktop`, `Downloads`, `Pictures`, `Music`, `Videos`, `Movies`, cloud folders such as OneDrive, and every folder in which the app looks for leftovers, such as `AppData\Local`, `ProgramData`, `~/Library/Caches`, `/Applications` and `~/.config`.
+The home folder, `Documents`, `Desktop`, `Downloads`, `Pictures`, `Music`, `Videos`, `Movies`, cloud folders such as OneDrive, and every folder in which the app looks for leftovers, such as `AppData\Local`, `AppData\Local\Microsoft`, `ProgramData`, `~/Library/Caches`, `/Applications` and `~/.config`.
 
 ### List B: never remove anything inside
 
@@ -45,6 +47,8 @@ The home folder, `Documents`, `Desktop`, `Downloads`, `Pictures`, `Music`, `Vide
 | The Windows folder | `/System`, `/bin`, `/sbin`, `/usr` except `/usr/local` | `/usr`, `/bin`, `/sbin`, `/lib`, `/boot`, `/etc`, `/var`, `/dev`, `/proc`, `/sys` |
 | `Program Files\WindowsApps` | `/Library/Apple`, `/private/etc`, `/private/var` | |
 | `System Volume Information`, `$Recycle.Bin` | `~/.Trash` | the user's trash folder |
+
+On Windows also `Credentials`, `Crypto`, `Protect`, `SystemCertificates` and `Vault` below `Microsoft` in the data folders.
 
 On all systems: the content of the user's documents, desktop, downloads, pictures, music and videos, and `.ssh`, `.gnupg`, password stores and keychains.
 
@@ -59,11 +63,13 @@ Windows folders are asked from the system (known folders), never written as `C:\
 
 Adding an exception needs the owner's approval and its own tests.
 
+Because of list B, shortcuts on the desktop are not offered. They would need such an exception, limited to links that start a program of the app. This is a question for the owner before Phase 4.
+
 ## Rules for the registry
 
 - Allowed: `HKCU\Software\<name>…` and `HKLM\SOFTWARE\<name>…`, including the `WOW6432Node` copy.
 - Allowed: the app's own entry in the `Uninstall` list, only after the app is confirmed gone, and one exact key at a time.
-- Refused at the first level: `Microsoft`, `Classes`, `Policies`, `Windows`, `Clients`, `RegisteredApplications`, `WOW6432Node`, `Intel`, `ODBC`, `Khronos`, and names of drivers and hardware makers that are found during testing.
+- Refused, with everything in them: `Microsoft`, `Classes`, `Policies`, `Windows`, `Clients`, `RegisteredApplications`, `WOW6432Node`, `Intel`, `ODBC`, `Khronos`, and names of drivers and hardware makers that are found during testing.
 - A publisher's key with several products is never removed as a whole.
 - A key is exported first. The export is read back and compared. If that fails, the key stays.
 - Exports of 32-bit keys must be restored to the 32-bit view.

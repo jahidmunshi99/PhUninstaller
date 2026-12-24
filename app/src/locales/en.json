@@ -57,7 +57,9 @@
     "INTERNAL": "Something in PhUninstaller went wrong. The log file has the details.",
     "APPS_UNREADABLE": "The system did not let PhUninstaller read the list of installed apps.",
     "APP_NOT_FOUND": "This app is no longer in the list. Read the list again.",
-    "OPEN_FAILED": "The folder could not be opened. It may be gone."
+    "OPEN_FAILED": "The folder could not be opened. It may be gone.",
+    "PLACES_UNKNOWN": "The system did not name its folders, so PhUninstaller cannot tell what is safe.",
+    "PLAN_NOT_FOUND": "This preview is out of date. Open it again."
   },
   "broken": {
     "title": "PhUninstaller could not start fully",
@@ -125,13 +127,12 @@
       "windowsStore": "Microsoft Store and app packages",
       "macBundle": "Applications folder",
       "macAppStore": "Mac App Store"
-    }
+    },
+    "preview": "Preview removal"
   },
   "review": {
     "title": "Remove {{name}}?",
     "back": "Back to Applications",
-    "uninstaller": "Its own uninstaller runs first",
-    "uninstallerNote": "It deletes the program itself. To get the program back, you would install it again.",
     "oneWay": "Cannot be undone",
     "items": "These items are moved",
     "items_windows": "These leftovers are moved",
@@ -148,13 +149,20 @@
     "registry": "Registry key",
     "admin": "Needs administrator rights",
     "reason": {
-      "sameName": "Named exactly like this app",
-      "installFolder": "The folder where the app is installed",
+      "identifier": "Named like this app’s identifier, {{value}}",
+      "partOfIdentifier": "Contains this app’s identifier, {{value}}",
       "bundle": "The app itself",
-      "bundleId": "Carries the app’s identifier, {{value}}",
-      "vendorKey": "Inside the {{value}} key and named after this app",
-      "shared": "Also used by {{value}}",
-      "partOfName": "Shares only the word “{{value}}” with this app"
+      "installFolder": "The folder where the app is installed",
+      "workedOutFolder": "The folder where this app’s icon or uninstaller is",
+      "startsApp": "Starts a program of this app",
+      "inPublisherFolder": "In the publisher’s folder and named like this app",
+      "sameName": "Named exactly like this app",
+      "sameProgramName": "Named like this app, but the system does not record that it belongs to it",
+      "publisher": "Named like the publisher of this app",
+      "publisherPrefix": "Starts with {{value}}, like other files of this publisher",
+      "programName": "Named like the program {{value}}. This may be a coincidence",
+      "containsName": "Contains the name of this app. This may be a coincidence",
+      "shortName": "Named like this app, but the name is short. This may be a coincidence"
     },
     "selected_one": "{{count}} item selected, {{size}}",
     "selected_other": "{{count}} items selected, {{size}}",
@@ -164,7 +172,30 @@
     "cancel": "Cancel",
     "confirm": "Uninstall",
     "confirm_windows": "Uninstall and move",
-    "confirm_macos": "Move to Trash"
+    "confirm_macos": "Move to Trash",
+    "previewTitle": "What removing {{name}} would take",
+    "preview": "This is a preview. PhUninstaller cannot remove anything yet, so nothing on your computer changes.",
+    "searching": "Looking for everything that belongs to {{name}}",
+    "searchingText": "This only reads. Nothing on your computer changes.",
+    "failed": "There is no preview for {{name}}",
+    "close": "Close",
+    "measuring": "measuring sizes",
+    "nothing": "Nothing was found that surely belongs to this app.",
+    "uninstallers": {
+      "command": "Its own uninstaller runs first",
+      "missing": "Its own uninstaller is missing",
+      "store": "Windows removes the app itself"
+    },
+    "uninstallerNotes": {
+      "command": "It deletes the program itself. To get the program back, you would install it again.",
+      "missing": "The system names this program, but it does not exist. Only the items below could be moved.",
+      "store": "It is a package that Windows manages. To get it back, you would install it again from the Microsoft Store."
+    },
+    "listIncomplete": "The list of installed apps could not be read completely. An app that is missing there could use one of these items, so nothing is ticked.",
+    "unreadable": "Could not be read: {{place}}",
+    "refused_one": "{{count}} item that fits by its name is not offered, because the safety rules protect its place.",
+    "refused_other": "{{count}} items that fit by their name are not offered, because the safety rules protect their place.",
+    "sharedWith": "Also used by {{apps}}"
   },
   "result": {
     "done": "{{name}} was removed",

@@ -31,8 +31,8 @@
 
 | Id | Feature | Platform | Phase | Status |
 |---|---|---|---|---|
-| REM-01 | Review screen with path, size, reason and confidence for each item | W M | 3 | planned |
-| REM-02 | Dry run that shows the plan and changes nothing | W M | 3 | planned |
+| REM-01 | Review screen with path, size, reason and confidence for each item | W M | 3 | built |
+| REM-02 | Dry run that shows the plan and changes nothing | W M | 3 | built |
 | REM-03 | Move to the Recycle Bin or the Trash | W M | 4 | planned |
 | REM-04 | One administrator prompt for all items that need it | W M | 4 | planned |
 | REM-05 | Registry keys, exported before removal | W | 4 | planned |
@@ -139,8 +139,8 @@
 | SET-01 | Theme: system, light, dark | W M | 1 | built |
 | SET-02 | Update check for PhUninstaller, off until the user turns it on | W M | 7 | planned |
 | SET-03 | Full Disk Access: what is hidden and how to allow it | M | 2 | built |
-| SET-04 | Expert mode | W M | 3 | planned |
-| CLI-01 | `phu list`, `phu info`, `phu plan`, all read-only, with `--json` | W M | 2 and 3 | building |
+| SET-04 | Expert mode: show folders with an unknown owner, see LEF-02 | W M | 5 | planned |
+| CLI-01 | `phu list`, `phu info`, `phu plan`, all read-only, with `--json` | W M | 2 and 3 | built |
 | CLI-02 | `phu remove`, a dry run unless `--yes` is given | W M | 4 | planned |
 | CLI-03 | `phu history`, `phu restore`, `phu startup`, `phu leftovers`, `phu cleanup` | W M | 4 to 6 | planned |
 

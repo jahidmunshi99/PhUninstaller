@@ -10,6 +10,7 @@ import {
   errorSchema,
   jobEventSchema,
   jobIdSchema,
+  planSchema,
   settingsSchema,
   systemAccessSchema,
 } from './schemas.js';
@@ -75,7 +76,17 @@ export const saveSettings = (settings) => call('settings_set', settingsSchema, {
  * @returns {Promise<string>} The id of the job.
  */
 export function startJob(feature, onEvent) {
-  const events = new Channel((message) => {
+  return call('job_start', jobIdSchema, { feature, events: channel(onEvent) });
+}
+
+/**
+ * The way for the messages of one job.
+ *
+ * @param {(event: import('./schemas.js').JobEvent) => void} onEvent Gets every message.
+ * @returns {Channel<unknown>} The channel.
+ */
+function channel(onEvent) {
+  return new Channel((message) => {
     const event = v.safeParse(jobEventSchema, message);
     onEvent(
       event.success
@@ -83,8 +94,25 @@ export function startJob(feature, onEvent) {
         : { type: 'failed', error: { code: 'INTERNAL', detail: 'a message had the wrong form' } },
     );
   });
-  return call('job_start', jobIdSchema, { feature, events });
 }
+
+/**
+ * Finds everything that belongs to an app. It removes nothing.
+ *
+ * @param {string} appId The app.
+ * @returns {Promise<import('./schemas.js').Plan>} The plan.
+ */
+export const createPlan = (appId) => call('plan_create', planSchema, { appId });
+
+/**
+ * Starts measuring the items of a plan.
+ *
+ * @param {string} planId The plan.
+ * @param {(event: import('./schemas.js').JobEvent) => void} onEvent Gets every message.
+ * @returns {Promise<string>} The id of the job.
+ */
+export const measurePlan = (planId, onEvent) =>
+  call('plan_measure', jobIdSchema, { planId, events: channel(onEvent) });
 
 /**
  * Asks a job to stop.

@@ -35,19 +35,24 @@ The other questions in [decisions](decisions/README.md) stay open. The proposals
 
 **Ends when:** an installer from CI starts on a clean Windows 11 and a clean Mac, and the owner approves the designs.
 
-## Phase 2: app list, read-only (now)
+## Phase 2: app list, read-only (built)
 
 Approved by the owner on 2026-12-24.
 
 - [x] APP-01 to APP-05, SET-03, `phu list`, `phu info` are built
-- [ ] The list was compared on two real computers
+- [x] CI listed the apps of its Windows and macOS machines
+- [ ] The list was compared on two real computers. The owner approved Phase 3 without reporting this comparison, so it stays open
 
 **Ends when:** the list is compared with Windows Settings and the Applications folder on at least two real computers, and every difference is explained.
 
-## Phase 3: dry run
+## Phase 3: dry run (now)
 
-- Matching engine, test set, safety rules, review screen, `phu plan`
-- REM-01, REM-02, SET-04
+Approved by the owner on 2026-12-24.
+
+- [x] Matching engine, test set, safety rules, review screen as a preview, `phu plan`: REM-01, REM-02
+- [ ] The owner has checked the previews of at least 20 real apps
+
+Expert mode (SET-04) moved to Phase 5. It only decides about folders with an unknown owner, and those are not looked for before.
 
 **Ends when:** no wrong tick in the test set, and the owner has checked the plans of at least 20 real apps.
 
@@ -62,7 +67,7 @@ Approved by the owner on 2026-12-24.
 
 ## Phase 5: leftovers and cleanup
 
-- LEF-01, LEF-02, CLN-01 to CLN-04
+- LEF-01, LEF-02, SET-04, CLN-01 to CLN-04
 
 **Ends when:** on two real computers no folder of an installed app is listed.
 

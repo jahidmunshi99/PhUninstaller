@@ -21,6 +21,7 @@ cd app && pnpm check                      format, lint, types, tests, licenses
 cd app && pnpm e2e                        tests in a browser
 cargo run -p phu-cli -- list              the installed apps as text, or --json
 cargo run -p phu-cli -- info "Name"       everything about one app
+cargo run -p phu-cli -- plan "Name"       what a removal would take, changes nothing
 ```
 
 ## CI for every pull request

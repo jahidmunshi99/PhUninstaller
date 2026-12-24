@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 const details = JSON.parse(readFileSync('../tests/ipc/app-details.json', 'utf8'));
+const plan = JSON.parse(readFileSync('../tests/ipc/plan.json', 'utf8'));
 const info = JSON.parse(readFileSync('../tests/ipc/app-info.json', 'utf8'));
 
 /**
@@ -14,7 +15,7 @@ const info = JSON.parse(readFileSync('../tests/ipc/app-info.json', 'utf8'));
  * @param {number} [count] How many apps are installed.
  */
 async function open(page, failing = [], count = 20) {
-  await page.addInitScript(([answer, appDetails, broken, length]) => {
+  await page.addInitScript(([answer, appDetails, removal, broken, length]) => {
     let settings = { theme: 'system' };
     /** @type {((message: unknown) => void)[]} */
     const callbacks = [];
@@ -54,6 +55,9 @@ async function open(page, failing = [], count = 20) {
         location: `C:\\Program Files\\${'A long folder name '.repeat(8)}`,
       }),
       apps_show_folder: () => null,
+      plan_create: () => removal,
+      plan_measure: () => 'measure',
+      job_cancel: () => null,
       system_access: () => ({ fullDiskAccess: 'missing' }),
     };
     Object.assign(window, {
@@ -71,7 +75,7 @@ async function open(page, failing = [], count = 20) {
         },
       },
     });
-  }, /** @type {const} */ ([info, details, failing, count]));
+  }, /** @type {const} */ ([info, details, plan, failing, count]));
   await page.goto('http://localhost:4173');
 }
 
@@ -133,4 +137,19 @@ test('a long list can be searched and sorted', async ({ page }) => {
   await expect(page.getByRole('row').nth(1)).toContainText('Example 299');
   await page.getByRole('searchbox').fill('example 42');
   await expect(page.getByRole('row')).toHaveCount(2);
+});
+
+test('the preview of a removal can be used by everyone and has no way to remove', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 800, height: 560 });
+  await open(page);
+  await page.getByRole('row', { name: /Example 0/ }).click();
+  await page.getByRole('button', { name: 'Preview removal' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page.getByText('This is a preview.')).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expect(page.getByRole('button', { name: /move|uninstall/i })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('row', { name: /Example 0/ })).toBeVisible();
 });

@@ -123,12 +123,16 @@ export function sampleData(platform) {
  * @returns {import('../src/features/review/ReviewScreen.jsx').PlanView} Its plan.
  */
 function windowsPlan(appName) {
-  const word = appName.split(' ')[0] ?? appName;
-  const base = { kind: /** @type {const} */ ('file'), needsAdmin: false };
+  const base = { kind: /** @type {const} */ ('file'), needsAdmin: false, sharedWith: [] };
   return {
     id: 'plan',
+    appId: 'app',
     appName,
+    isListComplete: true,
+    unreadable: [],
+    refused: 0,
     uninstaller: {
+      kind: 'command',
       command: `C:\\Program Files\\${appName}\\unins000.exe`,
       needsAdmin: true,
     },
@@ -160,7 +164,7 @@ function windowsPlan(appName) {
         kind: 'registry',
         name: appName,
         place: `HKEY_CURRENT_USER\\Software\\Lantern Works\\${appName}`,
-        reason: { code: 'vendorKey', value: 'Lantern Works' },
+        reason: { code: 'inPublisherFolder', value: 'lanternworks' },
         confidence: 'exact',
         isTicked: true,
         size: { kind: 'known', bytes: 0 },
@@ -170,7 +174,8 @@ function windowsPlan(appName) {
         id: 'shared',
         name: 'Lantern Works',
         place: 'C:\\Users\\Sam\\AppData\\Local\\Lantern Works',
-        reason: { code: 'shared', value: 'Harbor Tasks' },
+        reason: { code: 'publisher', value: 'lanternworks' },
+        sharedWith: ['Harbor Tasks'],
         confidence: 'likely',
         isTicked: false,
         size: mb(12),
@@ -178,9 +183,9 @@ function windowsPlan(appName) {
       {
         ...base,
         id: 'weak-1',
-        name: `${word} Templates`,
-        place: `C:\\Users\\Sam\\AppData\\Local\\${word} Templates`,
-        reason: { code: 'partOfName', value: word },
+        name: `${appName} Templates`,
+        place: `C:\\Users\\Sam\\AppData\\Local\\${appName} Templates`,
+        reason: { code: 'containsName' },
         confidence: 'weak',
         isTicked: false,
         size: mb(4),
@@ -188,9 +193,9 @@ function windowsPlan(appName) {
       {
         ...base,
         id: 'weak-2',
-        name: `${word.toLowerCase()}-data`,
-        place: `C:\\ProgramData\\${word.toLowerCase()}-data`,
-        reason: { code: 'partOfName', value: word },
+        name: `${appName.toLowerCase()}-data`,
+        place: `C:\\ProgramData\\${appName.toLowerCase()}-data`,
+        reason: { code: 'containsName' },
         confidence: 'weak',
         isTicked: false,
         needsAdmin: true,
@@ -205,18 +210,22 @@ function windowsPlan(appName) {
  * @returns {import('../src/features/review/ReviewScreen.jsx').PlanView} Its plan.
  */
 function macosPlan(appName) {
-  const word = appName.split(' ')[0] ?? appName;
   const bundleId = `com.example.${appName.replace(/\W/g, '').toLowerCase()}`;
   const library = '/Users/sam/Library';
   const base = {
     kind: /** @type {const} */ ('file'),
     needsAdmin: false,
+    sharedWith: [],
     confidence: /** @type {const} */ ('exact'),
     isTicked: true,
   };
   return {
     id: 'plan',
+    appId: 'app',
     appName,
+    isListComplete: true,
+    unreadable: [],
+    refused: 0,
     uninstaller: null,
     items: [
       {
@@ -232,7 +241,7 @@ function macosPlan(appName) {
         id: 'support',
         name: bundleId,
         place: `${library}/Application Support/${bundleId}`,
-        reason: { code: 'bundleId', value: bundleId },
+        reason: { code: 'identifier', value: bundleId },
         size: mb(96),
       },
       {
@@ -240,7 +249,7 @@ function macosPlan(appName) {
         id: 'container',
         name: bundleId,
         place: `${library}/Containers/${bundleId}`,
-        reason: { code: 'bundleId', value: bundleId },
+        reason: { code: 'identifier', value: bundleId },
         size: { kind: 'unknown' },
       },
       {
@@ -248,15 +257,15 @@ function macosPlan(appName) {
         id: 'preferences',
         name: `${bundleId}.plist`,
         place: `${library}/Preferences/${bundleId}.plist`,
-        reason: { code: 'bundleId', value: bundleId },
+        reason: { code: 'identifier', value: bundleId },
         size: { kind: 'known', bytes: 4_100 },
       },
       {
         ...base,
         id: 'weak-1',
-        name: word,
-        place: `${library}/Application Support/${word}`,
-        reason: { code: 'partOfName', value: word },
+        name: `${appName} Templates`,
+        place: `${library}/Application Support/${appName} Templates`,
+        reason: { code: 'containsName' },
         confidence: 'weak',
         isTicked: false,
         size: mb(4),

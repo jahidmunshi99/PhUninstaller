@@ -132,7 +132,11 @@ function Window({ platform, theme, onTheme }) {
   const confirm = (itemIds) => {
     const items = plan.items
       .filter((item) => itemIds.includes(item.id))
-      .map((item) => ({ ...item, left: data.leftInPlace[item.id] ?? null }));
+      .map((item) => ({
+        ...item,
+        size: item.size ?? { kind: /** @type {const} */ ('unknown') },
+        left: data.leftInPlace[item.id] ?? null,
+      }));
     const moved = items.filter((item) => !item.left);
     setResults(items);
     setRemoved([...removed, appName]);

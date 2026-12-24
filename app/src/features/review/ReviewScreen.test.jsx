@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { sampleData } from '../../../designs/sample-data.js';
 import { PlatformProvider } from '../../lib/platform.js';
+import en from '../../locales/en.json';
 import { ResultScreen } from './ResultScreen.jsx';
 import { ReviewScreen } from './ReviewScreen.jsx';
 
@@ -23,7 +24,7 @@ test('loose matches are hidden and never ticked at the start', async () => {
   expect(screen.getAllByRole('checkbox')).toHaveLength(4);
   await userEvent.click(screen.getByRole('button', { name: 'Show' }));
   expect(screen.getAllByRole('checkbox')).toHaveLength(6);
-  expect(screen.getByRole('checkbox', { name: /harbor-data/ })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: /harbor notes-data/ })).not.toBeChecked();
 });
 
 test('without an uninstaller and without a tick there is nothing to confirm', async () => {
@@ -55,4 +56,19 @@ test('the headline of the result counts what was left', () => {
     <ResultScreen appName="Beta" items={[{ ...item, left: { code: 'tooLarge' } }]} {...buttons} />,
   );
   expect(heading).toHaveTextContent('1 item was left in place');
+});
+
+test('a preview has no button that removes, and says what it could not see', () => {
+  render(
+    <ReviewScreen
+      plan={{ ...plan, isListComplete: false, unreadable: ['C:\\locked'], refused: 2 }}
+      onCancel={vi.fn()}
+    />,
+  );
+  expect(screen.getByText(en.review.preview)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Uninstall and move' })).toBeNull();
+  expect(screen.getByText(en.review.listIncomplete)).toBeVisible();
+  expect(screen.getByText('Could not be read: C:\\locked')).toBeVisible();
+  expect(screen.getByText(/^2 items that fit by their name/)).toBeVisible();
+  expect(screen.getByText(/Also used by Harbor Tasks/)).toBeVisible();
 });
