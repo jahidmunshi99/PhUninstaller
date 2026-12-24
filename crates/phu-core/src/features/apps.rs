@@ -157,6 +157,12 @@ impl Apps {
                 EngineError::new(ErrorCode::AppsUnreadable, "this system has no app list")
             }));
         }
+        // No names here: a log file may be sent to somebody.
+        tracing::info!(
+            apps = apps.len(),
+            failed_places = failed,
+            "The app list was read"
+        );
         *self.lock() = apps
             .iter()
             .map(|app| (app.id.clone(), app.clone()))
