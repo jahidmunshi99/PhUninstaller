@@ -13,7 +13,8 @@ use windows::Win32::System::Threading::{
     GetExitCodeProcess, GetProcessId, INFINITE, WaitForSingleObject,
 };
 use windows::Win32::UI::Shell::{
-    SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
+    SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
+    ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, PCWSTR, w};
@@ -46,7 +47,9 @@ fn start(program: &Path, args: &str, as_admin: bool) -> io::Result<Process> {
     let folder = HSTRING::from(system_folder()?.as_os_str());
     let mut info = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
-        fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
+        // Without `NO_UI` Windows shows its own error window and waits for a click. The question
+        // for administrator rights is still shown.
+        fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
         lpVerb: if as_admin {
             w!("runas")
         } else {

@@ -88,7 +88,8 @@ jobs:
       - run: pnpm build
         working-directory: app
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: cargo test --locked --workspace
+      - run: cargo test --locked --workspace --no-fail-fast
+        timeout-minutes: 20
         env:
           # Uses the real bin, registry and helper, in folders and keys that the tests make.
           PHU_SYSTEM_TESTS: 1

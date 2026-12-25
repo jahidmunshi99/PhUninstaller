@@ -385,8 +385,9 @@ mod tests {
             let copy = KeyCopy {
                 values: values.collect(),
                 keys: vec![
-                    ("উদাহরণ".into(), inner),
+                    // In the order in which Windows lists them.
                     ("empty".into(), KeyCopy::default()),
+                    ("উদাহরণ".into(), inner),
                 ],
             };
             Changes.write_key(&key, &copy).unwrap();
