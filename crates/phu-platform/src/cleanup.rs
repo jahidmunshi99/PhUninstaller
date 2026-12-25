@@ -17,9 +17,10 @@ const BROWSER_CACHES: &[&str] = &["Cache", "Code Cache", "GPUCache"];
 const BROWSER_SIGN: &str = "Local State";
 /// `Publisher\App\User Data` is the deepest place of one.
 const BROWSER_DEPTH: usize = 3;
-/// Folders of macOS in the caches, and those that are listed with the developer files.
+/// Folders of macOS and of this app in the caches, and those that are listed with the developer files.
 const NOT_CACHES: &[&str] = &[
     "com.apple.*",
+    "Animoji",
     "Apple",
     "AppleMediaServices",
     "askpermissiond",
@@ -28,10 +29,12 @@ const NOT_CACHES: &[&str] = &[
     "familycircled",
     "GameKit",
     "GeoServices",
+    "io.github.jahidmunshi99.phuninstaller",
     "Metadata",
     "PassKit",
     "pip",
     "SiriTTS",
+    "softwareupdate",
 ];
 
 /// A folder of a developer tool: where it is below its parent, and what it is called.

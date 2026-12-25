@@ -45,6 +45,7 @@ const KNOWN: &[&str] = &[
     "GameKit",
     "GeoServices",
     "GPUBundles",
+    "hidfw-crashlogs",
     "homeenergyd",
     "iCloud",
     "icdd",
@@ -63,11 +64,14 @@ const KNOWN: &[&str] = &[
     "Quick Look",
     "Script Editor",
     "SiriTTS",
+    "SubmitDiagInfo",
     "SyncServices",
     "TelephonyUtilities",
     "transparencyd",
     "Ubiquity",
     "videosubscriptionsd",
+    "WindowServer",
+    "Xsan",
 ];
 
 /// Everything the engine needs to know about the Mac of this user.

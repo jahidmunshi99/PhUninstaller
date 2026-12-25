@@ -39,6 +39,8 @@ leftovers expert
 /Users/sam/Library/Preferences/com.apple.finder.plist => none
 /Users/sam/Library/Group Containers/group.com.apple.notes => none
 /Users/sam/Library/Application Support/Knowledge => none
+/Library/Application Support/SubmitDiagInfo => none
+/Library/Logs/WindowServer => none
 /Users/sam/Library/Preferences/org.cups.printers.plist => none
 # No identifier of three parts.
 /Users/sam/Library/Preferences/zebra.plist => none

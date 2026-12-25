@@ -72,6 +72,7 @@ const KNOWN: &[&str] = &[
     "OneDrive",
     "OpenSSH",
     "Package Cache",
+    "PackageManagement",
     "Packages",
     "Partner",
     "PeerDistRepub",
