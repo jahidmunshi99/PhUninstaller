@@ -13,13 +13,10 @@ import { Button } from '../../components/Button.jsx';
  * @param {import('./app-list.js').AppItem} props.app The app.
  * @param {(appId: string) => Promise<Details>} props.loadDetails Asks the engine for more.
  * @param {(appId: string) => Promise<unknown>} props.onOpenFolder Shows its folder.
- * @param {(app: import('./app-list.js').AppItem) => void} [props.onUninstall] Starts the removal.
- *   Missing until Phase 4, except in the designs.
- * @param {(app: import('./app-list.js').AppItem) => void} [props.onPreview] Shows what a removal
- *   would take.
+ * @param {(app: import('./app-list.js').AppItem) => void} props.onUninstall Opens the review.
  * @returns {import('react').ReactElement} The panel.
  */
-export function AppDetails({ app, loadDetails, onOpenFolder, onUninstall, onPreview }) {
+export function AppDetails({ app, loadDetails, onOpenFolder, onUninstall }) {
   const { t } = useTranslation();
   const [details, setDetails] = useState(/** @type {Details | null} */ (null));
   const [problem, setProblem] = useState(/** @type {string | null} */ (null));
@@ -59,22 +56,14 @@ export function AppDetails({ app, loadDetails, onOpenFolder, onUninstall, onPrev
           <p className="text-small text-secondary">
             {t(app.scope === 'allUsers' ? 'apps.scopeAll' : 'apps.scopeUser')}
             {details?.state === 'running' && ` · ${t('apps.running')}`}
-            {!onUninstall && ` · ${t('apps.uninstallLater')}`}
           </p>
         </div>
         <Button isDisabled={!details?.location} onPress={openFolder}>
           {t('apps.openFolder')}
         </Button>
-        {onPreview && (
-          <Button look="primary" onPress={() => onPreview(app)}>
-            {t('apps.preview')}
-          </Button>
-        )}
-        {onUninstall && (
-          <Button look="primary" onPress={() => onUninstall(app)}>
-            {t('apps.uninstall')}
-          </Button>
-        )}
+        <Button look="primary" onPress={() => onUninstall(app)}>
+          {t('apps.uninstall')}
+        </Button>
       </div>
       {problem && (
         <p role="alert" className="text-danger">

@@ -147,7 +147,12 @@ function Window({ platform, theme, onTheme }) {
           appName,
           date: '2026-12-24T14:30:00',
           uninstallerRan: plan.uninstaller !== null,
-          items: moved.map((item) => ({ ...item, state: /** @type {const} */ ('moved') })),
+          wasInterrupted: false,
+          items: moved.map((item) => ({
+            ...item,
+            state: /** @type {const} */ ('moved'),
+            isInQuarantine: item.needsAdmin,
+          })),
         },
         ...entries,
       ]);
@@ -207,13 +212,19 @@ function Window({ platform, theme, onTheme }) {
           <ResultScreen
             appName={appName}
             items={results}
-            onRetry={() => setResults(results.map((item) => ({ ...item, left: null })))}
+            next={{ ...plan, items: plan.items.filter((item) => data.leftInPlace[item.id]) }}
+            onNext={() => setScreen('review')}
             onHistory={() => setScreen('history')}
             onClose={() => setScreen('apps')}
           />
         )}
         {screen === 'history' && (
-          <HistoryScreen entries={entries} openId={entries[0]?.id} onPutBack={putBack} />
+          <HistoryScreen
+            entries={entries}
+            openId={entries[0]?.id}
+            onPutBack={putBack}
+            onPurge={() => {}}
+          />
         )}
         {screen === 'settings' && (
           <SettingsScreen

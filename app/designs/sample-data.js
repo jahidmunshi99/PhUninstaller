@@ -35,7 +35,7 @@ const APPS = [
  *   list: import('../src/features/apps/app-list.js').AppList,
  *   details: (appId: string) => Promise<import('../src/lib/schemas.js').AppDetails>,
  *   plan: (appName: string) => import('../src/features/review/ReviewScreen.jsx').PlanView,
- *   leftInPlace: Record<string, { code: string, value?: string }>,
+ *   leftInPlace: Record<string, import('../src/lib/schemas.js').Why>,
  *   history: import('../src/features/history/HistoryScreen.jsx').HistoryEntry[],
  * }} The data.
  */
@@ -69,13 +69,14 @@ export function sampleData(platform) {
       };
     },
     plan: isWindows ? windowsPlan : macosPlan,
-    leftInPlace: isWindows ? { logs: { code: 'inUse', value: 'Harbor Tasks' } } : {},
+    leftInPlace: isWindows ? { logs: 'inUse' } : {},
     history: [
       {
         id: 'old-1',
         appName: 'Lumen Paint',
         date: '2026-12-18T09:12:00',
         uninstallerRan: isWindows,
+        wasInterrupted: false,
         items: [
           {
             id: 'a',
@@ -85,6 +86,7 @@ export function sampleData(platform) {
               : '/Users/sam/Library/Application Support/Lumen Paint',
             size: mb(58),
             state: 'moved',
+            isInQuarantine: false,
           },
           {
             id: 'b',
@@ -94,6 +96,7 @@ export function sampleData(platform) {
               : '/Users/sam/Library/Caches/com.example.lumenpaint',
             size: mb(311),
             state: 'gone',
+            isInQuarantine: false,
           },
         ],
       },
@@ -102,6 +105,7 @@ export function sampleData(platform) {
         appName: 'Birch Mail',
         date: '2026-11-30T20:47:00',
         uninstallerRan: isWindows,
+        wasInterrupted: false,
         items: [
           {
             id: 'c',
@@ -111,6 +115,7 @@ export function sampleData(platform) {
               : '/Users/sam/Library/Application Support/Birch Mail',
             size: mb(24),
             state: 'returned',
+            isInQuarantine: false,
           },
         ],
       },

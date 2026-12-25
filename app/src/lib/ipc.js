@@ -9,8 +9,10 @@ import {
   appInfoSchema,
   errorSchema,
   jobEventSchema,
+  historySchema,
   jobIdSchema,
   planSchema,
+  returnedSchema,
   settingsSchema,
   systemAccessSchema,
 } from './schemas.js';
@@ -113,6 +115,50 @@ export const createPlan = (appId) => call('plan_create', planSchema, { appId });
  */
 export const measurePlan = (planId, onEvent) =>
   call('plan_measure', jobIdSchema, { planId, events: channel(onEvent) });
+
+/**
+ * Carries out a plan that the user agreed to. Only ids are sent.
+ *
+ * @param {string} planId The plan.
+ * @param {string[]} itemIds The items that the user chose.
+ * @param {boolean} skipUninstaller If the app's own uninstaller is left out.
+ * @param {(event: import('./schemas.js').JobEvent) => void} onEvent Gets every message.
+ * @returns {Promise<string>} The id of the job.
+ */
+export const executePlan = (planId, itemIds, skipUninstaller, onEvent) =>
+  call('plan_execute', jobIdSchema, {
+    planId,
+    itemIds,
+    skipUninstaller,
+    events: channel(onEvent),
+  });
+
+/**
+ * Asks for everything that was removed.
+ *
+ * @returns {Promise<import('./schemas.js').History>} The removals, the newest first.
+ */
+export const getHistory = () => call('history_list', historySchema);
+
+/**
+ * Puts items back where they were.
+ *
+ * @param {string} entryId The removal.
+ * @param {string[]} itemIds The items.
+ * @returns {Promise<import('./schemas.js').ReturnedItems>} What happened to each one.
+ */
+export const putBackItems = (entryId, itemIds) =>
+  call('history_restore', returnedSchema, { entryId, itemIds });
+
+/**
+ * Deletes items of the quarantine for good. Ask the user first.
+ *
+ * @param {string} entryId The removal.
+ * @param {string[]} itemIds The items.
+ * @returns {Promise<import('./schemas.js').ReturnedItems>} What happened to each one.
+ */
+export const purgeItems = (entryId, itemIds) =>
+  call('quarantine_purge', returnedSchema, { entryId, itemIds });
 
 /**
  * Asks a job to stop.

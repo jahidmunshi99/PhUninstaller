@@ -5,6 +5,8 @@ import { expect, test } from '@playwright/test';
 
 const details = JSON.parse(readFileSync('../tests/ipc/app-details.json', 'utf8'));
 const plan = JSON.parse(readFileSync('../tests/ipc/plan.json', 'utf8'));
+const removalRows = JSON.parse(readFileSync('../tests/ipc/removal-rows.json', 'utf8'));
+const history = JSON.parse(readFileSync('../tests/ipc/history.json', 'utf8'));
 const info = JSON.parse(readFileSync('../tests/ipc/app-info.json', 'utf8'));
 
 /**
@@ -15,7 +17,7 @@ const info = JSON.parse(readFileSync('../tests/ipc/app-info.json', 'utf8'));
  * @param {number} [count] How many apps are installed.
  */
 async function open(page, failing = [], count = 20) {
-  await page.addInitScript(([answer, appDetails, removal, broken, length]) => {
+  await page.addInitScript(([answer, appDetails, removal, broken, length, happened, past]) => {
     let settings = { theme: 'system' };
     /** @type {((message: unknown) => void)[]} */
     const callbacks = [];
@@ -57,6 +59,20 @@ async function open(page, failing = [], count = 20) {
       apps_show_folder: () => null,
       plan_create: () => removal,
       plan_measure: () => 'measure',
+      plan_execute: ({ events }) => {
+        const first = { type: 'partial', rows: happened.slice(0, 1) };
+        callbacks[events.id]?.({ index: 0, message: first });
+        Object.assign(window, {
+          finish: () => {
+            const rest = { type: 'partial', rows: happened.slice(1) };
+            callbacks[events.id]?.({ index: 1, message: rest });
+            const last = { type: 'done', outcome: 'finished' };
+            callbacks[events.id]?.({ index: 2, message: last });
+          },
+        });
+        return 'removal';
+      },
+      history_list: () => past,
       job_cancel: () => null,
       system_access: () => ({ fullDiskAccess: 'missing' }),
     };
@@ -75,7 +91,7 @@ async function open(page, failing = [], count = 20) {
         },
       },
     });
-  }, /** @type {const} */ ([info, details, plan, failing, count]));
+  }, /** @type {const} */ ([info, details, plan, failing, count, removalRows, history]));
   await page.goto('http://localhost:4173');
 }
 
@@ -139,17 +155,27 @@ test('a long list can be searched and sorted', async ({ page }) => {
   await expect(page.getByRole('row')).toHaveCount(2);
 });
 
-test('the preview of a removal can be used by everyone and has no way to remove', async ({
-  page,
-}) => {
+test('a removal can be followed by everyone in the smallest window', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 560 });
   await open(page);
+  const heading = page.getByRole('heading', { level: 1 });
+  const expectAccessible = async () =>
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole('row', { name: /Example 0/ }).click();
-  await page.getByRole('button', { name: 'Preview removal' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-  await expect(page.getByText('This is a preview.')).toBeVisible();
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await expect(page.getByRole('button', { name: /move|uninstall/i })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Close' }).click();
-  await expect(page.getByRole('row', { name: /Example 0/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Uninstall', exact: true }).click();
+  await expect(heading).toBeFocused();
+  await expectAccessible();
+  await page.getByRole('button', { name: 'Uninstall and move' }).click();
+  await expect(page.getByText('The uninstaller of Example 0 is running')).toBeVisible();
+  await expectAccessible();
+  await page.evaluate('finish()');
+  await expect(heading).toBeFocused();
+  await expect(heading).toContainText('1 item was left in place');
+  await expectAccessible();
+  await page.getByRole('button', { name: 'Open History' }).click();
+  await page.getByRole('button', { name: /Example/, expanded: false }).click();
+  await page.getByRole('button', { name: 'Delete for good' }).click();
+  await expect(page.getByRole('button', { name: 'Yes, delete for good' })).toBeVisible();
+  await expectAccessible();
+  await page.screenshot({ path: '/tmp/history.png' });
 });

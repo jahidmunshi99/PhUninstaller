@@ -1,0 +1,30 @@
+{
+  "entries": [
+    {
+      "id": "removal",
+      "appName": "Example",
+      "date": "2026-12-24T14:30:00Z",
+      "uninstallerRan": true,
+      "wasInterrupted": false,
+      "items": [
+        {
+          "id": "one",
+          "name": "Example",
+          "place": "C:\\ProgramData\\Example",
+          "size": { "kind": "known", "bytes": 2048 },
+          "state": "moved",
+          "isInQuarantine": true
+        },
+        {
+          "id": "two",
+          "name": "Example",
+          "place": "C:\\Users\\Sam\\AppData\\Local\\Example",
+          "size": { "kind": "unknown" },
+          "state": "returned",
+          "isInQuarantine": false
+        }
+      ]
+    }
+  ],
+  "unreadable": 1
+}

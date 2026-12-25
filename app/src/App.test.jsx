@@ -5,7 +5,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import info from '../../tests/ipc/app-info.json';
 import plan from '../../tests/ipc/plan.json';
+import history from '../../tests/ipc/history.json';
 import rows from '../../tests/ipc/app-rows.json';
+import removalRows from '../../tests/ipc/removal-rows.json';
 import { App } from './App.jsx';
 import en from './locales/en.json';
 import { features } from './features/index.js';
@@ -19,9 +21,9 @@ test('the side bar has the features of the engine in the same order', () => {
 test('a feature that is not built says when it comes', async () => {
   mockIPC((command) => (command === 'app_info' ? info : { theme: 'system' }));
   render(<App />);
-  await userEvent.click(await screen.findByRole('button', { name: 'History' }));
-  expect(screen.getByText(en.planned.history)).toBeVisible();
-  expect(screen.getByText('It is planned for Phase 4.')).toBeVisible();
+  await userEvent.click(await screen.findByRole('button', { name: 'Cleanup' }));
+  expect(screen.getByText(en.planned.cleanup)).toBeVisible();
+  expect(screen.getByText('It is planned for Phase 5.')).toBeVisible();
 });
 
 test('the engine only gets the settings it knows', async () => {
@@ -142,7 +144,7 @@ const oneApp = ({ events }) => {
   return 'scan';
 };
 
-test('the preview of a removal asks with ids, shows sizes when they come, and stops when left', async () => {
+test('the review of a removal asks with ids, shows sizes when they come, and stops when left', async () => {
   /** @type {any} */
   let channel;
   /** @type {unknown[]} */
@@ -167,20 +169,19 @@ test('the preview of a removal asks with ids, shows sizes when they come, and st
   });
   render(<App />);
   await userEvent.click(await screen.findByRole('row', { name: /Example/ }));
-  await userEvent.click(screen.getByRole('button', { name: 'Preview removal' }));
-  expect(await screen.findByText(en.review.preview)).toBeVisible();
-  expect(screen.getByText('1 item selected, measuring sizes')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
+  expect(await screen.findByText('1 item selected, measuring sizes')).toBeVisible();
   channel.onmessage({
     type: 'partial',
     rows: [{ id: item?.id, size: { kind: 'known', bytes: 2048 } }],
   });
   expect(await screen.findByText('1 item selected, 2 KB')).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(await screen.findByRole('row', { name: /Example/ })).toBeVisible();
   expect(stopped).toContain('measure');
 });
 
-test('without a plan the preview says why and can be tried again', async () => {
+test('without a plan the review says why and can be tried again', async () => {
   let isBroken = true;
   mockEngine({
     job_start: oneApp,
@@ -194,9 +195,113 @@ test('without a plan the preview says why and can be tried again', async () => {
   });
   render(<App />);
   await userEvent.click(await screen.findByRole('row', { name: /Example/ }));
-  await userEvent.click(screen.getByRole('button', { name: 'Preview removal' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(en.problem.PLACES_UNKNOWN);
   isBroken = false;
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByText(en.review.nothing)).toBeVisible();
+});
+
+/**
+ * Opens the review of the example app, with an engine that does what `execute` says.
+ *
+ * @param {(input: any) => string} execute Stands in for the removal.
+ * @param {Record<string, (input: any) => unknown>} [more] Commands that differ.
+ * @returns {Promise<{ scans: () => number }>} How often the list was read.
+ */
+async function openReview(execute, more = {}) {
+  let scans = 0;
+  mockEngine({
+    job_start: (input) => {
+      scans += 1;
+      return oneApp(input);
+    },
+    apps_details: () => Promise.reject({ code: 'APP_NOT_FOUND', detail: '' }),
+    plan_create: () => plan,
+    plan_measure: () => 'measure',
+    plan_execute: execute,
+    ...more,
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole('row', { name: /Example/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
+  return { scans: () => scans };
+}
+
+test('a removal goes on behind other screens, tells its result and reads the list again', async () => {
+  /** @type {any} */
+  let channel;
+  const { scans } = await openReview(({ planId, itemIds, skipUninstaller, events }) => {
+    expect(planId).toBe(plan.id);
+    expect(itemIds).toEqual(plan.items.map(({ id }) => id));
+    expect(skipUninstaller).toBe(false);
+    channel = events;
+    return 'removal';
+  });
+  await userEvent.click(await screen.findByRole('button', { name: 'Uninstall and move' }));
+  channel.onmessage({ type: 'partial', rows: removalRows.slice(0, 1) });
+  expect(await screen.findByText('The uninstaller of Example is running')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  channel.onmessage({
+    type: 'partial',
+    rows: [...removalRows.slice(1), { type: 'next', plan }],
+  });
+  channel.onmessage({ type: 'done', outcome: 'finished' });
+  await userEvent.click(screen.getByRole('button', { name: 'Applications' }));
+  const heading = await screen.findByRole('heading', { level: 1 });
+  expect(heading).toHaveTextContent('Example was removed. 1 item was left in place');
+  expect(screen.getByText(en.why.inUse)).toBeVisible();
+  expect(scans()).toBe(2);
+  // What was found later needs a review of its own.
+  await userEvent.click(screen.getByRole('button', { name: 'Review' }));
+  expect(await screen.findByRole('heading', { name: 'Remove Example?' })).toBeVisible();
+});
+
+test('an uninstaller that was cancelled can be left out, but only after a new review', async () => {
+  /** @type {boolean[]} */
+  const skipped = [];
+  await openReview(({ skipUninstaller, events }) => {
+    skipped.push(skipUninstaller);
+    events.onmessage({ type: 'failed', error: { code: 'STILL_INSTALLED', detail: '' } });
+    return 'removal';
+  });
+  await userEvent.click(await screen.findByRole('button', { name: 'Uninstall and move' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(en.problem.STILL_INSTALLED);
+  await userEvent.click(screen.getByRole('button', { name: en.working.without }));
+  expect(await screen.findByText(en.review.skips)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Move items' }));
+  expect(await screen.findByRole('alert')).toBeVisible();
+  expect(skipped).toEqual([false, true]);
+});
+
+test('the history puts back, says why something stayed, and asks before it deletes for good', async () => {
+  /** @type {unknown[]} */
+  const calls = [];
+  mockEngine({
+    history_list: () => history,
+    history_restore: (input) => {
+      calls.push(input);
+      return [{ id: 'one', left: 'taken' }];
+    },
+    quarantine_purge: (input) => {
+      calls.push(input);
+      return [{ id: 'one', left: null }];
+    },
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'History' }));
+  expect(await screen.findByText(/^1 removal could not be read/)).toBeVisible();
+  const input = { entryId: 'removal', itemIds: ['one'] };
+  await userEvent.click(screen.getByRole('button', { name: 'Put 1 item back' }));
+  expect(await screen.findByText(/^1 item could not be changed/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: /Example/, expanded: false }));
+  expect(screen.getByText(en.why.taken)).toBeVisible();
+  expect(calls).toEqual([input]);
+
+  // A double click asks and takes the question back.
+  await userEvent.dblClick(screen.getByRole('button', { name: en.history.purge }));
+  await userEvent.click(screen.getByRole('button', { name: en.history.purge }));
+  expect(calls).toHaveLength(1);
+  await userEvent.click(screen.getByRole('button', { name: en.history.purgeConfirm }));
+  expect(calls).toEqual([input, input]);
 });

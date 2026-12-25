@@ -11,10 +11,11 @@ import { itemSizeSchema } from '../../lib/schemas.js';
  * Loads a plan. Nothing is removed by it.
  *
  * @param {string} appId The app.
+ * @param {Plan | null} [given] A plan that the engine made already.
  * @returns {{ plan: import('./ReviewScreen.jsx').PlanView | null, problem: import('../../lib/schemas.js').ErrorCode | null, retry: () => void }}
  *   The plan as soon as it is there, why there is none, and a way to try again.
  */
-export function usePlan(appId) {
+export function usePlan(appId, given = null) {
   const [plan, setPlan] = useState(/** @type {Plan | null} */ (null));
   const [sizes, setSizes] = useState(/** @type {Record<string, Size>} */ ({}));
   const [isMeasured, setMeasured] = useState(false);
@@ -27,7 +28,8 @@ export function usePlan(appId) {
     let isLeft = false;
     /** @type {Promise<string> | undefined} */
     let job;
-    createPlan(appId).then(
+    const answer = given ? Promise.resolve(given) : createPlan(appId);
+    answer.then(
       (answer) => {
         if (isLeft) return;
         setPlan(answer);
@@ -52,7 +54,7 @@ export function usePlan(appId) {
       // If it cannot be stopped, it has ended already.
       job?.then(cancelJob).catch(() => {});
     };
-  }, [appId, attempt]);
+  }, [appId, given, attempt]);
 
   const retry = useCallback(() => {
     setProblem(null);

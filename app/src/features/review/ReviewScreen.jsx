@@ -21,14 +21,13 @@ import { usePlatform } from '../../lib/platform.js';
  */
 
 /**
- * The review. What cannot be undone comes first and is named as such. Only ids go back. Without
- * `onConfirm` it is a preview: it says so, and nothing on it removes anything.
+ * The review. What cannot be undone comes first and is named as such. Only ids go back.
  *
- * @param {{ plan: PlanView, icon?: string | undefined, onCancel: () => void, onConfirm?: (itemIds: string[]) => void }} props
- *   The plan, the icon of the app, and what the two buttons do.
+ * @param {{ plan: PlanView, icon?: string | undefined, skipsUninstaller?: boolean, onCancel: () => void, onConfirm: (itemIds: string[]) => void }} props
+ *   The plan, the icon of the app, if its own uninstaller is left out, and what the two buttons do.
  * @returns {import('react').ReactElement} The screen.
  */
-export function ReviewScreen({ plan, icon, onCancel, onConfirm }) {
+export function ReviewScreen({ plan, icon, skipsUninstaller = false, onCancel, onConfirm }) {
   const { t } = useTranslation();
   const platform = usePlatform();
   const [ticked, setTicked] = useState(
@@ -43,7 +42,8 @@ export function ReviewScreen({ plan, icon, onCancel, onConfirm }) {
   const weak = plan.items.filter((item) => item.confidence === 'weak');
   const others = plan.items.filter((item) => item.confidence !== 'weak');
   const chosen = plan.items.filter((item) => ticked.has(item.id));
-  const { uninstaller } = plan;
+  const uninstaller = skipsUninstaller ? null : plan.uninstaller;
+  const runsUninstaller = uninstaller !== null && uninstaller.kind !== 'missing';
   const needsAdmin =
     (uninstaller?.kind === 'command' && uninstaller.needsAdmin) ||
     chosen.some((item) => item.needsAdmin);
@@ -91,14 +91,12 @@ export function ReviewScreen({ plan, icon, onCancel, onConfirm }) {
         <div className="mt-3 mb-6 flex items-center gap-4">
           <AppTile name={plan.appName} icon={icon} isLarge />
           <h1 ref={heading} tabIndex={-1} className="text-headline font-semibold outline-none">
-            {t(onConfirm ? 'review.title' : 'review.previewTitle', { name: plan.appName })}
+            {t('review.title', { name: plan.appName })}
           </h1>
         </div>
 
-        {!onConfirm && (
-          <p className="bg-accent-soft rounded-card mb-6 px-4 py-3 font-medium">
-            {t('review.preview')}
-          </p>
+        {skipsUninstaller && (
+          <p className="bg-accent-soft rounded-card mb-6 px-4 py-3">{t('review.skips')}</p>
         )}
         <Holes plan={plan} />
 
@@ -161,23 +159,23 @@ export function ReviewScreen({ plan, icon, onCancel, onConfirm }) {
               size,
             })}
           </p>
-          {needsAdmin && onConfirm && (
+          {needsAdmin && (
             <p className="text-small text-secondary">
               {t('review.askAdmin', { context: platform })}
             </p>
           )}
         </div>
-        <Button onPress={onCancel}>{t(onConfirm ? 'review.cancel' : 'review.close')}</Button>
-        {onConfirm && (
-          <Button
-            look="primary"
-            isDisabled={!uninstaller && chosen.length === 0}
-            onPress={() => onConfirm(chosen.map((item) => item.id))}
-          >
-            {needsAdmin && <ShieldAlert size={16} aria-hidden />}
-            {t('review.confirm', { context: platform })}
-          </Button>
-        )}
+        <Button onPress={onCancel}>{t('review.cancel')}</Button>
+        <Button
+          look="primary"
+          isDisabled={!runsUninstaller && chosen.length === 0}
+          onPress={() => onConfirm(chosen.map((item) => item.id))}
+        >
+          {needsAdmin && <ShieldAlert size={16} aria-hidden />}
+          {t(runsUninstaller || platform === 'macos' ? 'review.confirm' : 'review.move', {
+            context: platform,
+          })}
+        </Button>
       </footer>
     </>
   );

@@ -46,27 +46,33 @@ test('the headline of the result counts what was left', () => {
     place: 'C:\\a',
     size: /** @type {const} */ ({ kind: 'unknown' }),
   };
-  const buttons = { onRetry: vi.fn(), onHistory: vi.fn(), onClose: vi.fn() };
+  const buttons = { next: null, onNext: vi.fn(), onHistory: vi.fn(), onClose: vi.fn() };
   const { rerender } = render(<ResultScreen appName="Beta" items={[]} {...buttons} />);
   const heading = screen.getByRole('heading', { level: 1 });
   expect(heading).toHaveTextContent('Beta was removed. Nothing was left behind');
   rerender(<ResultScreen appName="Beta" items={[{ ...item, left: null }]} {...buttons} />);
   expect(heading).toHaveTextContent(/^Beta was removed$/);
-  rerender(
-    <ResultScreen appName="Beta" items={[{ ...item, left: { code: 'tooLarge' } }]} {...buttons} />,
-  );
+  rerender(<ResultScreen appName="Beta" items={[{ ...item, left: 'tooLarge' }]} {...buttons} />);
   expect(heading).toHaveTextContent('1 item was left in place');
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  // What the uninstaller took itself is no problem.
+  rerender(<ResultScreen appName="Beta" items={[{ ...item, left: 'gone' }]} {...buttons} />);
+  expect(heading).toHaveTextContent('Beta was removed. Nothing was left behind');
+  expect(screen.getByRole('heading', { name: 'Already gone' })).toBeVisible();
 });
 
-test('a preview has no button that removes, and says what it could not see', () => {
+test('the review says what it could not see, and that the uninstaller is left out', () => {
   render(
     <ReviewScreen
       plan={{ ...plan, isListComplete: false, unreadable: ['C:\\locked'], refused: 2 }}
+      skipsUninstaller
       onCancel={vi.fn()}
+      onConfirm={vi.fn()}
     />,
   );
-  expect(screen.getByText(en.review.preview)).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Uninstall and move' })).toBeNull();
+  expect(screen.getByText(en.review.skips)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Move items' })).toBeEnabled();
+  expect(screen.queryByText(en.review.oneWay)).toBeNull();
   expect(screen.getByText(en.review.listIncomplete)).toBeVisible();
   expect(screen.getByText('Could not be read: C:\\locked')).toBeVisible();
   expect(screen.getByText(/^2 items that fit by their name/)).toBeVisible();

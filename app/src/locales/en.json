@@ -59,7 +59,16 @@
     "APP_NOT_FOUND": "This app is no longer in the list. Read the list again.",
     "OPEN_FAILED": "The folder could not be opened. It may be gone.",
     "PLACES_UNKNOWN": "The system did not name its folders, so PhUninstaller cannot tell what is safe.",
-    "PLAN_NOT_FOUND": "This preview is out of date. Open it again."
+    "PLAN_NOT_FOUND": "This review is out of date. Open it again. Nothing was removed.",
+    "PLAN_EXPIRED": "This review is older than 15 minutes, and things may have changed since then. Look at it again. Nothing was removed.",
+    "ITEM_NOT_FOUND": "One of the items is not known any more. Nothing was changed.",
+    "APP_RUNNING": "The app is open. Close it and try again. Nothing was removed.",
+    "UNINSTALLER_FAILED": "The app’s own uninstaller did not start. PhUninstaller removed nothing.",
+    "STILL_INSTALLED": "The app’s own uninstaller ended, but the app is still installed. Perhaps it was cancelled. PhUninstaller removed nothing.",
+    "STOPPED": "You stopped waiting for the app’s own uninstaller, which may still be open. PhUninstaller removed nothing.",
+    "BUSY": "Another removal is going on, perhaps in another window. Try again when it is done.",
+    "JOURNAL_FAILED": "PhUninstaller could not write down what it does, so it stopped. History shows what was moved until then. Perhaps the disk is full.",
+    "REMOVAL_NOT_FOUND": "This removal is not in the history any more."
   },
   "broken": {
     "title": "PhUninstaller could not start fully",
@@ -105,7 +114,6 @@
       "applications": "The Applications folder could not be read, so its apps are missing here.",
       "userApplications": "The Applications folder in your home folder could not be read, so its apps are missing here."
     },
-    "uninstallLater": "PhUninstaller cannot uninstall yet",
     "loading": "Reading more about this app",
     "workedOut": "(worked out, not recorded by the system)",
     "facts": {
@@ -127,8 +135,7 @@
       "windowsStore": "Microsoft Store and app packages",
       "macBundle": "Applications folder",
       "macAppStore": "Mac App Store"
-    },
-    "preview": "Preview removal"
+    }
   },
   "review": {
     "title": "Remove {{name}}?",
@@ -140,7 +147,7 @@
     "canReturn": "Can be put back",
     "itemsNote": "Files go to the bin.",
     "itemsNote_windows": "Files go to the Recycle Bin, or to PhUninstaller’s own quarantine if they need administrator rights. Registry keys are saved to a file first.",
-    "itemsNote_macos": "Everything goes to the Trash.",
+    "itemsNote_macos": "Everything goes to the Trash, or to PhUninstaller’s own quarantine if it needs administrator rights.",
     "weak_one": "{{count}} item only loosely matches this app.",
     "weak_other": "{{count}} items only loosely match this app.",
     "showWeak": "Show",
@@ -173,12 +180,9 @@
     "confirm": "Uninstall",
     "confirm_windows": "Uninstall and move",
     "confirm_macos": "Move to Trash",
-    "previewTitle": "What removing {{name}} would take",
-    "preview": "This is a preview. PhUninstaller cannot remove anything yet, so nothing on your computer changes.",
     "searching": "Looking for everything that belongs to {{name}}",
     "searchingText": "This only reads. Nothing on your computer changes.",
-    "failed": "There is no preview for {{name}}",
-    "close": "Close",
+    "failed": "There is no review for {{name}}",
     "measuring": "measuring sizes",
     "nothing": "Nothing was found that surely belongs to this app.",
     "uninstallers": {
@@ -195,25 +199,26 @@
     "unreadable": "Could not be read: {{place}}",
     "refused_one": "{{count}} item that fits by its name is not offered, because the safety rules protect its place.",
     "refused_other": "{{count}} items that fit by their name are not offered, because the safety rules protect their place.",
-    "sharedWith": "Also used by {{apps}}"
+    "sharedWith": "Also used by {{apps}}",
+    "move": "Move items",
+    "move_windows": "Move items",
+    "skips": "The app’s own uninstaller is left out. The app may stay in the list of Windows after its files are gone."
   },
   "result": {
     "done": "{{name}} was removed",
     "clean": "{{name}} was removed. Nothing was left behind",
     "partly_one": "{{name}} was removed. {{count}} item was left in place",
     "partly_other": "{{name}} was removed. {{count}} items were left in place",
-    "space": "What was moved takes up {{size}} until you empty the bin.",
-    "space_windows": "What was moved takes up {{size}} until you empty the Recycle Bin.",
-    "space_macos": "What was moved takes up {{size}} until you empty the Trash.",
     "left": "Left in place",
     "moved": "Moved",
-    "why": {
-      "inUse": "Another program is using it. Close {{value}} and try again.",
-      "tooLarge": "Too large for the Recycle Bin. You can move it to PhUninstaller’s own quarantine."
-    },
     "tryAgain": "Try again",
     "history": "Open History",
-    "close": "Done"
+    "close": "Done",
+    "space": "What was moved takes up {{size}}. You can put it back in History.",
+    "gone": "Already gone",
+    "review": "Review",
+    "found_one": "{{count}} more item was found after the uninstaller ran. It was not removed.",
+    "found_other": "{{count}} more items were found after the uninstaller ran. They were not removed."
   },
   "history": {
     "note": "Everything PhUninstaller has moved, newest first",
@@ -229,6 +234,54 @@
     "gone_macos": "No longer in the Trash",
     "uninstallerRan": "Its own uninstaller also ran. Putting the leftovers back does not bring the program back.",
     "empty": "Nothing has been removed yet",
-    "emptyText": "Every removal is listed here, so that you can put it back."
+    "emptyText": "Every removal is listed here, so that you can put it back.",
+    "failed": "The history could not be read",
+    "unreadable_one": "{{count}} removal could not be read and is missing here.",
+    "unreadable_other": "{{count}} removals could not be read and are missing here.",
+    "stayed_one": "{{count}} item could not be changed. Open the entry to see why.",
+    "stayed_other": "{{count}} items could not be changed. Open the entry to see why.",
+    "interrupted": "PhUninstaller was stopped in the middle of this removal. This is what had been moved.",
+    "quarantine_one": "{{count}} item is kept in PhUninstaller’s quarantine, {{size}}.",
+    "quarantine_other": "{{count}} items are kept in PhUninstaller’s quarantine, {{size}}.",
+    "purge": "Delete for good",
+    "purgeQuestion_one": "Delete {{count}} item for good? It cannot be put back after that.",
+    "purgeQuestion_other": "Delete {{count}} items for good? They cannot be put back after that.",
+    "purgeConfirm": "Yes, delete for good",
+    "purgeCancel": "Keep",
+    "purged": "Deleted for good"
+  },
+  "working": {
+    "start": "Starting the removal of {{name}}",
+    "startText": "One moment.",
+    "uninstaller": "The uninstaller of {{name}} is running",
+    "uninstallerText": "Follow its own window. PhUninstaller goes on when it is done.",
+    "items": "Moving what belongs to {{name}}",
+    "itemsText": "Large folders can take a moment.",
+    "admin": "Moving what needs administrator rights",
+    "adminText": "Answer the question of your system.",
+    "adminText_windows": "Windows asks for permission. If you say no, these items stay where they are.",
+    "adminText_macos": "macOS asks for your password. If you cancel, these items stay where they are.",
+    "stop": "Stop",
+    "stopWaiting": "Stop waiting",
+    "failed": "{{name}} was not removed",
+    "reviewAgain": "Review again",
+    "without": "Go on without its uninstaller"
+  },
+  "why": {
+    "gone": "It is not there any more.",
+    "changed": "It changed after the review, so it was not touched.",
+    "protected": "The safety rules protect its place.",
+    "inUse": "Another program is using it. Close that program and try again.",
+    "denied": "The system did not allow it. A program may be using it.",
+    "denied_macos": "macOS did not allow it. Look in System Settings, Privacy & Security, App Management, and allow PhUninstaller there.",
+    "tooLarge": "It is too large for the bin. It was not deleted.",
+    "tooLarge_windows": "It is too large for the Recycle Bin. It was not deleted.",
+    "noBin": "There is no bin for its place. It was not deleted.",
+    "otherDrive": "It is on another drive than the quarantine, so it was not moved.",
+    "declined": "It needs administrator rights, and they were not given.",
+    "noHelper": "The part of PhUninstaller that works with administrator rights did not run.",
+    "taken": "Something else is at its old place now, and it was not overwritten.",
+    "stopped": "The removal was stopped before its turn.",
+    "failed": "It did not work. The log file has the details."
   }
 }

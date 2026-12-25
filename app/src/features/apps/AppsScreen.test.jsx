@@ -60,6 +60,7 @@ const show = (list, more) =>
       onOpenFolder={async () => null}
       onRefresh={vi.fn()}
       onStop={vi.fn()}
+      onUninstall={vi.fn()}
       {...more}
     />,
   );
@@ -81,7 +82,6 @@ test('the selected app shows its folder, and a folder that does not open says so
   await userEvent.click(screen.getByRole('row', { name: /Beta/ }));
   expect(await screen.findByText('/apps/Beta')).toBeVisible();
   expect(screen.getByText('Example Ltd')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Uninstall' })).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Open folder' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('The folder could not be opened');
 });

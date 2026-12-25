@@ -611,3 +611,71 @@ fn now() -> String {
         .format(&Rfc3339)
         .unwrap_or_default()
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    #[test]
+    fn what_the_interface_gets_has_the_agreed_form() {
+        // The tests of the interface read the same files.
+        let agreed = |text: &str| serde_json::from_str::<Value>(text).unwrap();
+        let mut rows = agreed(include_str!("../../../../tests/ipc/removal-rows.json"));
+        let item = |place: &str, name: &str, size, left| {
+            RemovalRow::Item(ItemResult {
+                id: ItemId::new(),
+                name: name.into(),
+                place: place.into(),
+                size,
+                left,
+            })
+        };
+        let known = Size::Known { bytes: 2048 };
+        let cache = r"C:\Users\Sam\AppData\Local\Example Cache";
+        let sent = json!([
+            RemovalRow::Step {
+                step: Step::Uninstaller
+            },
+            item(r"C:\ProgramData\Example", "Example", known, None),
+            item(cache, "Example Cache", Size::Unknown, Some(Why::InUse)),
+        ]);
+        for index in [1, 2] {
+            rows[index]["id"] = sent[index]["id"].clone();
+        }
+        assert_eq!(sent, rows);
+
+        let item = |id: &str, place: &str, size, state, is_in_quarantine| HistoryItem {
+            id: id.into(),
+            name: "Example".into(),
+            place: place.into(),
+            size,
+            state,
+            is_in_quarantine,
+        };
+        let local = r"C:\Users\Sam\AppData\Local\Example";
+        let history = History {
+            entries: vec![HistoryEntry {
+                id: "removal".into(),
+                app_name: "Example".into(),
+                date: "2026-12-24T14:30:00Z".into(),
+                uninstaller_ran: true,
+                was_interrupted: false,
+                items: vec![
+                    item(
+                        "one",
+                        r"C:\ProgramData\Example",
+                        known,
+                        HistoryState::Moved,
+                        true,
+                    ),
+                    item("two", local, Size::Unknown, HistoryState::Returned, false),
+                ],
+            }],
+            unreadable: 1,
+        };
+        let file = agreed(include_str!("../../../../tests/ipc/history.json"));
+        assert_eq!(json!(history), file);
+    }
+}

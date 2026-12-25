@@ -35,6 +35,14 @@ export const errorSchema = v.object({
     'OPEN_FAILED',
     'PLACES_UNKNOWN',
     'PLAN_NOT_FOUND',
+    'PLAN_EXPIRED',
+    'ITEM_NOT_FOUND',
+    'APP_RUNNING',
+    'UNINSTALLER_FAILED',
+    'STILL_INSTALLED',
+    'BUSY',
+    'JOURNAL_FAILED',
+    'REMOVAL_NOT_FOUND',
     'SETTINGS_UNREADABLE',
     'SETTINGS_NOT_SAVED',
     'INTERNAL',
@@ -174,6 +182,61 @@ export const planSchema = v.object({
   refused: v.number(),
 });
 
+/** Why an item was left alone. */
+export const whySchema = v.picklist([
+  'gone',
+  'changed',
+  'protected',
+  'inUse',
+  'denied',
+  'tooLarge',
+  'noBin',
+  'otherDrive',
+  'declined',
+  'noHelper',
+  'taken',
+  'stopped',
+  'failed',
+]);
+
+export const removalRowSchema = v.variant('type', [
+  v.object({ type: v.literal('step'), step: v.picklist(['uninstaller', 'items', 'admin']) }),
+  v.object({
+    type: v.literal('item'),
+    id: v.string(),
+    name: v.string(),
+    place: v.string(),
+    size: sizeSchema,
+    left: v.nullable(whySchema),
+  }),
+  v.object({ type: v.literal('next'), plan: planSchema }),
+]);
+
+export const historySchema = v.object({
+  entries: v.array(
+    v.object({
+      id: v.string(),
+      appName: v.string(),
+      date: v.string(),
+      uninstallerRan: v.boolean(),
+      wasInterrupted: v.boolean(),
+      items: v.array(
+        v.object({
+          id: v.string(),
+          name: v.string(),
+          place: v.string(),
+          size: sizeSchema,
+          state: v.picklist(['moved', 'returned', 'gone']),
+          isInQuarantine: v.boolean(),
+        }),
+      ),
+    }),
+  ),
+  unreadable: v.number(),
+});
+
+export const returnedSchema = v.array(v.object({ id: v.string(), left: v.nullable(whySchema) }));
+
 export const itemSizeSchema = v.object({ id: v.string(), size: sizeSchema });
 
 /** @typedef {v.InferOutput<typeof platformSchema>} Platform */
@@ -188,3 +251,7 @@ export const itemSizeSchema = v.object({ id: v.string(), size: sizeSchema });
 /** @typedef {v.InferOutput<typeof appDetailsSchema>} AppDetails */
 /** @typedef {v.InferOutput<typeof systemAccessSchema>} SystemAccess */
 /** @typedef {v.InferOutput<typeof planSchema>} Plan */
+/** @typedef {v.InferOutput<typeof whySchema>} Why */
+/** @typedef {Omit<Extract<v.InferOutput<typeof removalRowSchema>, { type: 'item' }>, 'type'>} ItemResult */
+/** @typedef {v.InferOutput<typeof historySchema>} History */
+/** @typedef {v.InferOutput<typeof returnedSchema>} ReturnedItems */

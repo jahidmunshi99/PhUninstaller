@@ -1,0 +1,19 @@
+[
+  { "type": "step", "step": "uninstaller" },
+  {
+    "type": "item",
+    "id": "00000000-0000-0000-0000-000000000001",
+    "name": "Example",
+    "place": "C:\\ProgramData\\Example",
+    "size": { "kind": "known", "bytes": 2048 },
+    "left": null
+  },
+  {
+    "type": "item",
+    "id": "00000000-0000-0000-0000-000000000002",
+    "name": "Example Cache",
+    "place": "C:\\Users\\Sam\\AppData\\Local\\Example Cache",
+    "size": { "kind": "unknown" },
+    "left": "inUse"
+  }
+]

@@ -9,7 +9,8 @@ import { AppsScreen } from './features/apps/AppsScreen.jsx';
 import { useAppList } from './features/apps/useAppList.js';
 import { features } from './features/index.js';
 import { PlannedScreen } from './features/planned/PlannedScreen.jsx';
-import { PreviewScreen } from './features/review/PreviewScreen.jsx';
+import { HistoryPage } from './features/history/HistoryPage.jsx';
+import { RemovalScreen } from './features/review/RemovalScreen.jsx';
 import { SettingsScreen } from './features/settings/SettingsScreen.jsx';
 import { getAppDetails, getAppInfo, getSettings, saveSettings, showAppFolder } from './lib/ipc.js';
 import { PlatformProvider } from './lib/platform.js';
@@ -33,12 +34,23 @@ export function App() {
   const [screen, setScreen] = useState(
     /** @type {import('./components/Sidebar.jsx').ScreenId} */ ('apps'),
   );
-  const [previewed, setPreviewed] = useState(
+  const [removed, setRemoved] = useState(
     /** @type {import('./features/apps/app-list.js').AppItem | null} */ (null),
   );
+  const [isWorking, setWorking] = useState(false);
   const { settings, problem, change } = useSettings();
   // Kept here, so that the list is still there after a look at another screen.
   const { list, refresh, stop } = useAppList(info !== null);
+
+  const onWorking = useCallback(
+    /** @param {boolean} isNow If a removal is going on. */
+    (isNow) => {
+      setWorking(isNow);
+      // The removed app must not stay in the list.
+      if (!isNow) refresh();
+    },
+    [refresh],
+  );
 
   const start = useCallback(() => {
     getAppInfo().then(
@@ -74,24 +86,39 @@ export function App() {
           current={screen}
           onOpen={(id) => {
             setScreen(id);
-            setPreviewed(null);
+            // The review and the result wait while another screen is open. Only a second press on
+            // the open screen goes back to the list, and never while a removal is running.
+            if (id === screen && !isWorking) setRemoved(null);
           }}
         />
         <main className="flex min-w-0 flex-1 flex-col">
-          {screen === 'apps' && previewed && (
-            <PreviewScreen app={previewed} onClose={() => setPreviewed(null)} />
+          {removed && (
+            <div className={screen === 'apps' ? 'contents' : 'hidden'}>
+              <RemovalScreen
+                app={removed}
+                onWorking={onWorking}
+                onHistory={() => {
+                  setScreen('history');
+                  setRemoved(null);
+                }}
+                onClose={() => setRemoved(null)}
+              />
+            </div>
           )}
-          {screen === 'apps' && !previewed && (
+          {screen === 'apps' && !removed && (
             <AppsScreen
               list={list}
               loadDetails={getAppDetails}
               onOpenFolder={showAppFolder}
               onRefresh={refresh}
               onStop={stop}
-              onPreview={setPreviewed}
+              onUninstall={setRemoved}
             />
           )}
-          {feature && screen !== 'apps' && <PlannedScreen feature={feature} />}
+          {screen === 'history' && <HistoryPage onChange={refresh} />}
+          {feature && screen !== 'apps' && screen !== 'history' && (
+            <PlannedScreen feature={feature} />
+          )}
           {!feature && (
             <SettingsScreen
               settings={settings}

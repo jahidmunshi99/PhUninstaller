@@ -6,31 +6,27 @@ import { Button } from '../../components/Button.jsx';
 import { addSizes, formatSize } from '../../lib/format.js';
 import { usePlatform } from '../../lib/platform.js';
 
-/**
- * What happened to one item.
- *
- * @typedef {object} ResultItem
- * @property {string} id Its id.
- * @property {string} name Last part of its place.
- * @property {string} place The whole path or registry key.
- * @property {import('../../lib/format.js').Size} size Its size.
- * @property {{ code: string, value?: string } | null} left Why it was left in place, or null if it was moved.
- */
+/** @typedef {import('../../lib/schemas.js').ItemResult} ResultItem */
 
 /**
  * The result of a removal: what was left in place first, because that is what the user may act on.
  *
- * @param {{ appName: string, items: ResultItem[], onRetry: (itemIds: string[]) => void, onHistory: () => void, onClose: () => void }} props
- *   The app, its items, and what the buttons do.
+ * @param {{ appName: string, items: ResultItem[], next: import('../../lib/schemas.js').Plan | null, onNext: () => void, onHistory: () => void, onClose: () => void }} props
+ *   The app, its items, the plan for what is left, and what the buttons do.
  * @returns {import('react').ReactElement} The screen.
  */
-export function ResultScreen({ appName, items, onRetry, onHistory, onClose }) {
+export function ResultScreen({ appName, items, next, onNext, onHistory, onClose }) {
   const { t } = useTranslation();
   const platform = usePlatform();
   const heading = useRef(/** @type {HTMLHeadingElement | null} */ (null));
   useEffect(() => heading.current?.focus(), []);
 
-  const left = items.filter((item) => item.left);
+  const left = items.filter((item) => item.left && item.left !== 'gone');
+  const gone = items.filter((item) => item.left === 'gone');
+  // What is new was found only after the app's own uninstaller ran.
+  const found = (next?.items ?? []).filter(
+    ({ place }) => !left.some((item) => item.place === place),
+  );
   const moved = items.filter((item) => !item.left);
   const headline = left.length > 0 ? 'partly' : moved.length > 0 ? 'done' : 'clean';
   const Icon = left.length > 0 ? CircleAlert : CircleCheck;
@@ -54,24 +50,27 @@ export function ResultScreen({ appName, items, onRetry, onHistory, onClose }) {
         {moved.length > 0 && (
           <p className="text-secondary mt-2">
             {t('result.space', {
-              context: platform,
               size: formatSize(addSizes(moved.map((item) => item.size)), platform),
             })}
           </p>
         )}
 
+        {found.length > 0 && (
+          <div className="bg-accent-soft rounded-card mt-6 flex flex-wrap items-center gap-3 px-4 py-3">
+            <p className="min-w-60 flex-1">{t('result.found', { count: found.length })}</p>
+            <Button onPress={onNext}>{t('result.review')}</Button>
+          </div>
+        )}
         {left.length > 0 && (
           <section className="mt-8">
             <div className="border-control flex items-center justify-between border-b pb-2">
               <h2 className="text-strong font-semibold">{t('result.left')}</h2>
-              <Button onPress={() => onRetry(left.map((item) => item.id))}>
-                {t('result.tryAgain')}
-              </Button>
+              {next && <Button onPress={onNext}>{t('result.tryAgain')}</Button>}
             </div>
             <ul className="divide-y">
               {left.map((item) => (
                 <Place key={item.id} item={item}>
-                  {item.left && t(`result.why.${item.left.code}`, { value: item.left.value })}
+                  {item.left && t(`why.${item.left}`, { context: platform })}
                 </Place>
               ))}
             </ul>
@@ -84,6 +83,18 @@ export function ResultScreen({ appName, items, onRetry, onHistory, onClose }) {
             </h2>
             <ul className="divide-y">
               {moved.map((item) => (
+                <Place key={item.id} item={item} />
+              ))}
+            </ul>
+          </section>
+        )}
+        {gone.length > 0 && (
+          <section className="mt-8">
+            <h2 className="text-strong border-control border-b pb-2 font-semibold">
+              {t('result.gone')}
+            </h2>
+            <ul className="divide-y">
+              {gone.map((item) => (
                 <Place key={item.id} item={item} />
               ))}
             </ul>
