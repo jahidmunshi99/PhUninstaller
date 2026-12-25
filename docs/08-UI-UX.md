@@ -143,4 +143,4 @@ All text is in `app/src/locales/en.json`. English only in 1.0. Keep sentences wh
 
 The owner sees a picture or a clickable sketch of each new screen first.
 
-Applications, Review, Result and History are drawn in `app/designs/`. They use the real components with made-up apps. `pnpm dev` shows them at `http://localhost:1430/designs/`, and `pnpm build:designs` makes one HTML file to send.
+Applications, Review, Result, History, Leftovers, Cleanup, Startup and Extensions are drawn in `app/designs/`. They use the real components with made-up apps. `pnpm dev` shows them at `http://localhost:1430/designs/`, and `pnpm build:designs` makes one HTML file to send.

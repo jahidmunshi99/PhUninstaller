@@ -67,7 +67,7 @@ Approved by the owner on 2026-12-25.
 
 **Ends when:** all hand tests in [09](09-TESTING.md) pass in virtual machines, everything that was moved was put back once, and the safety code has had its own review.
 
-## Phase 5: leftovers and cleanup (now)
+## Phase 5: leftovers and cleanup (built, not tested by the owner)
 
 Started on 2026-12-25. The owner had no Windows computer at hand and asked to go on with the next work. They did not approve Phase 5 by its name.
 
@@ -78,9 +78,14 @@ Started on 2026-12-25. The owner had no Windows computer at hand and asked to go
 
 **Ends when:** on two real computers no folder of an installed app is listed.
 
-## Phase 6: startup and extensions
+## Phase 6: startup and extensions (now)
 
-- STA-01 to STA-04, EXT-01 to EXT-03
+Started on 2026-12-25, on the owner's earlier words to go on with the next work. They did not approve Phase 6 by its name.
+
+- [x] STA-01 to STA-04, EXT-01 to EXT-03, `phu startup`, `phu extensions`
+- [x] The questions of the safety review are answered in [05](05-SAFETY-MODEL.md)
+- [ ] The owner has seen the Startup and Extensions screens
+- [ ] The hand tests on two real computers
 
 **Ends when:** the state agrees with the system's own tools after every switch.
 

@@ -29,6 +29,8 @@ At the end CI removes real apps on these machines, which are thrown away afterwa
 | macOS | Firefox | Goes to the Trash, comes back, every file has the same content and the signature is still valid. A folder of the system goes through the helper |
 | macOS | Google Chrome | Goes to the Trash and is gone from the list |
 
+The same script switches startup items off and on, and takes and returns an installer in Downloads and, on macOS, a screen saver. On macOS `launchctl bootstrap` must refuse to start an agent and a daemon that are switched off, and start them when they are on. On Windows `.github/scripts/task-manager.ps1` writes down what the Startup page of Task Manager says before and after.
+
 The machines have nobody to answer a prompt. On Windows everything already runs as administrator, and on macOS the script switches the password window off. So the prompts themselves need a test by hand.
 
 ## Must always be covered
@@ -46,6 +48,7 @@ The machines have nobody to answer a prompt. On Windows everything already runs 
 | Helper | Changed request file, unknown operation and protected path are refused |
 | Commands | An item id that is not in the plan is refused |
 | Commands | An expired or used plan is refused |
+| Startup | The helper refuses an entry that is not in its own list |
 | Interface | Unknown size is never shown as zero |
 
 ## Bugs
@@ -70,6 +73,8 @@ Take a snapshot first. Never use a computer that holds real work for the first r
 | Cancel | Press No in the app's own uninstaller, and in the Windows prompt |
 | Leftovers | Remove an app without its data, then look for leftovers. No folder of an installed app may be listed, also not in Expert mode |
 | Cleanup | Clear the cache of a browser while it is closed, and look while it is open |
+| Startup | Switch an item for you and one for all users, compare with Task Manager, sign out and in |
+| Extensions | Compare the list with the extension page of each browser |
 | Too large for the bin | Set the bin to 100 MB, remove a 500 MB folder |
 
 The installer type of each example is checked before the test, because publishers change it.
@@ -83,6 +88,8 @@ The installer type of each example is checked before the test, because publisher
 | App installed by a package | One owned by root |
 | App in a subfolder | A test bundle |
 | Without and with Full Disk Access | Leftovers screen |
+| Startup | Switch an agent and a daemon, compare with `launchctl print-disabled`, restart |
+| Extensions | A sound plug-in in `/Library`, and the question of macOS about Downloads |
 | Spotlight switched off | Leftovers screen says that it is less certain |
 | App on an external drive, connected and not | Its files are not listed while it is connected |
 

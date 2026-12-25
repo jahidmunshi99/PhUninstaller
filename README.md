@@ -2,7 +2,7 @@
 
 A desktop app that uninstalls programs properly, finds the files they leave behind, and lets you put a removal back.
 
-> **Status: Phase 5, leftovers and cleanup.** The app lists what is installed, removes apps with their leftovers, finds files of apps that are gone, clears caches and puts things back. This was run on throwaway machines only, so do not use it on a computer that matters yet. There is no release to download. See the [roadmap](docs/11-ROADMAP.md).
+> **Status: Phase 6, startup and extensions.** The app lists what is installed, removes apps with their leftovers, finds files of apps that are gone, clears caches, switches startup items, lists browser extensions, finds old installers and puts things back. This was run on throwaway machines only, so do not use it on a computer that matters yet. There is no release to download. See the [roadmap](docs/11-ROADMAP.md).
 
 ## What it will do
 
@@ -10,7 +10,7 @@ A desktop app that uninstalls programs properly, finds the files they leave behi
 |---|---|
 | Applications | See every installed app with its size, publisher and version, and uninstall it together with its leftovers |
 | Startup | Switch off programs that start with the computer, and switch them back on |
-| Extensions | Find browser add-ons and old installers left in Downloads |
+| Extensions | See browser extensions, and find old installers in Downloads and plug-ins on a Mac |
 | Leftovers | Find files from apps that are already gone |
 | Cleanup | Clear caches, logs, crash reports and build output |
 | Updates | See which apps have a newer version published |

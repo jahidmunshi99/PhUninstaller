@@ -463,7 +463,7 @@
       "title": "{{browser}}, {{profile}}",
       "count_one": "{{count}} extension",
       "count_other": "{{count}} extensions",
-      "how": "Remove an extension in {{browser}} itself, because the browser would bring back or repair one that only lost its files. Open this address there:",
+      "how": "Remove an extension in {{browser}} itself, so that the browser knows about it. Open this address there:",
       "copy": "Copy address",
       "copied": "Copied",
       "off": "Switched off",

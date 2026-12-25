@@ -116,12 +116,12 @@ The main app always runs as the normal user. One removal asks at most once for a
 
 ### The helper
 
-`phu-helper` knows only these operations: move files and registry keys to the quarantine, put back from it, delete from it, and later switch a startup item. Built so far: the first three and the registry keys that go with them. Startup items follow in Phase 6. Uninstallers are not started by the helper, Windows itself asks for them.
+`phu-helper` knows only these operations: move files and registry keys to the quarantine, put back from it, delete from it, and switch a startup item. Uninstallers are not started by the helper, Windows itself asks for them.
 
 1. The app writes a request file and calculates its SHA-256.
 2. It starts the helper through the system's own prompt, with the file's path **and hash** as arguments.
 3. The helper reads the file once and compares the hash of what it read.
-4. It reads the app list itself and runs the safety rules again on every item, in its own process. For putting back and deleting, the places come from its own record in the quarantine and not from the request.
+4. It reads the app list itself and runs the safety rules again on every item, in its own process. For putting back and deleting, the places come from its own record in the quarantine and not from the request. A startup item is looked up in its own list of startup items.
 5. It writes results to a file in the administrator-only folder and ends.
 
 This works only if other programs cannot replace the helper, so the app is installed in Program Files on Windows ([decision 0006](decisions/0006-elevated-helper.md)).
@@ -206,3 +206,19 @@ Leftovers and Cleanup use the same plan, journal, rules and moves as Phase 4. Wh
 | Unknown owner? | Only in Expert mode, and the engine refuses a plan with such an item and any other |
 | What if a drive is not connected? | A missing program there is no sign that its app is gone |
 | Can it be put back? | Yes, from History like everything else. The space comes back only when the bin is emptied, and the screens say so |
+
+## Safety review of Phase 6
+
+Extensions uses the same plan, journal, rules and moves as Phase 5. Startup switches are new. Answered on 2026-12-25:
+
+| Question | Answer |
+|---|---|
+| Which rules are touched? | The exception for installers in Downloads is built as written above. It is a normal file with one of the endings, directly in Downloads. Anything else there stays refused, and tests cover both |
+| Does a switch delete anything? | No. The entry, the shortcut or the plist stays as it is. Only the state that the system keeps for it changes |
+| Why does a switch have no plan and no history? | It is one step that the same switch takes back. The screen shows the state that was read back, not the one that was wanted |
+| Can anything send a command or a path? | `startup_set` takes an id of the newest list. The helper gets the entry and looks for the same place with the same command in its own list, and refuses if there is none |
+| Can a needed part of the system be switched off? | Items whose name starts with `com.apple.` are not listed. Services, drivers and scheduled tasks are not listed either |
+| What if the state cannot be read? | The item says "Unknown" and has no switch |
+| Can a debug build switch something? | No, like removals, unless `PHU_ALLOW_REAL_REMOVAL=1` is set |
+| Are browser extensions touched? | No. They are read from the files of the profile and only shown |
+| Can a plug-in of the system be moved? | Only `/Library` and `~/Library` are read, where apps add them, never `/System`. Nothing is ticked at the start |

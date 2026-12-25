@@ -170,7 +170,7 @@ Every command has a schema on both sides. The engine rejects unknown fields. All
 | `apps_show_folder` | `appId` | none; opens the file manager | 2 |
 | `system_access` | none | state of Full Disk Access | 2 |
 | `plan_create` | `appId` | plan without sizes | 3 |
-| `plan_choose` | `feature`, `itemIds` | plan of items that the user chose in the newest scan of Leftovers or Cleanup, not older than 15 minutes | 5 |
+| `plan_choose` | `feature`, `itemIds` | plan of items that the user chose in the newest scan of Leftovers, Cleanup or Extensions, not older than 15 minutes | 5 |
 | `plan_measure` | `planId`, channel | `jobId`; the size of each item comes as a row | 3 |
 | `plan_execute` | `planId`, `itemIds`, `skipUninstaller` | `jobId`; the result comes as an event | 4 |
 | `history_list` | none | entries, and how many journals are not readable | 4 |
@@ -188,7 +188,9 @@ The rows of the `apps` job come in two steps, so that the list shows at once:
 
 After `plan_create` the app list is read again, so an app that was installed a moment ago is not overlooked. The engine keeps only the newest plan.
 
-The rows of `job_start` for Leftovers and Cleanup are `group` (why, and the items), `summary` (open apps, places that could not be read, if Spotlight answered), `size` and `bin`. The engine reads Expert mode from the settings itself.
+The rows of `job_start` for Leftovers, Cleanup and Extensions are `group` (why, and the items), `summary` (open apps, places that could not be read, if Spotlight answered), `size`, `bin` and `browser` (a profile and its extensions, only to show). The engine reads Expert mode from the settings itself.
+
+The rows for Startup are `item` and `summary` (places that could not be read). `startup_set` works only with an id of the newest list. The engine reads the list again first, and refuses if the item is gone or starts something else now. The answer has the state that the system gives afterwards, and a reason if nothing was switched.
 
 The rows of `plan_execute` are `step` (`uninstaller`, `files`, `admin`), `item` with the code of the reason if it was left, and at the end perhaps `next`: a new plan with what was left and what was found after the uninstaller. It has new ids and needs its own review.
 

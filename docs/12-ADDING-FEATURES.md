@@ -31,7 +31,7 @@ struct Candidate {
 
 From there all features share the same way: plan, review, safety rules, move, journal, History. A feature cannot remove anything itself. This is why a new feature gets "Put back" without extra work.
 
-A finder without a chosen app, such as `features/cleanup.rs`, returns groups of items. `features/finder.rs` keeps them, and `FoundScreen.jsx` shows them for Leftovers and Cleanup alike. The engine says in `features/mod.rs` how far a feature is.
+A finder without a chosen app, such as `features/cleanup.rs`, returns groups of items. `features/finder.rs` keeps them, and `FoundScreen.jsx` shows them for Leftovers, Cleanup and Extensions alike. The engine says in `features/mod.rs` how far a feature is.
 
 In the interface, a feature adds one entry to `app/src/features/index.js`:
 

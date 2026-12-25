@@ -50,29 +50,30 @@
 
 | Id | Feature | Platform | Phase | Status |
 |---|---|---|---|---|
-| STA-01 | List programs that start at sign-in | W M | 6 | planned |
-| STA-02 | Switch an item off and on for the current user | W M | 6 | planned |
-| STA-03 | Switch an item for all users, with administrator rights | W M | 6 | planned |
-| STA-04 | Startup-folder shortcuts with a switch | W | 6 | planned |
+| STA-01 | List programs that start at sign-in | W M | 6 | built |
+| STA-02 | Switch an item off and on for the current user | W M | 6 | built |
+| STA-03 | Switch an item for all users, with administrator rights | W M | 6 | built |
+| STA-04 | Startup-folder shortcuts with a switch | W | 6 | built |
 
 **Acceptance checks**
 
 - The state agrees with Task Manager on Windows and with `launchctl` on macOS, before and after a switch.
 - Switching never deletes the entry.
 - An item that cannot be switched says why.
+- Not listed: services, scheduled tasks, `RunOnce`, programs that a group policy starts, and the login items of macOS.
 
 ## Extensions
 
 | Id | Feature | Platform | Phase | Status |
 |---|---|---|---|---|
-| EXT-01 | Extensions of Chrome, Edge, Brave and Firefox, per profile | W M | 6 | planned |
-| EXT-02 | Installer files directly in Downloads | W M | 6 | planned |
-| EXT-03 | Screen savers, settings panes, plug-ins | M | 6 | planned |
+| EXT-01 | Extensions of Chrome, Edge, Brave and Firefox, per profile | W M | 6 | built |
+| EXT-02 | Installer files directly in Downloads | W M | 6 | built |
+| EXT-03 | Screen savers, settings panes, plug-ins | M | 6 | built |
 
 **Acceptance checks**
 
 - Nothing is ticked at the start.
-- Browser extensions are listed with a link to the browser's own extension page. Removing their folder while the browser is running is refused. Whether removal by folder is reliable is tested in Phase 6; if it is not, the feature only lists them.
+- Browser extensions are only listed, with the address of the browser's own extension page to copy. Removing their folder was not tested, so it is not offered.
 - In Downloads only installer files are listed. Documents and folders there are never touched.
 
 ## Leftovers of removed apps
@@ -143,6 +144,6 @@
 | CLI-01 | `phu list`, `phu info`, `phu plan`, all read-only, with `--json` | W M | 2 and 3 | built |
 | CLI-02 | `phu remove`, a dry run unless `--yes` is given | W M | 4 | built |
 | CLI-03 | `phu history`, `phu restore` | W M | 4 | built |
-| CLI-04 | `phu startup`, `phu leftovers`, `phu cleanup` | W M | 5 and 6 | `leftovers` and `cleanup` built |
+| CLI-04 | `phu startup`, `phu leftovers`, `phu cleanup` | W M | 5 and 6 | built, with `phu extensions` |
 
 A misspelled or ambiguous app name in the command line is refused with a list of matches. It never picks one.

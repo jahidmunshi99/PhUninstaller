@@ -64,7 +64,9 @@ Services and scheduled tasks are only listed in 1.0. Removing them needs its own
 | `Run`, 32-bit on 64-bit Windows | `Run32` |
 | Startup folder | `StartupFolder` |
 
-The keys exist for the current user and for all users. The first byte of the value holds the state: even is on, odd is off. The value format is not documented by Microsoft, so **check** against Task Manager in Phase 6. Startup tasks of Store apps have their own API.
+The keys exist for the current user and for all users. The first byte of the value holds the state: even is on, odd is off. The value format is not documented by Microsoft, TASKMGR Firefox reads and writes it the same way. An item without a value is on. The keys are always in the 64-bit view, also `Run32`.
+
+Startup tasks of Store apps keep their state in `HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\<family>\<task>`, value `State`. PhUninstaller only reads it, because an app may switch only its own task. The button opens the settings page of Windows.
 
 ### Recycle Bin
 
@@ -109,7 +111,13 @@ The helper is started with `AuthorizationExecuteWithPrivileges`. Apple calls it 
 
 ### Startup
 
-Use `launchctl print-disabled`, `enable` and `disable`. The output says `true` on some versions and `disabled` on others. Login items can be listed, but there is no supported switch for other apps' items: open the settings page instead.
+Use `launchctl print-disabled`, `enable` and `disable`. The output says `true` on some versions and `disabled` on others. The state of agents is kept for each user (`gui/<uid>`), also for those in `/Library/LaunchAgents`, so no administrator rights are needed. Daemons (`system`) need them. A job that is running goes on until the user signs out or the Mac restarts.
+
+There is no supported way to read the login items of other apps, so PhUninstaller does not list them. The button opens their page in System Settings.
+
+### Plug-ins
+
+Read from `/Library` and `~/Library`: screen savers, settings panes, sound plug-ins, input methods, Quick Look, Spotlight importers and the like. The list is `PLUG_INS` in `crates/phu-platform/src/cleanup.rs`.
 
 ## Linux, after 1.0
 
