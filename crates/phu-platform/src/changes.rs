@@ -369,11 +369,16 @@ mod tests {
                 is_32_bit,
                 path: format!(r"SOFTWARE\PhUninstaller-Test-{}", std::process::id()),
             };
-            // Every kind that Windows knows, also with bytes that do not fit the kind.
+            // Every kind that Windows knows, also with bytes that do not fit the kind. Only a text
+            // needs its zero at the end, because Windows adds it.
             let values = (0..12).map(|kind| ValueCopy {
                 name: format!("value {kind}"),
                 kind,
-                data: "AAEC/w==".into(),
+                data: if matches!(kind, 1 | 2 | 7) {
+                    "YQAAAA==".into()
+                } else {
+                    "AAEC/w==".into()
+                },
             });
             let default = ValueCopy {
                 name: String::new(),
