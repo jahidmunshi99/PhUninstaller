@@ -2,6 +2,7 @@
 
 use super::Refusal;
 use super::text::{Style, comparable, is_inside, is_within};
+use crate::model::target::FileId;
 
 /// The folders of one computer that need protection. `phu-platform` asks the system for them.
 #[derive(Debug, Clone)]
@@ -32,6 +33,8 @@ pub struct Facts {
     pub is_mount: bool,
     /// It is on another computer.
     pub is_remote: bool,
+    /// Which file or folder it is. `None` if that is unknown.
+    pub id: Option<FileId>,
 }
 
 /// Checks a path in both forms: as it is written, and where it really is.

@@ -1,9 +1,9 @@
 //! Sizes that say how sure they are.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// A size on the disk. "Could not be read" is never shown as zero.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Size {
     /// Everything was counted.

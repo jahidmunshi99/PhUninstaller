@@ -48,7 +48,7 @@ pub struct Feature {
 
 /// Every feature, in the order of the side bar.
 pub const FEATURES: [Feature; 7] = [
-    // Preview: it lists apps, and uninstalling them follows in Phase 4.
+    // Preview until it was tried on many real computers.
     Feature {
         id: FeatureId::Apps,
         stage: Stage::Preview,
@@ -58,7 +58,10 @@ pub const FEATURES: [Feature; 7] = [
     planned(FeatureId::Startup),
     planned(FeatureId::Extensions),
     planned(FeatureId::Updates),
-    planned(FeatureId::History),
+    Feature {
+        id: FeatureId::History,
+        stage: Stage::Preview,
+    },
 ];
 
 const fn planned(id: FeatureId) -> Feature {

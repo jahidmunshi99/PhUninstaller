@@ -91,6 +91,16 @@ pub fn build(platform: &dyn Platform, app: &App, all: &Everything) -> Result<Pla
     })
 }
 
+/// The folders of all apps but this one. Nothing that contains one of them may be removed.
+pub fn folders_of_others(app: &App, all: &Everything, style: Style) -> Vec<String> {
+    all.apps
+        .iter()
+        .chain(all.hidden.iter().filter(|it| !is_part_of(it, app)))
+        .filter(|other| other.id != app.id)
+        .filter_map(|other| Names::new(other, &[], style).folder)
+        .collect()
+}
+
 /// Installers often register one program twice: once for the user, and once hidden for themselves.
 fn is_part_of(hidden: &App, app: &App) -> bool {
     hidden.publisher == app.publisher
@@ -274,6 +284,7 @@ impl Search<'_> {
             is_ticked: false,
             needs_admin: self.platform.needs_admin(&entry.target),
             target: entry.target.clone(),
+            file_id: facts.id,
         });
     }
 }

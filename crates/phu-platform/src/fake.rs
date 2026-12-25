@@ -1,14 +1,17 @@
 //! A made-up system for tests. It never looks at the real one.
 
 use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use phu_core::actions::{Actions, HelperEnd, KeyCopy, UninstallEnd, ValueCopy};
+use phu_core::elevated;
 use phu_core::error::{EngineError, ErrorCode};
 use phu_core::matching::rules::PlaceKind;
 use phu_core::model::app::{App, AppId, AppSource, Extras, Location, RunState, Scope, Signature};
-use phu_core::model::target::{Hive, RegistryKey, Target};
+use phu_core::model::target::{FileId, Form, Hive, RegistryKey, Target};
 use phu_core::platform::{
     AppPlace, AppsFound, FoundEntry, FullDiskAccess, Platform, SettingsPage, Surroundings,
     Uninstaller,
@@ -47,6 +50,33 @@ pub struct FakePlatform {
     pub hidden_apps: Vec<App>,
     /// What was opened in the file manager.
     pub opened: Mutex<Vec<PathBuf>>,
+    /// Files, folders and keys that the uninstaller of any app takes away.
+    pub uninstaller_removes: Vec<String>,
+    /// If the uninstaller ends and the app is still there.
+    pub uninstaller_fails: bool,
+    /// Files that another program uses.
+    pub busy: HashSet<String>,
+    /// If an app is open.
+    pub is_running: bool,
+    /// A real, temporary folder for the made-up helper. Without it the user says no.
+    pub admin: Option<PathBuf>,
+    /// What was changed since the start.
+    pub changes: Mutex<Changes>,
+}
+
+/// What was changed on the made-up computer.
+#[derive(Debug, Default)]
+pub struct Changes {
+    /// Where something is now, and where it was.
+    pub moved: HashMap<String, String>,
+    /// What is gone for good.
+    pub deleted: HashSet<String>,
+    /// Files that were replaced by others with the same name.
+    pub replaced: HashSet<String>,
+    /// Apps that are not installed any more.
+    pub uninstalled: HashSet<AppId>,
+    /// Apps that were installed later.
+    pub installed: Vec<App>,
 }
 
 /// A made-up app.
@@ -71,6 +101,25 @@ pub fn app(name: &str, scope: Scope, folder: Option<&Path>) -> App {
 }
 
 impl FakePlatform {
+    /// What was changed since the start.
+    pub fn changes(&self) -> MutexGuard<'_, Changes> {
+        self.changes.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Tells if something is at this place now.
+    pub fn is_there(&self, text: &str) -> bool {
+        let changes = self.changes();
+        let style = self.style();
+        let place = comparable(text, style);
+        if changes.moved.contains_key(text) {
+            return true;
+        }
+        self.files.iter().any(|file| {
+            let file = comparable(file, style);
+            (file == place || is_inside(&file, &place, style)) && !is_gone(&changes, &file, style)
+        })
+    }
+
     fn style(&self) -> Style {
         if self.is_mac {
             Style::Unix
@@ -122,12 +171,15 @@ impl Platform for FakePlatform {
             return Err(EngineError::new(ErrorCode::AppsUnreadable, "made up"));
         }
         let is_all_users = place == AppPlace::RegistryAllUsers;
+        let changes = self.changes();
+        let mut apps = if is_all_users {
+            [&self.all_users[..], &changes.installed].concat()
+        } else {
+            self.current_user.clone()
+        };
+        apps.retain(|app| !changes.uninstalled.contains(&app.id));
         Ok(AppsFound {
-            apps: if is_all_users {
-                self.all_users.clone()
-            } else {
-                self.current_user.clone()
-            },
+            apps,
             hidden: if is_all_users { self.hidden } else { 0 },
             unreadable: 0,
             hidden_apps: if is_all_users {
@@ -150,7 +202,11 @@ impl Platform for FakePlatform {
     }
 
     fn run_state(&self, _app: &App) -> RunState {
-        RunState::NotRunning
+        if self.is_running {
+            RunState::Running
+        } else {
+            RunState::NotRunning
+        }
     }
 
     fn signature(&self, _app: &App) -> Signature {
@@ -193,8 +249,10 @@ impl Platform for FakePlatform {
         let sign = self.style().separator();
         let place = comparable(&folder, self.style());
         let mut found: Vec<FoundEntry> = Vec::new();
+        let changes = self.changes();
         for file in &self.files {
-            if !is_inside(&comparable(file, self.style()), &place, self.style()) {
+            let whole = comparable(file, self.style());
+            if !is_inside(&whole, &place, self.style()) || is_gone(&changes, &whole, self.style()) {
                 continue;
             }
             let rest = &file[folder.len() + 1..];
@@ -218,20 +276,38 @@ impl Platform for FakePlatform {
         Ok(found)
     }
 
+    fn exists(&self, target: &Target) -> io::Result<bool> {
+        Ok(self.is_there(&Self::text(target)))
+    }
+
+    fn real_place(&self, path: &Path) -> Option<String> {
+        // Follows a link above the path, but not the path itself.
+        let path = path.to_str()?;
+        let real = self.links.iter().find_map(|(link, place)| {
+            let rest = path.strip_prefix(link.as_str())?;
+            rest.starts_with(self.style().separator())
+                .then(|| format!("{place}{rest}"))
+        });
+        Some(real.unwrap_or_else(|| path.into()))
+    }
+
     fn facts(&self, target: &Target) -> Facts {
         let path = Self::text(target);
-        // Follows a link above the path, but not the path itself.
-        let real = self
-            .links
-            .iter()
-            .find_map(|(link, place)| {
-                let rest = path.strip_prefix(link.as_str())?;
-                rest.starts_with(self.style().separator())
-                    .then(|| format!("{place}{rest}"))
-            })
-            .unwrap_or(path);
+        let id = self.is_there(&path).then(|| {
+            let changes = self.changes();
+            let original = changes.moved.get(&path).unwrap_or(&path);
+            let mut number = DefaultHasher::new();
+            original.hash(&mut number);
+            changes.replaced.contains(original).hash(&mut number);
+            FileId {
+                drive: 1,
+                number: number.finish(),
+                form: Form::Folder,
+            }
+        });
         Facts {
-            real: Some(real),
+            real: self.real_place(Path::new(&path)),
+            id,
             ..Facts::default()
         }
     }
@@ -257,5 +333,113 @@ impl Platform for FakePlatform {
 
     fn open_settings(&self, _page: SettingsPage) -> Result<(), EngineError> {
         Err(EngineError::new(ErrorCode::OpenFailed, "made up"))
+    }
+}
+
+/// Tells if a file was taken away, alone or with a folder around it. Both must be comparable.
+fn is_gone(changes: &Changes, file: &str, style: Style) -> bool {
+    changes.moved.values().chain(&changes.deleted).any(|gone| {
+        let gone = comparable(gone, style);
+        file == gone || is_inside(file, &gone, style)
+    })
+}
+
+impl Actions for FakePlatform {
+    fn is_allowed(&self) -> bool {
+        true
+    }
+
+    fn recycle(&self, path: &Path) -> io::Result<PathBuf> {
+        let place = PathBuf::from(format!("bin:{}", path.display()));
+        self.relocate(path, &place)?;
+        Ok(place)
+    }
+
+    fn find_in_bin(&self, id: FileId, original: &Path) -> Option<PathBuf> {
+        let place = PathBuf::from(format!("bin:{}", original.display()));
+        (self.facts(&Target::File(place.clone())).id == Some(id)).then_some(place)
+    }
+
+    fn relocate(&self, from: &Path, to: &Path) -> io::Result<()> {
+        let text = |path: &Path| path.to_string_lossy().into_owned();
+        let (from, to) = (text(from), text(to));
+        if self.busy.contains(&from) {
+            return Err(io::ErrorKind::ResourceBusy.into());
+        }
+        if !self.is_there(&from) {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        if self.is_there(&to) {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        let mut changes = self.changes();
+        let original = changes.moved.remove(&from).unwrap_or(from);
+        if original != to {
+            changes.moved.insert(to, original);
+        }
+        Ok(())
+    }
+
+    fn read_key(&self, key: &RegistryKey) -> io::Result<KeyCopy> {
+        let text = Self::text(&Target::RegistryKey(key.clone()));
+        if self.locked.contains(&text) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        Ok(KeyCopy {
+            values: vec![ValueCopy {
+                name: text,
+                kind: 1,
+                data: String::new(),
+            }],
+            keys: Vec::new(),
+        })
+    }
+
+    fn delete_key(&self, key: &RegistryKey) -> io::Result<()> {
+        let text = Self::text(&Target::RegistryKey(key.clone()));
+        self.changes().deleted.insert(text);
+        Ok(())
+    }
+
+    fn write_key(&self, key: &RegistryKey, copy: &KeyCopy) -> io::Result<()> {
+        let text = Self::text(&Target::RegistryKey(key.clone()));
+        if self.is_there(&text) {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        if *copy != self.read_key(key)? {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        self.changes().deleted.remove(&text);
+        Ok(())
+    }
+
+    fn uninstall(
+        &self,
+        app: &App,
+        is_cancelled: &dyn Fn() -> bool,
+        _is_gone: &dyn Fn() -> bool,
+    ) -> Result<UninstallEnd, EngineError> {
+        if is_cancelled() {
+            return Ok(UninstallEnd::Cancelled);
+        }
+        if self.uninstaller_fails {
+            return Ok(UninstallEnd::Refused);
+        }
+        let mut changes = self.changes();
+        changes.uninstalled.insert(app.id.clone());
+        changes.deleted.extend(self.uninstaller_removes.clone());
+        Ok(UninstallEnd::Ended)
+    }
+
+    fn admin_folder(&self) -> Option<PathBuf> {
+        Some(self.admin.clone().unwrap_or_default())
+    }
+
+    fn run_helper(&self, request: &Path, hash: &str) -> io::Result<HelperEnd> {
+        let Some(folder) = &self.admin else {
+            return Ok(HelperEnd::Declined);
+        };
+        elevated::run(request, hash, folder, &[], self, self)?;
+        Ok(HelperEnd::Finished)
     }
 }

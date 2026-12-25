@@ -61,6 +61,14 @@ impl Platform for Other {
         Ok(Vec::new())
     }
 
+    fn exists(&self, _target: &Target) -> io::Result<bool> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn real_place(&self, _path: &Path) -> Option<String> {
+        None
+    }
+
     fn facts(&self, _target: &Target) -> Facts {
         Facts::default()
     }

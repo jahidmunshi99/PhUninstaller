@@ -165,6 +165,17 @@ pub trait Platform: Send + Sync {
     /// The error of the system if it cannot be read.
     fn look_in(&self, target: &Target, kind: PlaceKind) -> io::Result<Vec<FoundEntry>>;
 
+    /// Tells if a file, folder or key is there. A link counts as itself.
+    ///
+    /// # Errors
+    ///
+    /// If the system does not say.
+    fn exists(&self, target: &Target) -> io::Result<bool>;
+
+    /// Where a path really is, after every link in the folders above it was followed. Its last part
+    /// does not have to exist. `None` if the folder above it does not exist.
+    fn real_place(&self, path: &Path) -> Option<String>;
+
     /// What only the system can tell about a target.
     fn facts(&self, target: &Target) -> Facts;
 

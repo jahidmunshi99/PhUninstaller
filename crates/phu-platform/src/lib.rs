@@ -1,6 +1,7 @@
 //! What differs between Windows, macOS and Linux. It reports what the system says and decides
 //! nothing. See `docs/07-PLATFORMS.md`.
 
+mod changes;
 pub mod fake;
 mod folders;
 mod process;
@@ -17,6 +18,7 @@ mod windows;
 
 use std::sync::Arc;
 
+pub use changes::{Changes, make_admin_folders};
 pub use folders::{AppFolders, System};
 use phu_core::platform::Platform;
 
@@ -27,6 +29,7 @@ fn own_folders() -> Vec<String> {
     if let Some(folders) = AppFolders::of_current_user() {
         own.extend([folders.data, folders.logs]);
     }
+    own.extend(changes::admin_folder());
     if let Ok(program) = std::env::current_exe() {
         // On macOS the whole bundle, and elsewhere the folder of the program.
         let bundle = program

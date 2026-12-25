@@ -142,6 +142,27 @@ pub fn program_of(command: &str) -> Option<&str> {
     command.get(..end)
 }
 
+/// The program of a command, and everything after it as it is written.
+pub fn split_command(command: &str) -> Option<(&str, &str)> {
+    let command = command.trim();
+    let program = program_of(command)?;
+    let rest = command.trim_start_matches('"').strip_prefix(program)?;
+    Some((program, rest.strip_prefix('"').unwrap_or(rest).trim()))
+}
+
+/// Tells if a text is the name of a product of Windows Installer, `{12345678-…}`, and nothing
+/// more. It becomes part of a command.
+pub fn is_product_code(text: &str) -> bool {
+    let inner = text.strip_prefix('{').and_then(|it| it.strip_suffix('}'));
+    inner.is_some_and(|inner| {
+        let lengths: Vec<usize> = inner.split('-').map(str::len).collect();
+        lengths == [8, 4, 4, 4, 12]
+            && inner
+                .bytes()
+                .all(|sign| sign == b'-' || sign.is_ascii_hexdigit())
+    })
+}
+
 /// `20261224` as `2026-12-24`. Some installers write other forms, which could be read in two ways.
 fn day(text: &str) -> Option<String> {
     let text = text.trim();
@@ -291,6 +312,33 @@ mod tests {
             ("", None),
         ] {
             assert_eq!(program_of(command), program, "{command}");
+        }
+    }
+
+    #[test]
+    fn arguments_stay_as_they_are_written() {
+        for (command, program, args) in [
+            (r#""C:\A B\u.exe" /S "x y""#, r"C:\A B\u.exe", r#"/S "x y""#),
+            (r"C:\A B\u.exe /S", r"C:\A B\u.exe", "/S"),
+            (r"C:\A\u.exe", r"C:\A\u.exe", ""),
+            ("rundll32.exe a.dll,Run", "rundll32.exe", "a.dll,Run"),
+        ] {
+            assert_eq!(split_command(command), Some((program, args)), "{command}");
+        }
+        assert_eq!(split_command("uninstall.bat"), None);
+    }
+
+    #[test]
+    fn only_a_product_code_is_one() {
+        assert!(is_product_code("{7FC31B21-4F4E-39CB-ACE0-1E4E75460E5E}"));
+        for other in [
+            "",
+            "Example",
+            "{7FC31B21-4F4E-39CB-ACE0-1E4E75460E5E} /quiet",
+            "{7FC31B21-4F4E-39CB-ACE0-1E4E7546 /q}",
+            "7FC31B21-4F4E-39CB-ACE0-1E4E75460E5E",
+        ] {
+            assert!(!is_product_code(other), "{other}");
         }
     }
 

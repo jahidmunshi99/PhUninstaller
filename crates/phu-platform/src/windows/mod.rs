@@ -1,5 +1,7 @@
 //! Windows 11.
 
+#[cfg(windows)]
+pub mod changes;
 pub mod entry;
 #[cfg(windows)]
 mod icon;
@@ -12,6 +14,8 @@ pub mod shortcut;
 mod signature;
 #[cfg(windows)]
 mod store;
+#[cfg(windows)]
+pub mod uninstaller;
 
 #[cfg(windows)]
 pub use system::Windows;
@@ -183,6 +187,17 @@ mod system {
                 }),
                 Target::RegistryKey(key) => registry::look_in(key),
             }
+        }
+
+        fn exists(&self, target: &Target) -> io::Result<bool> {
+            match target {
+                Target::File(path) => tree::exists(path),
+                Target::RegistryKey(key) => registry::exists(key),
+            }
+        }
+
+        fn real_place(&self, path: &Path) -> Option<String> {
+            tree::real_place(path)
         }
 
         fn facts(&self, target: &Target) -> Facts {

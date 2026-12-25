@@ -8,7 +8,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use phu_core::model::target::Target;
+use phu_core::model::target::{FileId, Form, Target};
 use phu_core::platform::FoundEntry;
 use phu_core::safety::paths::Facts;
 
@@ -45,17 +45,88 @@ pub fn look_in(
 
 /// Follows every link above a path, but not the path itself.
 pub fn facts(path: &Path) -> Facts {
-    let real = || {
-        let folder = fs::canonicalize(path.parent()?).ok()?;
-        fs::symlink_metadata(path).ok()?;
-        let real = folder.join(path.file_name()?);
-        Some(plain_prefix(real.to_str()?))
-    };
+    let is_there = fs::symlink_metadata(path).is_ok();
     Facts {
-        real: real(),
+        real: is_there.then(|| real_place(path)).flatten(),
         is_mount: is_mount(path),
         is_remote: false,
+        id: id(path).ok(),
     }
+}
+
+/// The same for a path whose last part may not exist.
+pub fn real_place(path: &Path) -> Option<String> {
+    let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+        // The root has nothing above it.
+        return Some(plain_prefix(fs::canonicalize(path).ok()?.to_str()?));
+    };
+    let real = fs::canonicalize(folder).ok()?.join(name);
+    Some(plain_prefix(real.to_str()?))
+}
+
+/// Tells if something is at a path. A link counts as itself.
+///
+/// # Errors
+///
+/// If the system does not say.
+pub fn exists(path: &Path) -> io::Result<bool> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+fn form(kind: fs::FileType) -> Form {
+    if kind.is_file() {
+        Form::File
+    } else if kind.is_dir() {
+        Form::Folder
+    } else {
+        Form::Other
+    }
+}
+
+/// Finds out which file it is.
+#[cfg(unix)]
+fn id(path: &Path) -> io::Result<FileId> {
+    use std::os::unix::fs::MetadataExt;
+    let data = fs::symlink_metadata(path)?;
+    Ok(FileId {
+        drive: data.dev(),
+        number: data.ino(),
+        form: form(data.file_type()),
+    })
+}
+
+/// Finds out which file it is.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn id(path: &Path) -> io::Result<FileId> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+        GetFileInformationByHandle,
+    };
+
+    // No access is asked for, so this also works for files that are in use. The flags open folders
+    // too, and a link instead of its target.
+    let file = fs::OpenOptions::new()
+        .access_mode(0)
+        .custom_flags((FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT).0)
+        .open(path)?;
+    let kind = file.metadata()?.file_type();
+    let mut data = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the handle is open until the end of this function, and `data` can be written.
+    unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &raw mut data) }?;
+    Ok(FileId {
+        drive: data.dwVolumeSerialNumber.into(),
+        number: u64::from(data.nFileIndexHigh) << 32 | u64::from(data.nFileIndexLow),
+        form: form(kind),
+    })
 }
 
 /// Rust writes real paths on Windows as `\\?\C:\…`.
@@ -106,6 +177,21 @@ mod tests {
         let facts = facts(&folder.path().join("yes"));
         assert!(facts.real.unwrap().ends_with("yes"));
         assert!(!facts.is_mount);
+    }
+
+    #[test]
+    fn a_file_keeps_its_id_when_it_moves_and_another_has_a_different_one() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = |name: &str| folder.path().join(name);
+        fs::create_dir(path("a")).unwrap();
+        let before = facts(&path("a")).id.unwrap();
+        assert_eq!(before.form, Form::Folder);
+        fs::rename(path("a"), path("b")).unwrap();
+        assert_eq!(facts(&path("b")).id, Some(before));
+        fs::create_dir(path("a")).unwrap();
+        assert_ne!(facts(&path("a")).id, Some(before));
+        assert_eq!(facts(&path("c")).id, None);
+        assert!(exists(&path("a")).unwrap() && !exists(&path("c")).unwrap());
     }
 
     #[cfg(unix)]

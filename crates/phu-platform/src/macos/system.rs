@@ -154,6 +154,17 @@ impl Platform for Macos {
         })
     }
 
+    fn exists(&self, target: &Target) -> io::Result<bool> {
+        match target {
+            Target::File(path) => tree::exists(path),
+            Target::RegistryKey(_) => Ok(false),
+        }
+    }
+
+    fn real_place(&self, path: &Path) -> Option<String> {
+        tree::real_place(path)
+    }
+
     fn facts(&self, target: &Target) -> Facts {
         let Target::File(path) = target else {
             return Facts::default();

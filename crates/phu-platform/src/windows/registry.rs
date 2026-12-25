@@ -67,18 +67,8 @@ pub fn apps(place: AppPlace, shared: &SharedFolders) -> Result<AppsFound, Engine
 ///
 /// If it cannot be read.
 pub fn look_in(key: &RegistryKey) -> io::Result<Vec<FoundEntry>> {
-    let hive = match key.hive {
-        Hive::CurrentUser => HKEY_CURRENT_USER,
-        Hive::AllUsers => HKEY_LOCAL_MACHINE,
-    };
-    let view = if key.is_32_bit {
-        KEY_WOW64_32KEY
-    } else {
-        KEY_WOW64_64KEY
-    };
-    let found = match RegKey::predef(hive).open_subkey_with_flags(&key.path, KEY_READ | view) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        found => found?,
+    let Some(found) = open(key)? else {
+        return Ok(Vec::new());
     };
     found
         .enum_keys()
@@ -95,6 +85,31 @@ pub fn look_in(key: &RegistryKey) -> io::Result<Vec<FoundEntry>> {
             })
         })
         .collect()
+}
+
+/// Tells if a key is there.
+///
+/// # Errors
+///
+/// If Windows does not say.
+pub fn exists(key: &RegistryKey) -> io::Result<bool> {
+    Ok(open(key)?.is_some())
+}
+
+fn open(key: &RegistryKey) -> io::Result<Option<RegKey>> {
+    let hive = match key.hive {
+        Hive::CurrentUser => HKEY_CURRENT_USER,
+        Hive::AllUsers => HKEY_LOCAL_MACHINE,
+    };
+    let view = if key.is_32_bit {
+        KEY_WOW64_32KEY
+    } else {
+        KEY_WOW64_64KEY
+    };
+    match RegKey::predef(hive).open_subkey_with_flags(&key.path, KEY_READ | view) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        found => found.map(Some),
+    }
 }
 
 fn read(name: String, key: &RegKey) -> Entry {

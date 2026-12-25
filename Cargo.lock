@@ -2231,6 +2231,7 @@ dependencies = [
  "phu-core",
  "phu-platform",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2242,8 +2243,10 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "thiserror 2.0.24",
+ "time",
  "tracing",
  "unicode-normalization",
  "uuid",
@@ -2251,10 +2254,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "phu-helper"
+version = "0.1.0"
+dependencies = [
+ "phu-core",
+ "phu-platform",
+ "rustix",
+ "serde_json",
+ "tempfile",
+ "uuid",
+]
+
+[[package]]
 name = "phu-platform"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "dirs",
+ "libc",
+ "objc2",
+ "objc2-foundation",
  "phu-core",
  "plist",
  "png",

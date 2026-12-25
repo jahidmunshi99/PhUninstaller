@@ -12,11 +12,13 @@ publish.workspace = true
 base64 = "0.23"
 serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.11"
 tempfile.workspace = true
 thiserror.workspace = true
+time = { version = "0.3", features = ["formatting"] }
 tracing.workspace = true
 unicode-normalization = "0.1"
-uuid = { version = "1", features = ["v4", "v5"] }
+uuid = { version = "1", features = ["serde", "v4", "v5"] }
 walkdir = "3"
 
 [dev-dependencies]

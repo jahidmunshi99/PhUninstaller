@@ -5,5 +5,6 @@ pub mod apps;
 pub mod info;
 pub mod jobs;
 pub mod plans;
+pub mod removals;
 pub mod settings;
 pub mod system;

@@ -4,10 +4,12 @@
     allow(dead_code, reason = "used on Windows and macOS")
 )]
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use phu_core::model::app::RunState;
-use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
 /// Looks at the running programs once.
 pub fn state(folder: &Path) -> RunState {
@@ -27,6 +29,66 @@ pub fn state(folder: &Path) -> RunState {
         }),
         |file| folder.join(file).exists(),
     )
+}
+
+/// A program and everything that it started, also through programs that have ended.
+#[cfg_attr(
+    not(windows),
+    allow(dead_code, reason = "only Windows has uninstallers")
+)]
+pub struct Family {
+    system: Option<System>,
+    /// Everybody who was seen, and nobody is taken off: a child still names its ended parent.
+    members: HashSet<Pid>,
+    /// Another program can get the number of one that has ended. It would have started earlier.
+    since: u64,
+}
+
+#[cfg_attr(
+    not(windows),
+    allow(dead_code, reason = "only Windows has uninstallers")
+)]
+impl Family {
+    /// Starts with one program.
+    pub fn new(first: u32) -> Self {
+        Self {
+            system: System::new().ok(),
+            members: HashSet::from([Pid::from_u32(first)]),
+            since: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                // The start of a program is known only in whole seconds.
+                .map_or(0, |now| now.as_secs().saturating_sub(2)),
+        }
+    }
+
+    /// Looks for new members, and tells if any member is running.
+    pub fn has_others(&mut self) -> bool {
+        let Some(system) = &mut self.system else {
+            return false;
+        };
+        system.refresh_processes_specifics(
+            ProcessesToUpdate::All,
+            true,
+            ProcessRefreshKind::nothing(),
+        );
+        let mut is_running = false;
+        loop {
+            let before = self.members.len();
+            for (id, process) in system.processes() {
+                let is_child = process
+                    .parent()
+                    .is_some_and(|parent| self.members.contains(&parent))
+                    && process.start_time() >= self.since;
+                if is_child {
+                    self.members.insert(*id);
+                }
+                is_running |= self.members.contains(id);
+            }
+            if self.members.len() == before {
+                return is_running;
+            }
+        }
+    }
 }
 
 /// A running program. The system does not always tell its path.
@@ -94,6 +156,23 @@ mod tests {
         assert_eq!(judge(vec![program(None, "example")]), RunState::Unknown);
         assert_eq!(judge(vec![program(None, "other")]), RunState::NotRunning);
         assert_eq!(judge(vec![program(None, "")]), RunState::NotRunning);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_child_is_found_while_it_runs() {
+        use std::process::Command;
+        let mut child = Command::new("/bin/sh")
+            .args(["-c", "sleep 30; true"])
+            .spawn()
+            .unwrap();
+        let mut family = Family::new(child.id());
+        assert!(family.has_others());
+        child.kill().unwrap();
+        child.wait().unwrap();
+        // The shell is gone, and its own child was seen or is seen now.
+        let mut alone = Family::new(u32::MAX - 1);
+        assert!(!alone.has_others());
     }
 
     #[test]

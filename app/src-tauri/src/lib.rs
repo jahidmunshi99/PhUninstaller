@@ -5,14 +5,18 @@ pub mod commands;
 pub mod logging;
 
 use std::error::Error;
+use std::path::PathBuf;
 use std::sync::Arc;
 
+use phu_core::actions::Actions;
+use phu_core::execute::Removals;
 use phu_core::features::apps::Apps;
 use phu_core::jobs::Jobs;
 use phu_core::plan::store::Plans;
 use phu_core::platform::Platform;
 use phu_core::settings::SettingsStore;
 use phu_platform::AppFolders;
+use tauri::Manager;
 use tauri::webview::NewWindowResponse;
 
 /// Opens the window and runs until the user quits.
@@ -28,7 +32,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     }
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "Started");
 
-    let store = SettingsStore::new(folders.data);
+    let store = SettingsStore::new(&folders.data);
     let theme = match store.load() {
         Ok(settings) => commands::settings::window_theme(settings.theme),
         // The interface asks again and shows the problem.
@@ -38,9 +42,20 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         }
     };
 
-    with_commands(tauri::Builder::default(), store, phu_platform::current())
+    let system = Computer {
+        platform: phu_platform::current(),
+        actions: Arc::new(phu_platform::Changes),
+        data: folders.data,
+    };
+    with_commands(tauri::Builder::default(), store, system)
         .setup(move |app| {
             open_window(app.handle(), theme)?;
+            let removals = Arc::clone(&app.state::<Arc<Removals>>());
+            std::thread::spawn(move || {
+                if let Err(error) = removals.recover() {
+                    tracing::warn!(%error, "The journals were not looked through");
+                }
+            });
             Ok(())
         })
         .run(context())?;
@@ -70,19 +85,33 @@ fn context<R: tauri::Runtime>() -> tauri::Context<R> {
     tauri::generate_context!()
 }
 
+/// The system that the engine works on, and the folder of PhUninstaller.
+struct Computer {
+    platform: Arc<dyn Platform>,
+    actions: Arc<dyn Actions>,
+    data: PathBuf,
+}
+
 /// Adds the state and every command. The tests use the same list as the app.
 fn with_commands<R: tauri::Runtime>(
     builder: tauri::Builder<R>,
     store: SettingsStore,
-    platform: Arc<dyn Platform>,
+    computer: Computer,
 ) -> tauri::Builder<R> {
+    let Computer {
+        platform,
+        actions,
+        data,
+    } = computer;
     let apps = Arc::new(Apps::new(Arc::clone(&platform)));
-    let plans = Plans::new(Arc::clone(&platform), Arc::clone(&apps));
+    let plans = Arc::new(Plans::new(Arc::clone(&platform), Arc::clone(&apps)));
+    let removals = Removals::new(Arc::clone(&platform), actions, Arc::clone(&plans), &data);
     builder
         .manage(store)
         .manage(Jobs::default())
         .manage(apps)
-        .manage(Arc::new(plans))
+        .manage(plans)
+        .manage(Arc::new(removals))
         .manage(platform)
         .invoke_handler(tauri::generate_handler![
             commands::apps::apps_details,
@@ -92,6 +121,10 @@ fn with_commands<R: tauri::Runtime>(
             commands::jobs::job_start,
             commands::plans::plan_create,
             commands::plans::plan_measure,
+            commands::removals::history_list,
+            commands::removals::history_restore,
+            commands::removals::plan_execute,
+            commands::removals::quarantine_purge,
             commands::settings::settings_get,
             commands::settings::settings_set,
             commands::system::system_access,
@@ -128,7 +161,13 @@ mod tests {
                 ..FakePlatform::default()
             };
             let store = SettingsStore::new(folder.path());
-            let app = with_commands(mock_builder(), store, Arc::new(platform))
+            let platform = Arc::new(platform);
+            let computer = Computer {
+                platform: platform.clone(),
+                actions: platform,
+                data: folder.path().into(),
+            };
+            let app = with_commands(mock_builder(), store, computer)
                 .build(context())
                 .unwrap();
             let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
@@ -324,6 +363,38 @@ mod tests {
             ("file:///etc/passwd", false),
         ] {
             assert_eq!(is_app_page(&address.parse().unwrap()), allowed, "{address}");
+        }
+    }
+
+    #[test]
+    fn a_plan_is_carried_out_and_comes_back_with_ids_only() {
+        let app = TestApp::new();
+        let id = fake::app("Example", Scope::AllUsers, None).id;
+        let plan = app.call("plan_create", json!({ "appId": id })).unwrap();
+        let execute = |items: Value| {
+            let input = json!({
+                "planId": plan["id"],
+                "itemIds": items,
+                "skipUninstaller": true,
+                "events": "__CHANNEL__:1",
+            });
+            app.call("plan_execute", input)
+        };
+        assert!(execute(json!(["C:\\Windows"])).is_err());
+        assert!(
+            execute(json!([plan["items"][0]["id"]]))
+                .unwrap()
+                .is_string()
+        );
+
+        // The made-up user says no to administrator rights, so nothing was moved.
+        let history = app.call("history_list", json!({})).unwrap();
+        assert_eq!(history, json!({ "entries": [], "unreadable": 0 }));
+        for command in ["history_restore", "quarantine_purge"] {
+            let input = json!({ "entryId": "../settings", "itemIds": [] });
+            let error = app.call(command, input).unwrap_err();
+            // Or the removal above is still going on.
+            assert!(["REMOVAL_NOT_FOUND", "BUSY"].contains(&error["code"].as_str().unwrap()));
         }
     }
 }

@@ -2,11 +2,16 @@
 
 use std::cell::RefCell;
 use std::io::{self, Write};
+use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::Arc;
+use std::sync::mpsc::channel;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use clap::{Parser, Subcommand};
+use phu_core::actions::Actions;
+use phu_core::execute::{HistoryState, Removals};
 use phu_core::features::apps::{AppRow, Apps};
+use phu_core::jobs::{JobContext, JobEvent};
 use phu_core::matching::rules::Confidence;
 use phu_core::model::app::{App, RunState, Scope, Signature};
 use phu_core::model::size::Size;
@@ -15,7 +20,7 @@ use phu_core::plan::{Item, ItemKind, Plan};
 use phu_core::platform::{Platform, Uninstaller};
 use serde_json::json;
 
-/// Lists installed apps and what belongs to them. Nothing is changed or removed.
+/// Lists installed apps, removes them with what belongs to them, and puts things back.
 #[derive(Debug, Parser)]
 #[command(name = "phu", version)]
 pub struct Arguments {
@@ -42,6 +47,28 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Uninstall an app and move what belongs to it. Without --yes nothing is removed
+    Remove {
+        /// The whole name of the app, or its id from `phu list --json`
+        app: String,
+        /// Really do it, with everything that is marked with [x] in the plan
+        #[arg(long)]
+        yes: bool,
+        /// Leave out the app's own uninstaller, for example because it is broken
+        #[arg(long)]
+        skip_uninstaller: bool,
+    },
+    /// List what was removed
+    History {
+        /// Write JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Put everything of one removal back. Nothing is overwritten
+    Restore {
+        /// The id from `phu history`
+        removal: String,
+    },
     /// Show everything about one app
     Info {
         /// The whole name of the app, or its id from `phu list --json`
@@ -52,6 +79,16 @@ enum Command {
     },
 }
 
+/// The system that the command works on, and the folder of PhUninstaller.
+pub struct Computer {
+    /// Reads.
+    pub platform: Arc<dyn Platform>,
+    /// Changes.
+    pub actions: Arc<dyn Actions>,
+    /// The folder with the journals.
+    pub data: PathBuf,
+}
+
 /// Runs a command.
 ///
 /// # Errors
@@ -59,11 +96,23 @@ enum Command {
 /// Only if the answer cannot be written.
 pub fn run(
     arguments: Arguments,
-    platform: Arc<dyn Platform>,
+    computer: Computer,
     out: &mut dyn Write,
     messages: &mut dyn Write,
 ) -> io::Result<ExitCode> {
+    let Computer {
+        platform,
+        actions,
+        data,
+    } = computer;
     let apps = Arc::new(Apps::new(Arc::clone(&platform)));
+    let plans = Arc::new(Plans::new(Arc::clone(&platform), Arc::clone(&apps)));
+    let removals = Removals::new(platform, actions, Arc::clone(&plans), &data);
+    match &arguments.command {
+        Command::History { json } => return show_history(&removals, *json, out, messages),
+        Command::Restore { removal } => return restore(&removals, removal, out, messages),
+        _ => {}
+    }
     let notes = RefCell::new(Vec::new());
     let mut hidden = 0;
     let found = apps.list(|row| {
@@ -184,7 +233,6 @@ pub fn run(
         },
         Command::Plan { app, json } => match choose(&found, &app) {
             Ok(app) => {
-                let plans = Plans::new(platform, Arc::clone(&apps));
                 let plan = plans
                     .create(&app.id)
                     .map_err(|error| io::Error::other(error.detail))?;
@@ -193,7 +241,165 @@ pub fn run(
             }
             Err(matches) => refuse(&app, &matches, messages),
         },
+        Command::Remove {
+            app,
+            yes,
+            skip_uninstaller,
+        } => match choose(&found, &app) {
+            Ok(app) => {
+                let plan = plans
+                    .create(&app.id)
+                    .map_err(|error| io::Error::other(error.detail))?;
+                if yes {
+                    remove(removals, &plan, skip_uninstaller, out, messages)
+                } else {
+                    show_plan(&plans, &plan, false, out)?;
+                    writeln!(out, "Nothing was removed. Add --yes to do it.")?;
+                    Ok(ExitCode::SUCCESS)
+                }
+            }
+            Err(matches) => refuse(&app, &matches, messages),
+        },
+        // They need no list of apps and were answered above.
+        Command::History { .. } | Command::Restore { .. } => Ok(ExitCode::SUCCESS),
     }
+}
+
+/// Carries out the ticked part of a plan and says what happened to every item.
+fn remove(
+    removals: Removals,
+    plan: &Plan,
+    skip_uninstaller: bool,
+    out: &mut dyn Write,
+    messages: &mut dyn Write,
+) -> io::Result<ExitCode> {
+    let items: Vec<_> = plan
+        .items
+        .iter()
+        .filter(|item| item.is_ticked)
+        .map(|item| item.id.clone())
+        .collect();
+    let (sender, rows) = channel();
+    let sender = Mutex::new(sender);
+    let job = JobContext::here(move |event| {
+        let sender = sender.lock().unwrap_or_else(PoisonError::into_inner);
+        // The other end is here and still open.
+        let _ = sender.send(event);
+    });
+    let result = removals.execute(&plan.id, &items, skip_uninstaller, &job);
+    drop(job);
+    let mut left = 0;
+    for event in rows {
+        let JobEvent::Partial { rows } = event else {
+            continue;
+        };
+        for row in rows {
+            let text = |name: &str| row[name].as_str().unwrap_or_default().to_owned();
+            match row["type"].as_str() {
+                Some("item") if row["left"].is_null() => writeln!(out, "moved  {}", text("place"))?,
+                Some("item") if row["left"] == "gone" => writeln!(out, "gone   {}", text("place"))?,
+                Some("item") => {
+                    left += 1;
+                    writeln!(out, "left   {} ({})", text("place"), text("left"))?;
+                }
+                _ => {}
+            }
+        }
+    }
+    if let Err(error) = result {
+        writeln!(messages, "phu: {:?}. {}", error.code, error.detail)?;
+        return Ok(ExitCode::FAILURE);
+    }
+    writeln!(
+        out,
+        "`phu history` lists it, and `phu restore` puts it back."
+    )?;
+    Ok(if left == 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
+}
+
+fn show_history(
+    removals: &Removals,
+    as_json: bool,
+    out: &mut dyn Write,
+    messages: &mut dyn Write,
+) -> io::Result<ExitCode> {
+    let history = match removals.history() {
+        Ok(history) => history,
+        Err(error) => {
+            writeln!(messages, "phu: {:?}. {}", error.code, error.detail)?;
+            return Ok(ExitCode::FAILURE);
+        }
+    };
+    if as_json {
+        writeln!(out, "{:#}", json!(history))?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    for entry in &history.entries {
+        writeln!(out, "{}  {}  {}", entry.id, entry.date, entry.app_name)?;
+        for item in &entry.items {
+            let state = match item.state {
+                HistoryState::Moved => "moved ",
+                HistoryState::Returned => "back  ",
+                HistoryState::Gone => "gone  ",
+            };
+            writeln!(out, "    {state} {}", item.place)?;
+        }
+    }
+    if history.unreadable > 0 {
+        writeln!(
+            messages,
+            "phu: {} journals not readable",
+            history.unreadable
+        )?;
+    }
+    writeln!(out, "{} removals", history.entries.len())?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn restore(
+    removals: &Removals,
+    removal: &str,
+    out: &mut dyn Write,
+    messages: &mut dyn Write,
+) -> io::Result<ExitCode> {
+    let result = removals.history().and_then(|history| {
+        let entry = history
+            .entries
+            .into_iter()
+            .find(|entry| entry.id == removal);
+        let items: Vec<_> = entry
+            .into_iter()
+            .flat_map(|entry| entry.items)
+            .filter(|item| item.state == HistoryState::Moved)
+            .collect();
+        let ids: Vec<_> = items.iter().map(|item| item.id.clone()).collect();
+        Ok((removals.put_back(removal, &ids)?, items))
+    });
+    let (returned, items) = match result {
+        Ok(result) => result,
+        Err(error) => {
+            writeln!(messages, "phu: {:?}. {}", error.code, error.detail)?;
+            return Ok(ExitCode::FAILURE);
+        }
+    };
+    for it in &returned {
+        let item = items.iter().find(|item| item.id == it.id);
+        let place = item.map_or("", |item| &item.place);
+        match it.left {
+            None => writeln!(out, "back   {place}")?,
+            Some(why) => writeln!(out, "left   {place} ({why:?})")?,
+        }
+    }
+    let is_whole = returned.iter().all(|it| it.left.is_none());
+    Ok(if is_whole {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
 }
 
 /// Says that a name is not enough, and what comes close.
@@ -303,6 +509,8 @@ fn size_text(size: Size) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use phu_core::platform::AppPlace;
     use phu_platform::fake::{FakePlatform, app};
 
@@ -322,11 +530,56 @@ mod tests {
     }
 
     fn phu(platform: FakePlatform, arguments: &[&str]) -> (ExitCode, String, String) {
+        let folder = tempfile::tempdir().unwrap();
+        phu_at(&Arc::new(platform), folder.path(), arguments)
+    }
+
+    fn phu_at(
+        platform: &Arc<FakePlatform>,
+        data: &Path,
+        arguments: &[&str],
+    ) -> (ExitCode, String, String) {
         let arguments = Arguments::try_parse_from([&["phu"], arguments].concat()).unwrap();
         let (mut out, mut messages) = (Vec::new(), Vec::new());
-        let code = run(arguments, Arc::new(platform), &mut out, &mut messages).unwrap();
+        let computer = Computer {
+            platform: platform.clone(),
+            actions: platform.clone(),
+            data: data.into(),
+        };
+        let code = run(arguments, computer, &mut out, &mut messages).unwrap();
         let text = |bytes| String::from_utf8(bytes).unwrap();
         (code, text(out), text(messages))
+    }
+
+    #[test]
+    fn an_app_is_removed_only_with_yes_and_can_be_put_back() {
+        let folder = tempfile::tempdir().unwrap();
+        let place = r"C:\Users\Sam\AppData\Local\Harbor Notes";
+        let computer = Arc::new(FakePlatform {
+            files: vec![format!(r"{place}\file")],
+            ..platform()
+        });
+        let phu = |arguments: &[&str]| phu_at(&computer, folder.path(), arguments);
+
+        let (code, out, _) = phu(&["remove", "Harbor Notes"]);
+        assert_eq!(code, ExitCode::SUCCESS);
+        assert!(out.ends_with("Add --yes to do it.\n"));
+        assert!(computer.is_there(place));
+        assert!(phu(&["history"]).1.ends_with("0 removals\n"));
+
+        let (code, out, _) = phu(&["remove", "Harbor Notes", "--yes"]);
+        assert_eq!(code, ExitCode::SUCCESS);
+        assert!(out.contains(&format!("moved  {place}\n")));
+        assert!(!computer.is_there(place));
+
+        let (_, out, _) = phu(&["history", "--json"]);
+        let history: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let id = history["entries"][0]["id"].as_str().unwrap();
+        let (code, out, _) = phu(&["restore", id]);
+        assert_eq!(code, ExitCode::SUCCESS);
+        assert_eq!(out, format!("back   {place}\n"));
+        assert!(computer.is_there(place));
+        assert_eq!(phu(&["restore", "nothing"]).0, ExitCode::FAILURE);
     }
 
     #[test]

@@ -1,5 +1,5 @@
 //! What a removal would do. A plan is built and kept here; the interface gets ids and texts.
-//! See `docs/04-ARCHITECTURE.md`. In Phase 3 no plan can be executed.
+//! See `docs/04-ARCHITECTURE.md`. `execute` carries it out.
 
 pub mod builder;
 pub mod store;
@@ -10,7 +10,7 @@ use uuid::Uuid;
 use crate::matching::rules::{Confidence, Evidence};
 use crate::model::app::AppId;
 use crate::model::size::Size;
-use crate::model::target::Target;
+use crate::model::target::{FileId, Target};
 use crate::platform::Uninstaller;
 
 /// The random name of a plan.
@@ -25,13 +25,18 @@ impl PlanId {
 }
 
 /// The random name of an item. It means something only in its plan.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, serde::Deserialize)]
 #[serde(transparent)]
-pub struct ItemId(String);
+pub struct ItemId(Uuid);
 
 impl ItemId {
     pub(crate) fn new() -> Self {
-        Self(Uuid::new_v4().to_string())
+        Self(Uuid::new_v4())
+    }
+
+    /// The id itself.
+    pub fn uuid(&self) -> Uuid {
+        self.0
     }
 }
 
@@ -67,6 +72,9 @@ pub struct Item {
     /// What it is. Never sent.
     #[serde(skip)]
     pub target: Target,
+    /// Which file it is, to see before the removal if it is still the same. Never sent.
+    #[serde(skip)]
+    pub file_id: Option<FileId>,
     /// Its own name.
     pub name: String,
     /// Where it is, as text.

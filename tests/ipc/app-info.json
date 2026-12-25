@@ -8,6 +8,6 @@
     { "id": "startup", "stage": "off" },
     { "id": "extensions", "stage": "off" },
     { "id": "updates", "stage": "off" },
-    { "id": "history", "stage": "off" }
+    { "id": "history", "stage": "preview" }
   ]
 }

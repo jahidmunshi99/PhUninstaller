@@ -20,6 +20,22 @@ pub enum ErrorCode {
     PlacesUnknown,
     /// This plan was replaced by a newer one.
     PlanNotFound,
+    /// The plan is too old to be carried out.
+    PlanExpired,
+    /// The plan has no item with this id.
+    ItemNotFound,
+    /// The app is open. It has to be closed first.
+    AppRunning,
+    /// The app's own uninstaller could not be started, or Windows refused to remove the package.
+    UninstallerFailed,
+    /// The app's own uninstaller ended, and the app is still there.
+    StillInstalled,
+    /// Another removal is going on, perhaps in another window or in the `phu` command.
+    Busy,
+    /// The journal could not be written, so nothing was moved.
+    JournalFailed,
+    /// The history has no such removal.
+    RemovalNotFound,
     /// The settings file exists but could not be read.
     SettingsUnreadable,
     /// The settings could not be written. The old file is still there.

@@ -1,4 +1,4 @@
-//! Plans: what a removal would do. In Phase 3 there is no command that executes one.
+//! Plans: what a removal would do. `removals` carries one out.
 
 use std::sync::Arc;
 

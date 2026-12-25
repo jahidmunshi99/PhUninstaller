@@ -1,4 +1,4 @@
-//! Long work in the background: scans now, removals later. Every job runs on its own thread, tells
+//! Long work in the background: scans and removals. Every job runs on its own thread, tells
 //! how far it is, and can be cancelled.
 
 use std::collections::HashMap;
@@ -60,6 +60,14 @@ pub struct JobContext {
 }
 
 impl JobContext {
+    /// For work on the thread of the caller, such as in the command line. It cannot be cancelled.
+    pub fn here(send: impl Fn(JobEvent) + Send + Sync + 'static) -> Self {
+        Self {
+            cancelled: Arc::default(),
+            send: Box::new(send),
+        }
+    }
+
     /// True after the user pressed Cancel. Work must look at this often and then return.
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::Relaxed)
