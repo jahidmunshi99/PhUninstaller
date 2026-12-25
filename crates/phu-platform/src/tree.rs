@@ -235,8 +235,9 @@ mod tests {
         let week = Duration::from_secs(7 * 24 * 60 * 60);
         let file = fs::File::options().write(true).open(&path).unwrap();
         file.set_modified(SystemTime::now() - 2 * week).unwrap();
-        // It was made just now, whatever its date says. Not every system knows that.
-        if fs::metadata(&path).unwrap().created().is_ok() {
+        // It was made just now, whatever its date says. Not every system knows that, and macOS moves
+        // the date of the creation too.
+        if !cfg!(target_os = "macos") && fs::metadata(&path).unwrap().created().is_ok() {
             assert!(age(&path).unwrap() < week);
         }
         assert!(age(folder.path()).unwrap() < week);

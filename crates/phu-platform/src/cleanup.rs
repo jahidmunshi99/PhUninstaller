@@ -227,7 +227,8 @@ mod tests {
         let mac = of_mac(Path::new("/Users/sam"));
         let around = crate::macos::places::surroundings("/Users/sam", Vec::new());
         for place in mac {
-            let folder = place.folder.to_str().unwrap().to_owned();
+            // Windows joins the made-up folders of a Mac with its own sign.
+            let folder = place.folder.to_str().unwrap().replace('\\', "/");
             let path = match place.reach {
                 Reach::Itself => folder,
                 _ => format!("{folder}/x"),
