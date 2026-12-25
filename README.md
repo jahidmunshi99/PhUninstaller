@@ -2,7 +2,7 @@
 
 A desktop app that uninstalls programs properly, finds the files they leave behind, and lets you put a removal back.
 
-> **Status: Phase 3, preview.** The app lists what is installed and shows what a removal would take, but it does not remove anything yet, and there is no release to download. See the [roadmap](docs/11-ROADMAP.md).
+> **Status: Phase 4, first removals.** The app lists what is installed, removes apps with their leftovers and puts things back. This was run on throwaway machines only, so do not use it on a computer that matters yet. There is no release to download. See the [roadmap](docs/11-ROADMAP.md).
 
 ## What it will do
 

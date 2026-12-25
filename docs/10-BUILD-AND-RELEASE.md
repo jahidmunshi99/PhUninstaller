@@ -19,16 +19,19 @@ cargo test --workspace                    engine tests
 cd app && pnpm install && pnpm tauri dev  start the app
 cd app && pnpm check                      format, lint, types, tests, licenses
 cd app && pnpm e2e                        tests in a browser
+cd app && pnpm bundle                     the installer, with the helper inside
 cargo run -p phu-cli -- list              the installed apps as text, or --json
 cargo run -p phu-cli -- info "Name"       everything about one app
 cargo run -p phu-cli -- plan "Name"       what a removal would take, changes nothing
 ```
 
+`pnpm bundle` builds the helper first and then calls `tauri build` with `tauri.bundle.conf.json`. With `pnpm tauri build` alone the helper is missing, and items that need administrator rights stay where they are.
+
 ## CI for every pull request
 
 1. Rust: format, clippy without warnings, tests on Windows, macOS and Linux.
 2. Interface: format, lint, JSDoc type check, tests, build.
-3. Installers for Windows and macOS. The Windows one is installed and removed again, and both apps are started to see that the interface reaches the engine. System tests join in Phase 4.
+3. Installers for Windows and macOS. The Windows one is installed and removed again, and both apps are started to see that the interface reaches the engine. The system tests run, and real apps are removed and put back, see [09](09-TESTING.md).
 4. Known weaknesses and licenses: `cargo deny`, `pnpm audit`.
 5. GitHub Actions are pinned to a commit. The default token can only read.
 

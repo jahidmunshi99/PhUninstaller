@@ -44,15 +44,15 @@ Facts marked **check** come from reading or general knowledge and must be tried 
 | Squirrel, Electron | `Update.exe --uninstall` | Own user, no administrator rights |
 | Store | package | Removed through the API |
 
-- The exit code is a hint. After the end, look at the `Uninstall` entry and the folder again, for up to 30 seconds.
-- Put the uninstaller in a job object so that its child processes can be waited for. **Check** in Phase 4 for programs started through the Windows prompt.
+- The exit code is a hint. After the end, look at the `Uninstall` entry again, for up to 30 seconds.
+- A process that starts through the Windows prompt is not a child of PhUninstaller, so a job object does not hold it. PhUninstaller watches the family of the process by its parent ids instead and waits until all of them ended, or until the app is out of the list for ten seconds.
 - Never restart the computer. Tell the user when a restart is needed.
 
 ### Places for leftovers
 
 `AppData\Roaming`, `AppData\Local`, `AppData\LocalLow`, `AppData\Local\Programs`, `ProgramData`, `Program Files`, `Program Files (x86)`, Start menu, desktop shortcuts to the app, services, scheduled tasks, `HKCU\Software`, `HKLM\SOFTWARE`, `App Paths`.
 
-Built in Phase 3: all of these except desktop shortcuts, services, scheduled tasks and `App Paths`.
+Built in Phase 3: all of these except desktop shortcuts, services, scheduled tasks and `App Paths`. This did not change in Phase 4.
 
 Services and scheduled tasks are only listed in 1.0. Removing them needs its own design and the owner's approval.
 
@@ -68,7 +68,7 @@ The keys exist for the current user and for all users. The first byte of the val
 
 ### Recycle Bin
 
-Use the Shell's `ITransferSource::RecycleItem`. According to the `trash` library's changelog, `IFileOperation::DeleteItem` can delete permanently when an item cannot be recycled. **Check** in Phase 4: a file larger than the bin allows, a network share, a USB stick, a path over 260 characters.
+Use the Shell's `ITransferSource::RecycleItem`. According to the `trash` library's changelog, `IFileOperation::DeleteItem` can delete permanently when an item cannot be recycled. Still to **check** by hand: a file larger than the bin allows, a USB stick, a path over 260 characters. Network drives are refused before (S-06).
 
 ## macOS
 
@@ -101,7 +101,11 @@ In `/Library`: `Application Support`, `Caches`, `Preferences`, `Logs`, `LaunchAg
 
 ### Trash
 
-`trashItemAtURL:resultingItemURL:` gives the new place. Always store it. Never search the Trash by name.
+`trashItemAtURL:resultingItemURL:` gives the new place. Always store it. Never search the Trash by name. An item is put back only if it still has the file id from the journal.
+
+### Administrator rights
+
+The helper is started with `AuthorizationExecuteWithPrivileges`. Apple calls it outdated since macOS 10.7, but its successor `SMAppService` needs a Developer ID. If a later macOS drops it, PhUninstaller needs another way before it can start there.
 
 ### Startup
 

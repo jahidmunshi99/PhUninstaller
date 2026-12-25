@@ -1,6 +1,6 @@
 # 03. Features
 
-**Status:** `planned`, `building`, `built` (code and automated tests), `tested` (also tried by hand on that system). Everything that removes files is `planned`.
+**Status:** `planned`, `building`, `built` (code and automated tests), `tested` (also tried by hand on that system). What removes files so far was run on throwaway machines only and not yet by hand.
 
 **Phase** refers to the [roadmap](11-ROADMAP.md). W = Windows, M = macOS.
 
@@ -13,10 +13,10 @@
 | APP-03 | Search, and sort by name, size and date | W M | 2 | built |
 | APP-04 | Details: location, id, installed for whom, signature, running or not | W M | 2 | built |
 | APP-05 | Microsoft Store apps in the list | W | 2 | built |
-| APP-06 | Uninstall with the app's own uninstaller, then remove leftovers | W | 4 | planned |
-| APP-07 | Uninstall by moving the app bundle to the Trash, with leftovers | M | 4 | planned |
-| APP-08 | Remove leftovers when the app's own uninstaller is missing or broken | W | 4 | planned |
-| APP-09 | Uninstall a Microsoft Store app | W | 4 | planned |
+| APP-06 | Uninstall with the app's own uninstaller, then remove leftovers | W | 4 | built |
+| APP-07 | Uninstall by moving the app bundle to the Trash, with leftovers | M | 4 | built |
+| APP-08 | Remove leftovers when the app's own uninstaller is missing or broken | W | 4 | built |
+| APP-09 | Uninstall a Microsoft Store app | W | 4 | built |
 
 **Acceptance checks**
 
@@ -33,10 +33,10 @@
 |---|---|---|---|---|
 | REM-01 | Review screen with path, size, reason and confidence for each item | W M | 3 | built |
 | REM-02 | Dry run that shows the plan and changes nothing | W M | 3 | built |
-| REM-03 | Move to the Recycle Bin or the Trash | W M | 4 | planned |
-| REM-04 | One administrator prompt for all items that need it | W M | 4 | planned |
-| REM-05 | Registry keys, exported before removal | W | 4 | planned |
-| REM-06 | Result screen that names what was moved, already gone and refused | W M | 4 | planned |
+| REM-03 | Move to the Recycle Bin or the Trash | W M | 4 | built |
+| REM-04 | One administrator prompt for all items that need it | W M | 4 | built |
+| REM-05 | Registry keys, exported before removal | W | 4 | built |
+| REM-06 | Result screen that names what was moved, already gone and refused | W M | 4 | built |
 
 **Acceptance checks**
 
@@ -121,9 +121,9 @@
 
 | Id | Feature | Platform | Phase | Status |
 |---|---|---|---|---|
-| HIS-01 | List of removals with date, items and size | W M | 4 | planned |
-| HIS-02 | Put back a whole removal or single items | W M | 4 | planned |
-| HIS-03 | Quarantine: size, contents, and permanent deletion on request | W | 4 | planned |
+| HIS-01 | List of removals with date, items and size | W M | 4 | built |
+| HIS-02 | Put back a whole removal or single items | W M | 4 | built |
+| HIS-03 | Quarantine: size, contents, and permanent deletion on request | W M | 4 | built |
 
 **Acceptance checks**
 
@@ -141,7 +141,8 @@
 | SET-03 | Full Disk Access: what is hidden and how to allow it | M | 2 | built |
 | SET-04 | Expert mode: show folders with an unknown owner, see LEF-02 | W M | 5 | planned |
 | CLI-01 | `phu list`, `phu info`, `phu plan`, all read-only, with `--json` | W M | 2 and 3 | built |
-| CLI-02 | `phu remove`, a dry run unless `--yes` is given | W M | 4 | planned |
-| CLI-03 | `phu history`, `phu restore`, `phu startup`, `phu leftovers`, `phu cleanup` | W M | 4 to 6 | planned |
+| CLI-02 | `phu remove`, a dry run unless `--yes` is given | W M | 4 | built |
+| CLI-03 | `phu history`, `phu restore` | W M | 4 | built |
+| CLI-04 | `phu startup`, `phu leftovers`, `phu cleanup` | W M | 5 and 6 | planned |
 
 A misspelled or ambiguous app name in the command line is refused with a list of matches. It never picks one.

@@ -218,7 +218,7 @@ function Quarantine({ items, isBusy, onPurge }) {
       </p>
       {isAsking && (
         <Button
-          look="primary"
+          look="danger"
           isDisabled={isBusy}
           onPress={() => {
             setAsking(false);

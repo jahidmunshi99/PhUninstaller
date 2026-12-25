@@ -25,7 +25,7 @@ flowchart TD
 
 ## Folder structure
 
-This is the plan for 1.0. A part is created in the phase that needs it. So far there are `phu-core`, `phu-platform`, `phu-cli`, `app` and `tests/ipc`.
+This is the plan for 1.0. A part is created in the phase that needs it. So far there are all four crates, `app` and `tests/ipc`.
 
 ```text
 PhUninstaller/
@@ -41,11 +41,13 @@ PhUninstaller/
       matching/               names, rules
       safety/                 paths, registry, text
       plan/                   Plan, Item, builder, store
-      execute/                order of steps, results
-      journal/                write, read, restore
+      execute/                order of steps, results, history, putting back
+      journal/                write, read
+      elevated.rs             what the helper does, and its request and answer
       features/               one file or folder per feature
         apps, leftovers, startup, extensions, cleanup, updates
-      platform.rs             the traits that phu-platform implements
+      platform.rs             the trait for reading, which phu-platform implements
+      actions.rs              the trait for changing, kept apart from reading
     phu-platform/src/
       windows/  macos/  linux/
       fake.rs                 in-memory platform for tests
@@ -170,9 +172,9 @@ Every command has a schema on both sides. The engine rejects unknown fields. All
 | `plan_create` | `appId` | plan without sizes; lists of ids of other features follow in Phase 5 | 3 |
 | `plan_measure` | `planId`, channel | `jobId`; the size of each item comes as a row | 3 |
 | `plan_execute` | `planId`, `itemIds`, `skipUninstaller` | `jobId`; the result comes as an event | 4 |
-| `history_list` | page | entries | 4 |
+| `history_list` | none | entries, and how many journals are not readable | 4 |
 | `history_restore` | `entryId`, `itemIds` | result per item | 4 |
-| `quarantine_list`, `quarantine_purge` | `entryIds`, confirmation | sizes, result | 4 |
+| `quarantine_purge` | `entryId`, `itemIds` | result per item | 4 |
 | `startup_set` | item id, on or off | the state read back from the system | 6 |
 | `system_open` | one of a fixed list of settings pages | none | 2 |
 
@@ -184,6 +186,8 @@ The rows of the `apps` job come in two steps, so that the list shows at once:
 2. `update` with the icon, and then `update` with the size. Up to four apps are measured at the same time. `progress` counts the measured ones.
 
 After `plan_create` the app list is read again, so an app that was installed a moment ago is not overlooked. The engine keeps only the newest plan.
+
+The rows of `plan_execute` are `step` (`uninstaller`, `files`, `admin`), `item` with the code of the reason if it was left, and at the end perhaps `next`: a new plan with what was left and what was found after the uninstaller. It has new ids and needs its own review.
 
 After a cancel the apps stay and the sizes that are missing are unknown. The interface shows the messages in bundles, ten times a second.
 
@@ -205,12 +209,13 @@ Errors always have this form, and the interface chooses the text by `code`:
 
 | What | Windows | macOS |
 |---|---|---|
-| Settings and journal | `%LOCALAPPDATA%\PhUninstaller\` | `~/Library/Application Support/PhUninstaller/` |
-| Registry exports, own user | `%LOCALAPPDATA%\PhUninstaller\registry\` | none |
-| Quarantine and exports for all users | `%ProgramData%\PhUninstaller\Quarantine\`, writable by administrators only | a dated folder in `~/.Trash` |
+| Settings and journal (`journal`) | `%LOCALAPPDATA%\PhUninstaller\` | `~/Library/Application Support/PhUninstaller/` |
+| Copies of registry keys, own user | `%LOCALAPPDATA%\PhUninstaller\registry\` | none |
+| Quarantine, with the keys for all users, only for administrators | `%ProgramData%\PhUninstaller\Quarantine\` | `/Library/Application Support/PhUninstaller/Quarantine/` |
+| Answers of the helper, readable by all, writable for administrators | `%ProgramData%\PhUninstaller\Answers\` | `/Library/Application Support/PhUninstaller/Answers/` |
 | Logs, 7 days | `%LOCALAPPDATA%\PhUninstaller\logs\` | `~/Library/Logs/PhUninstaller/` |
 
-The safety rules protect these folders, so the app cannot offer its own journal for removal. Its own uninstaller asks whether to keep the history and warns if the quarantine is not empty.
+The safety rules protect these folders, so the app cannot offer its own journal for removal. From Phase 7 on, its own uninstaller asks whether to keep the history and warns if the quarantine is not empty. Until then both stay.
 
 ## Main dependencies
 

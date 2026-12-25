@@ -4,12 +4,15 @@ import { Button as AriaButton } from 'react-aria-components';
 const LOOKS = {
   primary:
     'bg-accent text-on-accent border-transparent data-hovered:bg-accent/90 data-pressed:bg-accent/80 forced-colors:border-control',
+  danger:
+    'bg-danger text-on-accent border-transparent data-hovered:bg-danger/90 data-pressed:bg-danger/80 forced-colors:border-control',
   plain: 'bg-panel text-primary border-control data-hovered:bg-hover data-pressed:bg-hover',
   quiet: 'text-accent border-transparent data-hovered:bg-hover data-pressed:bg-hover',
 };
 
 /**
- * A button. `primary` is for the one main action of a screen.
+ * A button. `primary` is for the one main action of a screen, `danger` only for what cannot be
+ * undone.
  *
  * @param {import('react-aria-components').ButtonProps & { look?: keyof typeof LOOKS, className?: string }} props
  *   Everything React Aria's button takes, and the look.

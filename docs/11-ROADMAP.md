@@ -45,23 +45,25 @@ Approved by the owner on 2026-12-24.
 
 **Ends when:** the list is compared with Windows Settings and the Applications folder on at least two real computers, and every difference is explained.
 
-## Phase 3: dry run (now)
+## Phase 3: dry run (built)
 
 Approved by the owner on 2026-12-24.
 
 - [x] Matching engine, test set, safety rules, review screen as a preview, `phu plan`: REM-01, REM-02
-- [ ] The owner has checked the previews of at least 20 real apps
+- [ ] The owner has checked the previews of at least 20 real apps. The owner approved Phase 4 before this check, so it stays open
 
 Expert mode (SET-04) moved to Phase 5. It only decides about folders with an unknown owner, and those are not looked for before.
 
 **Ends when:** no wrong tick in the test set, and the owner has checked the plans of at least 20 real apps.
 
-## Phase 4: uninstall and put back
+## Phase 4: uninstall and put back (now)
 
-- Journal, bin on both systems, quarantine, helper, History
-- APP-06 to APP-09, REM-03 to REM-06, HIS-01 to HIS-03, `phu remove`
+Approved by the owner on 2026-12-25.
 
-**First task:** small tests for the points marked **check** in [07](07-PLATFORMS.md), in a virtual machine.
+- [x] Journal, bin on both systems, quarantine, helper, History: APP-06 to APP-09, REM-03 to REM-06, HIS-01 to HIS-03, `phu remove`, `phu history`, `phu restore`
+- [x] The questions of the safety review are answered in [05](05-SAFETY-MODEL.md)
+- [ ] The hand tests, with the real administrator prompts
+- [ ] The owner has decided if shortcuts on the desktop may be offered
 
 **Ends when:** all hand tests in [09](09-TESTING.md) pass in virtual machines, everything that was moved was put back once, and the safety code has had its own review.
 

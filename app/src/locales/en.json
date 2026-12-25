@@ -243,12 +243,12 @@
     "interrupted": "PhUninstaller was stopped in the middle of this removal. This is what had been moved.",
     "quarantine_one": "{{count}} item is kept in PhUninstaller’s quarantine, {{size}}.",
     "quarantine_other": "{{count}} items are kept in PhUninstaller’s quarantine, {{size}}.",
-    "purge": "Delete for good",
-    "purgeQuestion_one": "Delete {{count}} item for good? It cannot be put back after that.",
-    "purgeQuestion_other": "Delete {{count}} items for good? They cannot be put back after that.",
-    "purgeConfirm": "Yes, delete for good",
+    "purge": "Delete permanently",
+    "purgeQuestion_one": "Delete {{count}} item permanently? It cannot be put back after that.",
+    "purgeQuestion_other": "Delete {{count}} items permanently? They cannot be put back after that.",
+    "purgeConfirm": "Yes, delete permanently",
     "purgeCancel": "Keep",
-    "purged": "Deleted for good"
+    "purged": "Deleted permanently"
   },
   "working": {
     "start": "Starting the removal of {{name}}",

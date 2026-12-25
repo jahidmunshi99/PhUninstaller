@@ -49,7 +49,7 @@ After matching, each item is compared with all other installed apps, including h
 
 1. If another app has stronger evidence, the item belongs to that app and is not listed. If the evidence is equally strong, or the item is the folder of the other app's publisher, it is shared: it is not ticked, and the other app is named. What the system recorded (E-01, E-03) is stronger than a name.
 2. If another installed app's folder is inside the item, the item is not offered at all.
-3. A publisher's folder is opened to look inside. The folder itself is offered, never ticked, only when no app claims anything in it. From Phase 4 on, an emptied one goes with the last item.
+3. A publisher's folder is opened to look inside. The folder itself is offered, never ticked, only when no app claims anything in it. An emptied one stays.
 4. If the app list could not be read completely, nothing is ticked, because the missing app could be the other owner.
 
 A hidden entry with the same name and publisher as the app is a part of its installer and not another app. What is inside a ticked folder is not listed again.

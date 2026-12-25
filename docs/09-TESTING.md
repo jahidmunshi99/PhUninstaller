@@ -13,12 +13,23 @@ A debug build refuses to execute a plan outside a test folder unless `PHU_ALLOW_
 | Unit | `cargo test` | Rules, parsing, matching | Every pull request, on Windows, macOS and Linux |
 | Property | `proptest` | Random paths and names against the safety rules | Every pull request |
 | Test set | `cargo test` with `tests/corpus` | Matching on made-up computers | Every pull request |
-| System | `cargo test --features system-tests` | Real bin, restore, registry branch made for the test | CI machines for Windows and macOS |
+| System | `PHU_SYSTEM_TESTS=1 cargo test` | Real bin, restore, registry branch made for the test, helper with administrator rights | CI machines for Windows and macOS |
 | Interface | Vitest, Testing Library | Components, states, text | Every pull request |
 | Flow | Playwright with a fake engine | Review, result, history, keyboard, axe checks | Every pull request |
 | By hand | Virtual machine | Real apps, administrator prompts, look and feel | Before each phase ends and before each release |
 
 CI also runs `phu list`, `phu info` and `phu plan` on its Windows and macOS machines. They only read, so this shows that the real registry, Store and Applications folder can be read. A person still has to compare the list with the system.
+
+At the end CI removes real apps on these machines, which are thrown away afterwards (`.github/scripts/real-removal.sh`):
+
+| System | App | Checks |
+|---|---|---|
+| Windows | Google Chrome, without its uninstaller | Goes to the quarantine through the helper, comes back, every file has the same content |
+| Windows | Firefox (NSIS) and R (Inno Setup) | Their own uninstallers run silently, PhUninstaller waits for their copies, the apps are gone from the list |
+| macOS | Firefox | Goes to the Trash, comes back, every file has the same content and the signature is still valid. A folder of the system goes through the helper |
+| macOS | Google Chrome | Goes to the Trash and is gone from the list |
+
+The machines have nobody to answer a prompt. On Windows everything already runs as administrator, and on macOS the script switches the password window off. So the prompts themselves need a test by hand.
 
 ## Must always be covered
 

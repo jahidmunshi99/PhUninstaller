@@ -174,8 +174,8 @@ test('a removal can be followed by everyone in the smallest window', async ({ pa
   await expectAccessible();
   await page.getByRole('button', { name: 'Open History' }).click();
   await page.getByRole('button', { name: /Example/, expanded: false }).click();
-  await page.getByRole('button', { name: 'Delete for good' }).click();
-  await expect(page.getByRole('button', { name: 'Yes, delete for good' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete permanently' }).click();
+  await expect(page.getByRole('button', { name: 'Yes, delete permanently' })).toBeVisible();
   await expectAccessible();
   await page.screenshot({ path: '/tmp/history.png' });
 });
