@@ -142,11 +142,13 @@ The app connects only for these reasons, and only when the user asks or has agre
 
 | Purpose | Contacts | Sends |
 |---|---|---|
-| Updates screen, macOS | The app's own feed, `itunes.apple.com`, `formulae.brew.sh` | The name or id of the app being looked up |
-| Updates screen, Windows | WinGet's sources, through `winget` | What WinGet sends |
-| Update of PhUninstaller | GitHub | Nothing beyond a normal web request |
+| Updates screen, macOS | The address that an app itself uses for updates | That somebody asks for updates of this app |
+| | `itunes.apple.com` | The ids of the apps from the App Store, and the country of the system |
+| | `formulae.brew.sh` | Nothing about the apps. The whole public list is loaded and compared here |
+| Updates screen, Windows | The list of WinGet, through WinGet, a part of Windows | What WinGet sends to load its list. The comparison runs on the computer |
+| New version of PhUninstaller | `api.github.com` | Nothing beyond a normal web request |
 
-A lookup tells the service that somebody at this internet address asked about that app. The screen says so before the first check. There is no telemetry. Logs stay on the computer and are never uploaded.
+A lookup tells the service that somebody at this internet address asked about that app. The screen says so before the first check. Every request goes through `https`, with a limit for time and size, and names only "PhUninstaller" as the program that asks. Nothing is downloaded to be run. There is no telemetry. Logs stay on the computer and are never uploaded.
 
 ## Protected code
 
@@ -222,3 +224,16 @@ Extensions uses the same plan, journal, rules and moves as Phase 5. Startup swit
 | Can a debug build switch something? | No, like removals, unless `PHU_ALLOW_REAL_REMOVAL=1` is set |
 | Are browser extensions touched? | No. They are read from the files of the profile and only shown |
 | Can a plug-in of the system be moved? | Only `/Library` and `~/Library` are read, where apps add them, never `/System`. Nothing is ticked at the start |
+
+## Safety review of Phase 7
+
+Updates removes and changes nothing. It is the first part that uses the internet. Answered on 2026-12-25:
+
+| Question | Answer |
+|---|---|
+| Can an answer from the internet start something? | No. It is read as text, and only a version and an address are taken from it. The address is opened in the browser after a click, and only if it begins with `https://` |
+| Can the interface open any address? | No. It sends the id of an app, and the engine looks up the address from its newest check |
+| Can a feed that was tampered with do harm? | It could name a wrong page. The browser shows where it leads, and PhUninstaller downloads nothing |
+| Does anything run without being asked? | Only the check for a new PhUninstaller, and only if the user switched it on |
+| What if a service does not answer? | The apps count as "not checked" and the service is named. They are never shown as up to date |
+| What happens to the quarantine when PhUninstaller is uninstalled? | It stays, with the history. The uninstaller on Windows warns and stops unless the user says yes |

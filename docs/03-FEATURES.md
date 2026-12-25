@@ -108,12 +108,12 @@
 
 | Id | Feature | Platform | Phase | Status |
 |---|---|---|---|---|
-| UPD-01 | Newer versions from the app's own feed, the Mac App Store and Homebrew | M | 7 | planned |
-| UPD-02 | Newer versions through WinGet, if it is installed | W | 7 | planned |
+| UPD-01 | Newer versions from the app's own feed, the Mac App Store and Homebrew | M | 7 | built |
+| UPD-02 | Newer versions through WinGet, if it is installed | W | 7 | built |
 
 **Acceptance checks**
 
-- The check runs only when the user opens the screen or presses the button.
+- The check runs only when the user presses the button.
 - Apps without a known source are counted as "not checked", never as "up to date".
 - The app opens the publisher's page and installs nothing.
 - The screen names the services that are asked.
@@ -138,12 +138,13 @@
 | Id | Feature | Platform | Phase | Status |
 |---|---|---|---|---|
 | SET-01 | Theme: system, light, dark | W M | 1 | built |
-| SET-02 | Update check for PhUninstaller, off until the user turns it on | W M | 7 | planned |
+| SET-02 | Update check for PhUninstaller, off until the user turns it on. It opens the page and installs nothing | W M | 7 | built |
 | SET-03 | Full Disk Access: what is hidden and how to allow it | M | 2 | built |
 | SET-04 | Expert mode: show folders with an unknown owner, see LEF-02 | W M | 5 | built |
 | CLI-01 | `phu list`, `phu info`, `phu plan`, all read-only, with `--json` | W M | 2 and 3 | built |
 | CLI-02 | `phu remove`, a dry run unless `--yes` is given | W M | 4 | built |
 | CLI-03 | `phu history`, `phu restore` | W M | 4 | built |
 | CLI-04 | `phu startup`, `phu leftovers`, `phu cleanup` | W M | 5 and 6 | built, with `phu extensions` |
+| CLI-05 | `phu updates`, with `--json` | W M | 7 | built |
 
 A misspelled or ambiguous app name in the command line is refused with a list of matches. It never picks one.

@@ -78,7 +78,7 @@ Started on 2026-12-25. The owner had no Windows computer at hand and asked to go
 
 **Ends when:** on two real computers no folder of an installed app is listed.
 
-## Phase 6: startup and extensions (now)
+## Phase 6: startup and extensions (built, not tested by the owner)
 
 Started on 2026-12-25, on the owner's earlier words to go on with the next work. They did not approve Phase 6 by its name.
 
@@ -89,9 +89,18 @@ Started on 2026-12-25, on the owner's earlier words to go on with the next work.
 
 **Ends when:** the state agrees with the system's own tools after every switch.
 
-## Phase 7: 1.0
+## Phase 7: 1.0 (now)
 
-- UPD-01, UPD-02, SET-02, installer, signed updates, user guide, beta, 1.0
+Started on 2026-12-25 on its own branch, on the owner's earlier words to go on with the next work. They did not approve Phase 7 by its name. Nothing is published before the owner says so.
+
+- [x] UPD-01, UPD-02, SET-02 as a check that opens the page, `phu updates`
+- [x] The questions of the safety review are answered in [05](05-SAFETY-MODEL.md)
+- [x] The installer brings the license texts, and its uninstaller warns about the quarantine
+- [x] Release workflow that makes a draft, [user guide](13-USER-GUIDE.md), form for [test reports](test-reports/README.md)
+- [ ] The owner has seen the Updates screen
+- [ ] The hand tests of all phases on both systems
+- [ ] The owner has decided about signing, updates with one click, and the icon
+- [ ] The owner has agreed to a beta, and then to 1.0
 
 **Ends when:** the release steps in [10](10-BUILD-AND-RELEASE.md) are done and no known bug can lose files.
 

@@ -8,7 +8,7 @@ These rules apply to every AI agent that works in this repository. Claude Code r
 - **Type:** desktop uninstaller and leftover cleaner
 - **Platforms:** Windows 11 x64 and macOS 15+ in 1.0, Linux later
 - **License:** MIT
-- **Current phase:** 6, startup and extensions (started on 2026-12-25, on the owner's words to go on with the next work, not on an approval of Phase 6 by name). See [docs/11-ROADMAP.md](docs/11-ROADMAP.md)
+- **Current phase:** 7, updates and 1.0 (started on 2026-12-25, on the owner's words to go on with the next work, not on an approval of Phase 7 by name). No release, tag or merge to `main` without the owner. See [docs/11-ROADMAP.md](docs/11-ROADMAP.md)
 
 ## Phase gate
 

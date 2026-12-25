@@ -68,6 +68,10 @@ The keys exist for the current user and for all users. The first byte of the val
 
 Startup tasks of Store apps keep their state in `HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\<family>\<task>`, value `State`. PhUninstaller only reads it, because an app may switch only its own task. The button opens the settings page of Windows.
 
+### Updates
+
+WinGet is asked through its COM interface (`Microsoft.Management.Deployment`) and not through the text of `winget`, which is translated and cuts long names. Only the list `winget` is used, because the Store's list has terms that the user would have to accept. An app belongs to a package if the name of its registry key is one of the product codes, or its Store family is the same. Names alone are never compared. A version that WinGet calls "Unknown" does not count.
+
 ### Recycle Bin
 
 Use the Shell's `ITransferSource::RecycleItem`. According to the `trash` library's changelog, `IFileOperation::DeleteItem` can delete permanently when an item cannot be recycled. Still to **check** by hand: a file larger than the bin allows, a USB stick, a path over 260 characters. Network drives are refused before (S-06). Its size comes from `SHQueryRecycleBinW` and counts all drives.
@@ -114,6 +118,14 @@ The helper is started with `AuthorizationExecuteWithPrivileges`. Apple calls it 
 Use `launchctl print-disabled`, `enable` and `disable`. The output says `true` on some versions and `disabled` on others. The state of agents is kept for each user (`gui/<uid>`), also for those in `/Library/LaunchAgents`, so no administrator rights are needed. Daemons (`system`) need them. A job that is running goes on until the user signs out or the Mac restarts.
 
 There is no supported way to read the login items of other apps, so PhUninstaller does not list them. The button opens their page in System Settings.
+
+### Updates
+
+Asked in this order, and the first that knows the app decides:
+
+1. `SUFeedURL` in `Info.plist`: the feed of Sparkle, which many apps use for their own updates. `sparkle:version` is compared with `CFBundleVersion`. Versions for a newer macOS and test channels are left out.
+2. App Store, for apps with a receipt: `itunes.apple.com/lookup` in the country of the system.
+3. Homebrew's list of apps (`cask.json`). An app must have the same bundle name as exactly one entry, and ids that the entry names must not contradict it. Entries with versions that cannot be compared are left out.
 
 ### Plug-ins
 

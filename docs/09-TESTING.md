@@ -75,6 +75,8 @@ Take a snapshot first. Never use a computer that holds real work for the first r
 | Cleanup | Clear the cache of a browser while it is closed, and look while it is open |
 | Startup | Switch an item for you and one for all users, compare with Task Manager, sign out and in |
 | Extensions | Compare the list with the extension page of each browser |
+| Updates | Compare with `winget upgrade`, and with the internet switched off |
+| Uninstall PhUninstaller | With and without files in the quarantine. It must warn, and No must keep everything |
 | Too large for the bin | Set the bin to 100 MB, remove a 500 MB folder |
 
 The installer type of each example is checked before the test, because publishers change it.
@@ -89,11 +91,12 @@ The installer type of each example is checked before the test, because publisher
 | App in a subfolder | A test bundle |
 | Without and with Full Disk Access | Leftovers screen |
 | Startup | Switch an agent and a daemon, compare with `launchctl print-disabled`, restart |
+| Updates | An app with its own update check, one from the App Store, one that only Homebrew knows. Compare with the app itself |
 | Extensions | A sound plug-in in `/Library`, and the question of macOS about Downloads |
 | Spotlight switched off | Leftovers screen says that it is less certain |
 | App on an external drive, connected and not | Its files are not listed while it is connected |
 
-Record every hand test in `docs/test-reports/<version>.md`: system version, what was done, result, what was not tried.
+Record every hand test in [`docs/test-reports/<version>.md`](test-reports/README.md): system version, what was done, result, what was not tried.
 
 ## Claims
 

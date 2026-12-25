@@ -177,6 +177,9 @@ Every command has a schema on both sides. The engine rejects unknown fields. All
 | `history_restore` | `entryId`, `itemIds` | result per item | 4 |
 | `quarantine_purge` | `entryId`, `itemIds` | result per item | 4 |
 | `startup_set` | item id, on or off | the state read back from the system | 6 |
+| `update_open` | `appId` | none; opens the page that the engine found for this app, only `https` | 7 |
+| `own_update` | none | the newest released version, or none, and if it is newer | 7 |
+| `own_update_open` | none | none; opens the page with the releases | 7 |
 | `system_open` | one of a fixed list of settings pages | none | 2 |
 
 `job_start` also takes a channel. The job sends its messages there, in this order: any number of `progress` (how many entries were checked) and `partial` (rows as they are found), then exactly one `done` or `failed`. `done` says `finished` or `cancelled`. Each job has its own channel, so no message can arrive before the interface knows the job.
@@ -191,6 +194,8 @@ After `plan_create` the app list is read again, so an app that was installed a m
 The rows of `job_start` for Leftovers, Cleanup and Extensions are `group` (why, and the items), `summary` (open apps, places that could not be read, if Spotlight answered), `size`, `bin` and `browser` (a profile and its extensions, only to show). The engine reads Expert mode from the settings itself.
 
 The rows for Startup are `item` and `summary` (places that could not be read). `startup_set` works only with an id of the newest list. The engine reads the list again first, and refuses if the item is gone or starts something else now. The answer has the state that the system gives afterwards, and a reason if nothing was switched.
+
+The rows for Updates are `update` (an app with a newer version, and who says so) and at the end one `summary`: how many apps are up to date, the names of those that nobody could check, and the services that did not answer. A cancelled check has no `summary`, and the interface then shows nothing.
 
 The rows of `plan_execute` are `step` (`uninstaller`, `files`, `admin`), `item` with the code of the reason if it was left, and at the end perhaps `next`: a new plan with what was left and what was found after the uninstaller. It has new ids and needs its own review.
 
@@ -220,7 +225,7 @@ Errors always have this form, and the interface chooses the text by `code`:
 | Answers of the helper, readable by all, writable for administrators | `%ProgramData%\PhUninstaller\Answers\` | `/Library/Application Support/PhUninstaller/Answers/` |
 | Logs, 7 days | `%LOCALAPPDATA%\PhUninstaller\logs\` | `~/Library/Logs/PhUninstaller/` |
 
-The safety rules protect these folders, so the app cannot offer its own journal for removal. From Phase 7 on, its own uninstaller asks whether to keep the history and warns if the quarantine is not empty. Until then both stay.
+The safety rules protect these folders, so the app cannot offer its own journal for removal. They all stay when PhUninstaller is uninstalled, so that a new installation can still put things back. On Windows its uninstaller warns if the quarantine is not empty. macOS has no uninstaller that could.
 
 ## Main dependencies
 
@@ -236,9 +241,11 @@ Current versions on 2026-12-24, read from crates.io and the npm registry. Exact 
 | sysinfo | 0.40 | Running programs |
 | clap | 4.6 | Arguments of `phu` |
 | png | see `Cargo.lock` | Icons on Windows |
-| ureq | 3.6.0 | Version lookups |
+| quick-xml | see `Cargo.lock` | Update feeds of Mac apps |
 | react | 19.3.1 | Interface |
 | vite | 8.4.6 | Build |
 | vitest | 5.1.2 | Interface tests |
+
+Version lookups run through `curl`, which is part of Windows and macOS, so the app brings no code for encrypted connections of its own.
 
 `trash` is left out on purpose, see [decision 0005](decisions/0005-own-recycle-layer.md).

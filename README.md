@@ -2,7 +2,7 @@
 
 A desktop app that uninstalls programs properly, finds the files they leave behind, and lets you put a removal back.
 
-> **Status: Phase 6, startup and extensions.** The app lists what is installed, removes apps with their leftovers, finds files of apps that are gone, clears caches, switches startup items, lists browser extensions, finds old installers and puts things back. This was run on throwaway machines only, so do not use it on a computer that matters yet. There is no release to download. See the [roadmap](docs/11-ROADMAP.md).
+> **Status: Phase 7, updates and 1.0.** The app lists what is installed, removes apps with their leftovers, finds files of apps that are gone, clears caches, switches startup items, lists browser extensions, finds old installers, looks for newer versions and puts things back. This was run on throwaway machines only, so do not use it on a computer that matters yet. There is no release to download. See the [roadmap](docs/11-ROADMAP.md).
 
 ## What it will do
 
@@ -21,7 +21,7 @@ A desktop app that uninstalls programs properly, finds the files they leave behi
 1. You see the full list, with the path and the reason for every item, before anything is removed.
 2. PhUninstaller moves files to the Recycle Bin, the Trash or its own quarantine. It deletes nothing permanently unless you ask for exactly that.
 3. Only strong evidence is ticked for you. Guesses are shown unticked.
-4. Nothing about you or your apps is sent anywhere.
+4. PhUninstaller collects nothing about you. It uses the internet only when you look for newer versions, and the screen says [who is asked](docs/05-SAFETY-MODEL.md#network-and-privacy).
 
 An app's own uninstaller is outside promise 2: it deletes its own files, and PhUninstaller cannot bring those back. The app will say so on the review screen.
 
@@ -35,7 +35,7 @@ An app's own uninstaller is outside promise 2: it deletes its own files, and PhU
 
 ## Documents
 
-Start with [docs/README.md](docs/README.md). AI coding agents start with [AGENTS.md](AGENTS.md).
+How to use the app is in the [user guide](docs/13-USER-GUIDE.md). Developers start with [docs/README.md](docs/README.md). AI coding agents start with [AGENTS.md](AGENTS.md).
 
 ## Credits and license
 
