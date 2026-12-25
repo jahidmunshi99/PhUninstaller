@@ -166,7 +166,7 @@ jobs:
             Start-Sleep 1
           }
           throw 'The program is still there'
-      - name: Remove real apps of this machine and put one back
+      - name: Remove real apps and leftovers of this machine and put some back
         timeout-minutes: 15
         run: |
           cargo build --locked --release -p phu-cli -p phu-helper

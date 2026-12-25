@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Removes real apps and puts them back. Only for the throwaway machines of the CI.
+# Removes real apps and leftovers, and puts them back. Only for the throwaway machines of the CI.
 set -euo pipefail
 
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
@@ -44,6 +44,26 @@ there_and_back() {
   "$phu" history
 }
 
+# Takes one place of a scan and puts it back. $1 is "leftovers" or "cleanup".
+take_and_return() {
+  local scan="$1" file="$2" place="$2"
+  if [ "$RUNNER_OS" = Windows ]; then place="$(cygpath -w "$2")"; fi
+  echo "== $scan: take $place, then put it back"
+  # Without --yes nothing may happen.
+  "$phu" "$scan" --take "$place" | grep -F "[x] $place"
+  test -e "$file"
+  "$phu" "$scan" --take "$place" --yes | grep -F "moved  $place"
+  if [ -e "$file" ]; then echo "$file is still there"; exit 1; fi
+  "$phu" restore "$(last_removal)"
+  test -e "$file"
+}
+
+# Lists everything, for a person to judge. Then takes what this script has made itself.
+look_around() {
+  time "$phu" leftovers --expert
+  time "$phu" cleanup
+}
+
 if [ "$RUNNER_OS" = Windows ]; then
   programs="$(cygpath "$PROGRAMFILES")"
   there_and_back 'Google Chrome' "$programs/Google/Chrome"
@@ -68,6 +88,16 @@ if [ "$RUNNER_OS" = Windows ]; then
     if is_listed "$name"; then echo "$name is still listed"; exit 1; fi
     "$phu" history
   done
+
+  # What Firefox would have made again after its removal.
+  data="$(cygpath "$APPDATA")/Mozilla Firefox"
+  dumps="$(cygpath "$LOCALAPPDATA")/CrashDumps"
+  mkdir -p "$data" "$dumps"
+  echo test > "$data/file"
+  echo test > "$dumps/phu-test.dmp"
+  look_around
+  take_and_return leftovers "$data"
+  take_and_return cleanup "$dumps/phu-test.dmp"
 else
   # The machine has nobody who could type a password.
   sudo security authorizationdb write system.privilege.admin allow
@@ -81,4 +111,14 @@ else
   if is_listed 'Google Chrome'; then echo 'Chrome is still listed'; exit 1; fi
   ls "$HOME/.Trash"
   "$phu" history
+
+  data="$HOME/Library/Application Support/Google Chrome"
+  settings="$HOME/Library/Preferences/com.example.phu-test.plist"
+  cache="$HOME/Library/Caches/com.example.phu-test"
+  mkdir -p "$data" "$cache"
+  echo test | tee "$data/file" "$cache/file" > "$settings"
+  look_around
+  take_and_return leftovers "$data"
+  take_and_return leftovers "$settings"
+  take_and_return cleanup "$cache"
 fi
