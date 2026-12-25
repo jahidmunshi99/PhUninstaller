@@ -553,10 +553,10 @@
     "noneText": "This is only about the apps that could be checked.",
     "versions": "{{installed}} to {{newest}}",
     "source": {
-      "ownFeed": "Says the app’s own update address",
-      "appStore": "Says the App Store",
-      "homebrew": "Says Homebrew",
-      "winGet": "Says WinGet"
+      "ownFeed": "According to the app’s own update address",
+      "appStore": "According to the App Store",
+      "homebrew": "According to Homebrew",
+      "winGet": "According to WinGet"
     },
     "noAnswer": {
       "appStore": "The App Store did not answer, so its apps were not checked.",
