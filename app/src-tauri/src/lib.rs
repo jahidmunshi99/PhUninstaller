@@ -325,6 +325,18 @@ mod tests {
     }
 
     #[test]
+    fn only_startup_items_of_the_list_can_be_switched() {
+        let app = TestApp::new();
+        let switch = |id: &str| {
+            let input = json!({ "itemId": id, "isOn": false });
+            app.call("startup_set", input).unwrap_err()
+        };
+        let unknown = switch("00000000-0000-0000-0000-000000000000");
+        assert_eq!(unknown["code"], "ITEM_NOT_FOUND");
+        assert!(switch("C:\\Windows").get("code").is_none());
+    }
+
+    #[test]
     fn only_known_settings_pages_can_be_opened() {
         let app = TestApp::new();
         assert_eq!(
