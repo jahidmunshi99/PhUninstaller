@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use phu_core::elevated::{self, Operation, Request, Wanted};
 use phu_core::error::{EngineError, ErrorCode};
-use phu_core::execute::{HistoryState, Removals};
+use phu_core::execute::{HistoryState, Removals, Why};
 use phu_core::features::apps::Apps;
 use phu_core::jobs::{JobContext, JobEvent, Jobs};
 use phu_core::model::app::{App, Scope};
@@ -283,6 +283,19 @@ fn an_app_that_was_installed_after_the_review_keeps_its_files() {
 }
 
 #[test]
+fn an_app_that_was_installed_inside_an_item_after_the_review_keeps_it() {
+    let computer = Computer::new(|_| {});
+    let plan = computer.plan();
+    let inside = format!(r"{ROAMING}\inner");
+    let newer = app("Tide", Scope::CurrentUser, Some(Path::new(&inside)));
+    computer.platform.changes().installed.push(newer);
+    let answer = computer.execute(&plan, ticked(&plan), false);
+    assert!(answer.left(ROAMING).is_some());
+    assert!(computer.is_there(ROAMING));
+    assert_eq!(answer.left(LOCAL), None);
+}
+
+#[test]
 fn an_item_in_use_stays_and_can_be_tried_again() {
     let computer = Computer::new(|platform| {
         platform.busy.insert(LOCAL.into());
@@ -371,6 +384,27 @@ fn nothing_is_overwritten_when_it_comes_back() {
         .unwrap();
     assert!(returned[0].left.is_some());
     assert!(computer.is_there(ROAMING) && computer.is_there(&bin));
+}
+
+#[test]
+fn a_changed_journal_cannot_put_something_into_a_protected_place() {
+    let computer = Computer::new(|_| {});
+    computer.remove();
+    let journal = computer.journal();
+    let text = fs::read_to_string(&journal).unwrap();
+    let json = |place: &str| serde_json::to_string(place).unwrap();
+    let protected = r"C:\Windows\System32\Harbor Notes";
+    let changed = text.replace(&json(ROAMING), &json(protected));
+    assert_ne!(changed, text);
+    fs::write(&journal, changed).unwrap();
+    let entry = computer.removals.history().unwrap().entries.remove(0);
+    let item = entry.items.iter().find(|it| it.place == protected).unwrap();
+    let returned = computer
+        .removals
+        .put_back(&entry.id, std::slice::from_ref(&item.id))
+        .unwrap();
+    assert_eq!(returned[0].left, Some(Why::Protected));
+    assert!(!computer.is_there(protected));
 }
 
 #[test]
