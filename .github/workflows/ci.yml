@@ -117,13 +117,14 @@ jobs:
         timeout-minutes: 5
         run: |
           # It uses the internet, so its answer is for a person to judge.
+          ls target/debug/*.winmd || true
           time target/debug/phu updates || true
           if [ "$RUNNER_OS" = Windows ]; then
             winget --version || true
             winget list --source winget --accept-source-agreements --disable-interactivity | head -40 || true
             powershell -Command 'Get-AppxPackage Microsoft.DesktopAppInstaller | Format-List Name,Version,Status; whoami /groups | findstr Mandatory' || true
             runas //trustlevel:0x20000 "cmd /c $(cygpath -w "$PWD")\\target\\debug\\phu.exe updates > $(cygpath -w "$RUNNER_TEMP")\\user.txt 2>&1" || true
-            sleep 60
+            sleep 15
             cat "$RUNNER_TEMP/user.txt" || true
           fi
       - name: Look at the answers of the sources
@@ -175,6 +176,8 @@ jobs:
           if ($run.ExitCode -ne 0) { throw "The installer ended with $($run.ExitCode)" }
           Get-Item "$env:ProgramFiles/PhUninstaller/phuninstaller.exe"
           Get-Item "$env:ProgramFiles/PhUninstaller/THIRD-PARTY-LICENSES.txt"
+          # Without this file next to the program, Windows cannot connect it with WinGet.
+          Get-Item "$env:ProgramFiles/PhUninstaller/Microsoft.Management.Deployment.winmd"
           $helper = Get-Item "$env:ProgramFiles/PhUninstaller/phu-helper.exe"
           # It must also start where the Visual C++ files are not installed.
           if (Select-String 'VCRUNTIME140' $helper -Quiet) { throw 'The helper needs VCRUNTIME140' }

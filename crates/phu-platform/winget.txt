@@ -19,3 +19,7 @@ Microsoft.Management.Deployment.CompositeSearchBehavior
 Microsoft.Management.Deployment.PredefinedPackageCatalog
 Microsoft.Management.Deployment.ConnectResultStatus
 Microsoft.Management.Deployment.FindPackagesResultStatus
+
+The same .winmd is in this folder, because it must be next to the program that asks WinGet.
+SHA-256: b101a7a50b4698af369a57ec4cfbcd2df934333e2b4b8fe4ba27968f3faf7d69
+Microsoft ships it with its package for other programs in the same way.

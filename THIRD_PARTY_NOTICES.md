@@ -107,7 +107,8 @@ SOFTWARE.
 
 | File in PhUninstaller | What was taken | What changed |
 |---|---|---|
-| `crates/phu-platform/src/windows/winget_bindings.rs` | The names and forms of the interface, turned into Rust by `windows-bindgen` | Only the parts that are used, see `winget.txt` beside it |
+| `crates/phu-platform/src/windows/winget_bindings.rs` | The names and forms of the interface, turned into Rust by `windows-bindgen` | Only the parts that are used, see `crates/phu-platform/winget.txt` |
+| `crates/phu-platform/Microsoft.Management.Deployment.winmd` | The whole file, which the installer puts next to the program | Nothing |
 
 ## WebView2 loader
 

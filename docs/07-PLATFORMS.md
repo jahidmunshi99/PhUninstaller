@@ -70,7 +70,7 @@ Startup tasks of Store apps keep their state in `HKCU\Software\Classes\Local Set
 
 ### Updates
 
-WinGet is asked through its COM interface (`Microsoft.Management.Deployment`) and not through the text of `winget`, which is translated and cuts long names. Only the list `winget` is used, because the Store's list has terms that the user would have to accept. An app belongs to a package if the name of its registry key is one of the product codes, or its Store family is the same. Names alone are never compared. A version that WinGet calls "Unknown" does not count.
+WinGet is asked through its COM interface (`Microsoft.Management.Deployment`) and not through the text of `winget`, which is translated and cuts long names. Windows needs the description of this interface, `Microsoft.Management.Deployment.winmd`, next to the program that asks, or it answers "Failed to find proxy registration". The build puts it there. Only the list `winget` is used, because the Store's list has terms that the user would have to accept. An app belongs to a package if the name of its registry key is one of the product codes, or its Store family is the same. Names alone are never compared. A version that WinGet calls "Unknown" does not count.
 
 ### Recycle Bin
 
