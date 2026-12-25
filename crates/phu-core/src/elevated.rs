@@ -154,7 +154,11 @@ pub fn run(
     // An empty folder says nothing and is only in the way.
     let _ = fs::remove_dir(&helper.shelf);
     let answers = folder.join(ANSWERS);
-    let _ = fs::remove_dir_all(&answers);
+    // Old answers go one by one. The folder itself stays, because a new one would belong to somebody
+    // else on some computers, and the helper would not trust it the next time.
+    for old in fs::read_dir(&answers).into_iter().flatten().flatten() {
+        let _ = fs::remove_file(old.path());
+    }
     write_answer(&answers, request.id, &answer)
 }
 
