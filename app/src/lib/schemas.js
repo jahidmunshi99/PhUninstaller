@@ -24,7 +24,10 @@ export const appInfoSchema = v.object({
   ),
 });
 
-export const settingsSchema = v.object({ theme: v.picklist(['system', 'light', 'dark']) });
+export const settingsSchema = v.object({
+  theme: v.picklist(['system', 'light', 'dark']),
+  isExpert: v.boolean(),
+});
 
 export const errorSchema = v.object({
   code: v.picklist([
@@ -37,6 +40,7 @@ export const errorSchema = v.object({
     'PLAN_NOT_FOUND',
     'PLAN_EXPIRED',
     'ITEM_NOT_FOUND',
+    'ONLY_ONE',
     'APP_RUNNING',
     'UNINSTALLER_FAILED',
     'STILL_INSTALLED',
@@ -136,6 +140,9 @@ const reasonSchema = v.variant('code', [
       'publisher',
       'publisherPrefix',
       'programName',
+      'missingProgram',
+      'unusedIdentifier',
+      'cleanup',
     ]),
     value: v.string(),
   }),
@@ -149,13 +156,29 @@ const reasonSchema = v.variant('code', [
       'sameProgramName',
       'containsName',
       'shortName',
+      'noOwner',
     ]),
   }),
 ]);
 
+const itemSchema = v.object({
+  id: v.string(),
+  name: v.string(),
+  place: v.string(),
+  kind: v.picklist(['file', 'registry']),
+  reason: reasonSchema,
+  confidence: v.picklist(['exact', 'likely', 'weak']),
+  sharedWith: v.array(v.string()),
+  isTicked: v.boolean(),
+  needsAdmin: v.boolean(),
+});
+
+const aboutSchema = v.picklist(['app', 'leftovers', 'cleanup']);
+
 export const planSchema = v.object({
   id: v.string(),
-  appId: v.string(),
+  about: aboutSchema,
+  appId: v.nullable(v.string()),
   appName: v.string(),
   uninstaller: v.nullable(
     v.variant('kind', [
@@ -164,23 +187,34 @@ export const planSchema = v.object({
       v.object({ kind: v.literal('store') }),
     ]),
   ),
-  items: v.array(
-    v.object({
-      id: v.string(),
-      name: v.string(),
-      place: v.string(),
-      kind: v.picklist(['file', 'registry']),
-      reason: reasonSchema,
-      confidence: v.picklist(['exact', 'likely', 'weak']),
-      sharedWith: v.array(v.string()),
-      isTicked: v.boolean(),
-      needsAdmin: v.boolean(),
-    }),
-  ),
+  items: v.array(itemSchema),
   isListComplete: v.boolean(),
   unreadable: v.array(v.string()),
   refused: v.number(),
 });
+
+const groupKindSchema = v.variant('code', [
+  v.object({ code: v.literal('removed'), name: v.string(), date: v.string() }),
+  v.object({ code: v.picklist(['brokenEntry', 'missingProgram', 'noApp']), name: v.string() }),
+  v.object({ code: v.literal('unknown') }),
+  v.object({
+    code: v.literal('cleanup'),
+    category: v.picklist(['appCaches', 'logs', 'crashReports', 'temporaryFiles', 'developer']),
+  }),
+]);
+
+/** What a scan for leftovers or cleanup sends. */
+export const foundRowSchema = v.variant('type', [
+  v.object({ type: v.literal('group'), kind: groupKindSchema, items: v.array(itemSchema) }),
+  v.object({
+    type: v.literal('summary'),
+    openApps: v.array(v.string()),
+    isCertain: v.boolean(),
+    unreadable: v.array(v.string()),
+  }),
+  v.object({ type: v.literal('bin'), size: sizeSchema }),
+  v.object({ type: v.literal('size'), id: v.string(), size: sizeSchema }),
+]);
 
 /** Why an item was left alone. */
 export const whySchema = v.picklist([
@@ -217,6 +251,7 @@ export const historySchema = v.object({
     v.object({
       id: v.string(),
       appName: v.string(),
+      about: aboutSchema,
       date: v.string(),
       uninstallerRan: v.boolean(),
       wasInterrupted: v.boolean(),
@@ -251,6 +286,8 @@ export const itemSizeSchema = v.object({ id: v.string(), size: sizeSchema });
 /** @typedef {v.InferOutput<typeof appDetailsSchema>} AppDetails */
 /** @typedef {v.InferOutput<typeof systemAccessSchema>} SystemAccess */
 /** @typedef {v.InferOutput<typeof planSchema>} Plan */
+/** @typedef {v.InferOutput<typeof aboutSchema>} About */
+/** @typedef {{ kind: v.InferOutput<typeof groupKindSchema>, items: v.InferOutput<typeof itemSchema>[] }} FoundGroup */
 /** @typedef {v.InferOutput<typeof whySchema>} Why */
 /** @typedef {Omit<Extract<v.InferOutput<typeof removalRowSchema>, { type: 'item' }>, 'type'>} ItemResult */
 /** @typedef {v.InferOutput<typeof historySchema>} History */

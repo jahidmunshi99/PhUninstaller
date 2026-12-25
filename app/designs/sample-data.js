@@ -73,6 +73,7 @@ export function sampleData(platform) {
     history: [
       {
         id: 'old-1',
+        about: 'app',
         appName: 'Lumen Paint',
         date: '2026-12-18T09:12:00',
         uninstallerRan: isWindows,
@@ -102,6 +103,7 @@ export function sampleData(platform) {
       },
       {
         id: 'old-2',
+        about: 'app',
         appName: 'Birch Mail',
         date: '2026-11-30T20:47:00',
         uninstallerRan: isWindows,
@@ -132,6 +134,7 @@ function windowsPlan(appName) {
   return {
     id: 'plan',
     appId: 'app',
+    about: 'app',
     appName,
     isListComplete: true,
     unreadable: [],
@@ -227,6 +230,7 @@ function macosPlan(appName) {
   return {
     id: 'plan',
     appId: 'app',
+    about: 'app',
     appName,
     isListComplete: true,
     unreadable: [],
@@ -276,5 +280,222 @@ function macosPlan(appName) {
         size: mb(4),
       },
     ],
+  };
+}
+
+/** @type {import('../src/features/found/found-list.js').FoundList} */
+const READY = {
+  phase: 'ready',
+  groups: [],
+  sizes: {},
+  checked: 0,
+  summary: { openApps: [], isCertain: true, unreadable: [] },
+  bin: null,
+  time: '2026-12-24T14:30:00',
+  problem: null,
+};
+
+/**
+ * Makes a list as the engine would.
+ *
+ * @param {[kind: import('../src/lib/schemas.js').FoundGroup['kind'], items: [name: string, place: string, size: number | null, reason: import('../src/lib/schemas.js').Plan['items'][number]['reason'], needsAdmin?: boolean][]][]} groups
+ *   The groups with their items. A size is in megabytes, and null for a key.
+ * @param {Partial<import('../src/features/found/found-list.js').FoundList>} more What differs.
+ * @returns {import('../src/features/found/found-list.js').FoundList} The list.
+ */
+function foundList(groups, more) {
+  /** @type {Record<string, import('../src/lib/format.js').Size>} */
+  const sizes = {};
+  return {
+    ...READY,
+    groups: groups.map(([kind, items]) => ({
+      kind,
+      items: items.map(([name, place, size, reason, needsAdmin = false]) => {
+        if (size !== null) sizes[place] = mb(size);
+        return {
+          id: place,
+          name,
+          place,
+          kind: size === null ? 'registry' : 'file',
+          reason,
+          confidence: 'exact',
+          sharedWith: [],
+          isTicked: false,
+          needsAdmin,
+        };
+      }),
+    })),
+    sizes,
+    ...more,
+  };
+}
+
+/**
+ * What the two scans find.
+ *
+ * @param {'windows' | 'macos'} platform The system.
+ * @returns {Record<'leftovers' | 'cleanup', import('../src/features/found/found-list.js').FoundList>}
+ *   The lists.
+ */
+export function sampleFound(platform) {
+  const same = /** @type {const} */ ({ code: 'sameName' });
+  /**
+   * Why something can be cleared.
+   *
+   * @param {'appCaches' | 'logs' | 'crashReports' | 'temporaryFiles' | 'developer'} value What it is.
+   * @returns {{ code: 'cleanup', value: string }} The reason.
+   */
+  const clear = (value) => ({ code: 'cleanup', value });
+  if (platform === 'macos') {
+    const library = '/Users/sam/Library';
+    return {
+      leftovers: foundList(
+        [
+          [
+            { code: 'removed', name: 'Lantern Mail', date: '2026-11-02T10:00:00Z' },
+            [
+              ['Lantern Mail', `${library}/Application Support/Lantern Mail`, 640, same],
+              [
+                'com.lantern.mail.plist',
+                `${library}/Preferences/com.lantern.mail.plist`,
+                0.1,
+                { code: 'identifier', value: 'com.lantern.mail' },
+              ],
+            ],
+          ],
+          [
+            { code: 'noApp', name: 'com.maple.editor' },
+            [
+              [
+                'com.maple.editor',
+                `${library}/Caches/com.maple.editor`,
+                212,
+                { code: 'unusedIdentifier', value: 'com.maple.editor' },
+              ],
+            ],
+          ],
+          [
+            { code: 'unknown' },
+            [['Zebra', `${library}/Application Support/Zebra`, 18, { code: 'noOwner' }]],
+          ],
+        ],
+        { summary: { openApps: [], isCertain: false, unreadable: [] } },
+      ),
+      cleanup: foundList(
+        [
+          [
+            { code: 'cleanup', category: 'appCaches' },
+            [
+              [
+                'com.tidewater.player',
+                `${library}/Caches/com.tidewater.player`,
+                890,
+                clear('appCaches'),
+              ],
+              [
+                'com.paperboat.reader',
+                `${library}/Caches/com.paperboat.reader`,
+                74,
+                clear('appCaches'),
+              ],
+            ],
+          ],
+          [
+            { code: 'cleanup', category: 'logs' },
+            [['Granite Backup', `${library}/Logs/Granite Backup`, 31, clear('logs')]],
+          ],
+          [
+            { code: 'cleanup', category: 'developer' },
+            [
+              [
+                'Xcode, build output',
+                `${library}/Developer/Xcode/DerivedData`,
+                9200,
+                clear('developer'),
+              ],
+              ['npm', '/Users/sam/.npm/_cacache', 1310, clear('developer')],
+            ],
+          ],
+        ],
+        {
+          bin: mb(412),
+          summary: { openApps: ['Relay Messenger'], isCertain: true, unreadable: [] },
+        },
+      ),
+    };
+  }
+  const local = 'C:\\Users\\Sam\\AppData\\Local';
+  const menu = 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs';
+  return {
+    leftovers: foundList(
+      [
+        [
+          { code: 'removed', name: 'Lantern Mail', date: '2026-11-02T10:00:00Z' },
+          [
+            ['Lantern Mail', `${local}\\Lantern Mail`, 640, same],
+            ['Lantern Mail', 'C:\\ProgramData\\Lantern Mail', 12, same, true],
+            ['Lantern Mail', 'HKEY_CURRENT_USER\\SOFTWARE\\Lantern Mail', null, same],
+          ],
+        ],
+        [
+          { code: 'brokenEntry', name: 'Old Player' },
+          [['Old Player', `${local}\\Old Player`, 212, same]],
+        ],
+        [
+          { code: 'missingProgram', name: 'Maple Editor' },
+          [
+            [
+              'Maple Editor.lnk',
+              `${menu}\\Maple Editor.lnk`,
+              0.1,
+              { code: 'missingProgram', value: 'C:\\Program Files\\Maple\\maple.exe' },
+              true,
+            ],
+          ],
+        ],
+        [
+          { code: 'unknown' },
+          [
+            ['Zebra', 'C:\\ProgramData\\Zebra', 18, { code: 'noOwner' }, true],
+            ['tmpdata', `${local}\\tmpdata`, 3, { code: 'noOwner' }],
+          ],
+        ],
+      ],
+      {},
+    ),
+    cleanup: foundList(
+      [
+        [
+          { code: 'cleanup', category: 'appCaches' },
+          [
+            ['Tide Player', `${local}\\Tide Player\\Cache`, 890, clear('appCaches')],
+            ['Paperboat Reader', `${local}\\Paperboat\\Code Cache`, 74, clear('appCaches')],
+          ],
+        ],
+        [
+          { code: 'cleanup', category: 'crashReports' },
+          [
+            [
+              'quarry.exe.4120.dmp',
+              `${local}\\CrashDumps\\quarry.exe.4120.dmp`,
+              58,
+              clear('crashReports'),
+            ],
+          ],
+        ],
+        [
+          { code: 'cleanup', category: 'temporaryFiles' },
+          [
+            ['setup-7f2a', `${local}\\Temp\\setup-7f2a`, 340, clear('temporaryFiles')],
+            ['~df31.tmp', `${local}\\Temp\\~df31.tmp`, 2, clear('temporaryFiles')],
+          ],
+        ],
+        [
+          { code: 'cleanup', category: 'developer' },
+          [['npm', `${local}\\npm-cache`, 1310, clear('developer')]],
+        ],
+      ],
+      { bin: mb(412), summary: { openApps: ['Relay Messenger'], isCertain: true, unreadable: [] } },
+    ),
   };
 }

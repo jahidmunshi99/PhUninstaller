@@ -21,12 +21,9 @@
   "planned": {
     "title": "Not built yet",
     "phase": "It is planned for Phase {{phase}}.",
-    "leftovers": "This screen will find files from apps that are already gone.",
-    "cleanup": "This screen will clear caches, logs, crash reports and build output.",
     "startup": "This screen will switch off programs that start with the computer, and switch them back on.",
     "extensions": "This screen will show browser extensions and old installers in Downloads.",
-    "updates": "This screen will show which apps have a newer version.",
-    "history": "This screen will list everything that was removed, and put it back."
+    "updates": "This screen will show which apps have a newer version."
   },
   "settings": {
     "theme": "Theme",
@@ -43,10 +40,15 @@
       "granted": "PhUninstaller has Full Disk Access.",
       "missing": "PhUninstaller does not have Full Disk Access.",
       "unknown": "It could not be found out if PhUninstaller has Full Disk Access.",
-      "why": "macOS hides some folders from every app, for example the data of Mail, Safari and Messages. The list of apps is complete without this permission. Later, the search for leftovers will need it to look into those folders.",
+      "why": "macOS hides some folders from every app, for example the data of Mail, Safari and Messages. The list of apps is complete without this permission. The search for leftovers needs it to look into those folders.",
       "how": "Open the settings and switch PhUninstaller on. If it is not in the list, add it with the plus button. Then quit PhUninstaller and open it again. After an update you may have to remove it from the list and add it once more.",
       "open": "Open System Settings",
       "notOpened": "System Settings did not open. You find the page under Privacy & Security, Full Disk Access."
+    },
+    "expert": {
+      "title": "Expert mode",
+      "label": "Also show folders with an unknown owner",
+      "text": "Leftovers then also lists folders that no installed app seems to use. PhUninstaller cannot tell whose they are, so you can only move one at a time."
     }
   },
   "problem": {
@@ -68,7 +70,8 @@
     "STOPPED": "You stopped waiting for the app’s own uninstaller, which may still be open. PhUninstaller removed nothing.",
     "BUSY": "Another removal is going on, perhaps in another window. Try again when it is done.",
     "JOURNAL_FAILED": "PhUninstaller could not write down what it does, so it stopped. History shows what was moved until then. Perhaps the disk is full.",
-    "REMOVAL_NOT_FOUND": "This removal is not in the history any more."
+    "REMOVAL_NOT_FOUND": "This removal is not in the history any more.",
+    "ONLY_ONE": "A folder with an unknown owner can only be moved alone."
   },
   "broken": {
     "title": "PhUninstaller could not start fully",
@@ -169,7 +172,11 @@
       "publisherPrefix": "Starts with {{value}}, like other files of this publisher",
       "programName": "Named like the program {{value}}. This may be a coincidence",
       "containsName": "Contains the name of this app. This may be a coincidence",
-      "shortName": "Named like this app, but the name is short. This may be a coincidence"
+      "shortName": "Named like this app, but the name is short. This may be a coincidence",
+      "missingProgram": "Starts {{value}}, which does not exist",
+      "unusedIdentifier": "No app on this Mac is called {{value}}",
+      "noOwner": "No installed app seems to use it",
+      "cleanup": "Made again when it is needed"
     },
     "selected_one": "{{count}} item selected, {{size}}",
     "selected_other": "{{count}} items selected, {{size}}",
@@ -283,5 +290,128 @@
     "taken": "Something else is at its old place now, and it was not overwritten.",
     "stopped": "The removal was stopped before its turn.",
     "failed": "It did not work. The log file has the details."
+  },
+  "found": {
+    "count_one": "{{count}} item, {{size}}",
+    "count_other": "{{count}} items, {{size}}",
+    "measuring": "{{count}}",
+    "ready": "{{count}}. Looked on {{time}}",
+    "stopped": "{{count}}. Measuring was stopped",
+    "checked_one": "{{count}} place looked at",
+    "checked_other": "{{count}} places looked at",
+    "stop": "Stop",
+    "again": "Look again",
+    "nothing": "Nothing selected",
+    "review": "Review selection",
+    "all": "Everything of {{name}}"
+  },
+  "leftovers": {
+    "idle": "Find what removed apps left behind",
+    "idleText": "PhUninstaller looks for files whose app is gone, and says how it knows that. This only reads. You choose what to move afterwards.",
+    "look": "Look for leftovers",
+    "looking": "Looking for leftovers",
+    "lookingText": "This only reads. Nothing on your computer changes.",
+    "failed": "Leftovers could not be looked for",
+    "problem": {
+      "APPS_UNREADABLE": "The list of installed apps or running programs could not be read completely. Without it, files of an app that is still there could look like leftovers, so nothing is listed.",
+      "PLAN_EXPIRED": "This list is older than 15 minutes, and things may have changed since then. Look again. Nothing was moved."
+    },
+    "empty": "No leftovers were found",
+    "emptyText": "PhUninstaller lists only files with a clear sign that their app is gone.",
+    "uncertain": "Spotlight did not name the apps on this Mac. An app in an unusual folder could still use one of these items, so look closely.",
+    "unknown": "Unknown owner",
+    "why": {
+      "removed": "You removed this app on {{date}}",
+      "brokenEntry": "Windows still lists this app, but its program and folder are gone",
+      "missingProgram": "Starts a program that does not exist",
+      "noApp": "No app with this identifier is on this Mac",
+      "unknown": "No installed app seems to use these. Move one only if you know what it is. You can choose one at a time."
+    }
+  },
+  "cleanup": {
+    "idle": "Find files that can be cleared",
+    "idleText": "Caches, logs, crash reports and build output, which apps make again when they need them. This only reads. You choose what to move afterwards.",
+    "look": "Look for files to clear",
+    "looking": "Looking for files to clear",
+    "lookingText": "This only reads. Nothing on your computer changes.",
+    "failed": "Files to clear could not be looked for",
+    "problem": {
+      "APPS_UNREADABLE": "The system did not say which programs are running. Files of an open app must stay, so nothing is listed.",
+      "PLAN_EXPIRED": "This list is older than 15 minutes, and things may have changed since then. Look again. Nothing was moved."
+    },
+    "empty": "There is nothing to clear",
+    "emptyText": "No caches, logs or old temporary files were found.",
+    "openApps_one": "{{apps}} is open, so its caches are not listed. Close it and look again.",
+    "openApps_other": "These apps are open, so their caches are not listed: {{apps}}. Close them and look again.",
+    "bin": "The bin holds {{size}}. The space comes back when you empty it.",
+    "bin_windows": "The Recycle Bin holds {{size}}. The space comes back when you empty it.",
+    "bin_macos": "The Trash holds {{size}}. The space comes back when you empty it.",
+    "binUnknown": "The space comes back when you empty the bin.",
+    "binUnknown_windows": "The space comes back when you empty the Recycle Bin.",
+    "binUnknown_macos": "The space comes back when you empty the Trash.",
+    "categories": {
+      "appCaches": "App caches",
+      "logs": "Logs",
+      "crashReports": "Crash reports",
+      "temporaryFiles": "Temporary files",
+      "developer": "Developer files"
+    },
+    "afterwards": {
+      "appCaches": "The apps make them again. The next start can take a little longer.",
+      "logs": "Notes that apps wrote about their work. You need them only to look into a problem.",
+      "crashReports": "Notes about crashes. Keep them if you want to report one.",
+      "temporaryFiles": "Nothing in them changed for more than a week.",
+      "developer": "Downloads and build output. They are downloaded or built again, which can take a while. Close running builds first."
+    }
+  },
+  "about": {
+    "leftovers": {
+      "name": "several apps",
+      "review": {
+        "title": "Move the leftovers of {{name}}?",
+        "back": "Back to Leftovers",
+        "items": "These leftovers are moved",
+        "items_macos": "These leftovers are moved"
+      },
+      "result": {
+        "done": "The leftovers of {{name}} were moved",
+        "clean": "The leftovers of {{name}} were already gone",
+        "partly_one": "{{count}} item was left in place",
+        "partly_other": "{{count}} items were left in place"
+      },
+      "working": {
+        "start": "Starting to move the leftovers of {{name}}",
+        "items": "Moving the leftovers of {{name}}",
+        "failed": "The leftovers were not moved"
+      },
+      "history": "Leftovers of {{name}}"
+    },
+    "cleanup": {
+      "name": "Cleanup",
+      "review": {
+        "title": "Clear these files?",
+        "back": "Back to Cleanup",
+        "items": "These files are moved",
+        "items_macos": "These files are moved",
+        "itemsNote": "They go to the bin. The space comes back when you empty it.",
+        "itemsNote_windows": "They go to the Recycle Bin. The space comes back when you empty it.",
+        "itemsNote_macos": "They go to the Trash. The space comes back when you empty it."
+      },
+      "result": {
+        "done": "The files were moved",
+        "clean": "The files were already gone",
+        "partly_one": "{{count}} item was left in place",
+        "partly_other": "{{count}} items were left in place",
+        "space": "What was moved takes up {{size}} until you empty the bin. You can put it back in History.",
+        "space_windows": "What was moved takes up {{size}} until you empty the Recycle Bin. You can put it back in History.",
+        "space_macos": "What was moved takes up {{size}} until you empty the Trash. You can put it back in History."
+      },
+      "working": {
+        "start": "Starting to move the files",
+        "items": "Moving the files",
+        "failed": "The files were not moved"
+      },
+      "history": "Cleanup"
+    }
   }
 }

@@ -39,8 +39,12 @@ export function ReviewScreen({ plan, icon, skipsUninstaller = false, onCancel, o
   // The focus starts on the heading and not on the button, so Enter cannot confirm by accident.
   useEffect(() => heading.current?.focus(), []);
 
-  const weak = plan.items.filter((item) => item.confidence === 'weak');
-  const others = plan.items.filter((item) => item.confidence !== 'weak');
+  const { about, appName } = plan;
+  const isApp = about === 'app';
+  const name = appName || t(`about.${about}.name`);
+  // In a scan the user has chosen every item, so none is hidden.
+  const weak = isApp ? plan.items.filter((item) => item.confidence === 'weak') : [];
+  const others = plan.items.filter((item) => !weak.includes(item));
   const chosen = plan.items.filter((item) => ticked.has(item.id));
   const uninstaller = skipsUninstaller ? null : plan.uninstaller;
   const runsUninstaller = uninstaller !== null && uninstaller.kind !== 'missing';
@@ -86,12 +90,12 @@ export function ReviewScreen({ plan, icon, skipsUninstaller = false, onCancel, o
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-8">
         <Button look="quiet" onPress={onCancel} className="-ml-3">
           <ArrowLeft size={16} aria-hidden />
-          {t('review.back')}
+          {t([`about.${about}.review.back`, 'review.back'])}
         </Button>
         <div className="mt-3 mb-6 flex items-center gap-4">
-          <AppTile name={plan.appName} icon={icon} isLarge />
+          {isApp && <AppTile name={name} icon={icon} isLarge />}
           <h1 ref={heading} tabIndex={-1} className="text-headline font-semibold outline-none">
-            {t('review.title', { name: plan.appName })}
+            {t([`about.${about}.review.title`, 'review.title'], { name })}
           </h1>
         </div>
 
@@ -120,11 +124,11 @@ export function ReviewScreen({ plan, icon, skipsUninstaller = false, onCancel, o
 
         <section>
           <GroupHeading
-            title={t('review.items', { context: platform })}
+            title={t([`about.${about}.review.items`, 'review.items'], { context: platform })}
             badge={t('review.canReturn')}
           />
           <p className="text-small text-secondary mt-3">
-            {t('review.itemsNote', { context: platform })}
+            {t([`about.${about}.review.itemsNote`, 'review.itemsNote'], { context: platform })}
           </p>
           <ul className="mt-1 divide-y">{others.map(row)}</ul>
           {others.length === 0 && <p className="mt-3">{t('review.nothing')}</p>}

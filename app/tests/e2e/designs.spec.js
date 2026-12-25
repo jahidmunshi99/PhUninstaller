@@ -1,4 +1,4 @@
-/** @file Goes through the four designed screens. */
+/** @file Goes through the designed screens. */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
@@ -38,3 +38,26 @@ for (const system of /** @type {const} */ (['windows', 'macos'])) {
     });
   }
 }
+
+test('leftovers and cleanup are chosen, reviewed and moved in the designs', async ({ page }) => {
+  await page.goto('http://localhost:1430/designs/?system=windows');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByText('Also show folders with an unknown owner').click();
+  await page.getByRole('button', { name: 'Leftovers' }).click();
+  await page.getByRole('button', { name: 'Look for leftovers' }).click();
+  await expectAccessible(page);
+  await page.getByRole('checkbox', { name: 'Everything of Lantern Mail' }).focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByText('3 items selected')).toBeVisible();
+  await page.getByRole('button', { name: 'Review selection' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Move the leftovers of Lantern Mail?',
+  );
+  await page.getByRole('button', { name: 'Move items' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'The leftovers of Lantern Mail were moved',
+  );
+  await page.getByRole('button', { name: 'Cleanup' }).click();
+  await page.getByRole('button', { name: 'Look for files to clear' }).click();
+  await expectAccessible(page);
+});

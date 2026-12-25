@@ -7,6 +7,12 @@ const details = JSON.parse(readFileSync('../tests/ipc/app-details.json', 'utf8')
 const plan = JSON.parse(readFileSync('../tests/ipc/plan.json', 'utf8'));
 const removalRows = JSON.parse(readFileSync('../tests/ipc/removal-rows.json', 'utf8'));
 const history = JSON.parse(readFileSync('../tests/ipc/history.json', 'utf8'));
+const foundRows = JSON.parse(readFileSync('../tests/ipc/found-rows.json', 'utf8')).map(
+  (/** @type {any} */ row, /** @type {number} */ index) =>
+    row.items
+      ? { ...row, items: row.items.map((/** @type {object} */ it) => ({ ...it, id: `${index}` })) }
+      : row,
+);
 const info = JSON.parse(readFileSync('../tests/ipc/app-info.json', 'utf8'));
 
 /**
@@ -17,81 +23,92 @@ const info = JSON.parse(readFileSync('../tests/ipc/app-info.json', 'utf8'));
  * @param {number} [count] How many apps are installed.
  */
 async function open(page, failing = [], count = 20) {
-  await page.addInitScript(([answer, appDetails, removal, broken, length, happened, past]) => {
-    let settings = { theme: 'system' };
-    /** @type {((message: unknown) => void)[]} */
-    const callbacks = [];
-    /** @type {Record<string, (input: any) => unknown>} */
-    const commands = {
-      app_info: () => answer,
-      settings_get: () => settings,
-      settings_set: (input) => (settings = input.settings),
-      job_start: ({ events }) => {
-        const rows = Array.from({ length }, (_, index) => ({
-          type: 'app',
-          id: `app-${index}`,
-          name: `Example ${index}`,
-          publisher: index % 2 ? 'A publisher with quite a long name, Limited' : null,
-          version: '1.0',
-          installed: '2026-12-24',
-          scope: 'allUsers',
-        }));
-        const messages = [
-          { type: 'partial', rows },
-          {
-            type: 'partial',
-            rows: [{ type: 'place', place: 'storePackages', hidden: 3, unreadable: 1 }],
-          },
-          ...rows.map(({ id }, index) => ({
-            type: 'partial',
-            rows: [{ type: 'update', id, size: { kind: 'known', bytes: index * 1e6 } }],
-          })),
-          { type: 'done', outcome: 'finished' },
-        ];
-        messages.forEach((message, index) => callbacks[events.id]?.({ index, message }));
-        return 'job';
-      },
-      apps_details: ({ appId }) => ({
-        ...appDetails,
-        id: appId,
-        location: `C:\\Program Files\\${'A long folder name '.repeat(8)}`,
-      }),
-      apps_show_folder: () => null,
-      plan_create: () => removal,
-      plan_measure: () => 'measure',
-      plan_execute: ({ events }) => {
-        const first = { type: 'partial', rows: happened.slice(0, 1) };
-        callbacks[events.id]?.({ index: 0, message: first });
-        Object.assign(window, {
-          finish: () => {
-            const rest = { type: 'partial', rows: happened.slice(1) };
-            callbacks[events.id]?.({ index: 1, message: rest });
+  await page.addInitScript(
+    ([answer, appDetails, removal, broken, length, happened, past, found]) => {
+      let settings = { theme: 'system', isExpert: false };
+      /** @type {((message: unknown) => void)[]} */
+      const callbacks = [];
+      /** @type {Record<string, (input: any) => unknown>} */
+      const commands = {
+        app_info: () => answer,
+        settings_get: () => settings,
+        settings_set: (input) => (settings = input.settings),
+        job_start: ({ feature, events }) => {
+          if (feature !== 'apps') {
             const last = { type: 'done', outcome: 'finished' };
-            callbacks[events.id]?.({ index: 2, message: last });
-          },
-        });
-        return 'removal';
-      },
-      history_list: () => past,
-      job_cancel: () => null,
-      system_access: () => ({ fullDiskAccess: 'missing' }),
-    };
-    Object.assign(window, {
-      __TAURI_INTERNALS__: {
-        transformCallback: (/** @type {any} */ callback) => callbacks.push(callback) - 1,
-        unregisterCallback: () => {},
-        invoke: async (/** @type {string} */ command, /** @type {unknown} */ input) => {
-          if (broken.includes(command)) {
-            throw {
-              code: command === 'settings_set' ? 'SETTINGS_NOT_SAVED' : 'INTERNAL',
-              detail: '',
-            };
+            [{ type: 'partial', rows: found }, last].forEach((message, index) =>
+              callbacks[events.id]?.({ index, message }),
+            );
+            return 'scan';
           }
-          return commands[command]?.(input);
+          const rows = Array.from({ length }, (_, index) => ({
+            type: 'app',
+            id: `app-${index}`,
+            name: `Example ${index}`,
+            publisher: index % 2 ? 'A publisher with quite a long name, Limited' : null,
+            version: '1.0',
+            installed: '2026-12-24',
+            scope: 'allUsers',
+          }));
+          const messages = [
+            { type: 'partial', rows },
+            {
+              type: 'partial',
+              rows: [{ type: 'place', place: 'storePackages', hidden: 3, unreadable: 1 }],
+            },
+            ...rows.map(({ id }, index) => ({
+              type: 'partial',
+              rows: [{ type: 'update', id, size: { kind: 'known', bytes: index * 1e6 } }],
+            })),
+            { type: 'done', outcome: 'finished' },
+          ];
+          messages.forEach((message, index) => callbacks[events.id]?.({ index, message }));
+          return 'job';
         },
-      },
-    });
-  }, /** @type {const} */ ([info, details, plan, failing, count, removalRows, history]));
+        apps_details: ({ appId }) => ({
+          ...appDetails,
+          id: appId,
+          location: `C:\\Program Files\\${'A long folder name '.repeat(8)}`,
+        }),
+        apps_show_folder: () => null,
+        plan_create: () => removal,
+        plan_choose: ({ feature }) => ({ ...removal, about: feature, uninstaller: null }),
+        plan_measure: () => 'measure',
+        plan_execute: ({ events }) => {
+          const first = { type: 'partial', rows: happened.slice(0, 1) };
+          callbacks[events.id]?.({ index: 0, message: first });
+          Object.assign(window, {
+            finish: () => {
+              const rest = { type: 'partial', rows: happened.slice(1) };
+              callbacks[events.id]?.({ index: 1, message: rest });
+              const last = { type: 'done', outcome: 'finished' };
+              callbacks[events.id]?.({ index: 2, message: last });
+            },
+          });
+          return 'removal';
+        },
+        history_list: () => past,
+        job_cancel: () => null,
+        system_access: () => ({ fullDiskAccess: 'missing' }),
+      };
+      Object.assign(window, {
+        __TAURI_INTERNALS__: {
+          transformCallback: (/** @type {any} */ callback) => callbacks.push(callback) - 1,
+          unregisterCallback: () => {},
+          invoke: async (/** @type {string} */ command, /** @type {unknown} */ input) => {
+            if (broken.includes(command)) {
+              throw {
+                code: command === 'settings_set' ? 'SETTINGS_NOT_SAVED' : 'INTERNAL',
+                detail: '',
+              };
+            }
+            return commands[command]?.(input);
+          },
+        },
+      });
+    },
+    /** @type {const} */ ([info, details, plan, failing, count, removalRows, history, foundRows]),
+  );
   await page.goto('http://localhost:4173');
 }
 
@@ -177,5 +194,35 @@ test('a removal can be followed by everyone in the smallest window', async ({ pa
   await page.getByRole('button', { name: 'Delete permanently' }).click();
   await expect(page.getByRole('button', { name: 'Yes, delete permanently' })).toBeVisible();
   await expectAccessible();
-  await page.screenshot({ path: '/tmp/history.png' });
 });
+
+for (const { screen, look } of [
+  { screen: 'Leftovers', look: 'Look for leftovers' },
+  { screen: 'Cleanup', look: 'Look for files to clear' },
+]) {
+  test(`${screen} can be used by everyone in the smallest window`, async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 560 });
+    await open(page);
+    const heading = page.getByRole('heading', { level: 1 });
+    const expectAccessible = async () =>
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.getByRole('button', { name: screen, exact: true }).click();
+    await page.getByRole('button', { name: look }).click();
+    const review = page.getByRole('button', { name: 'Review selection' });
+    await expect(review).toBeDisabled();
+    await expect(review).toBeInViewport({ ratio: 1 });
+    await expectAccessible();
+    await page.getByRole('checkbox', { name: 'Everything of App caches' }).focus();
+    await page.keyboard.press('Space');
+    await expect(page.getByText('1 item selected')).toBeVisible();
+    await review.click();
+    await expect(heading).toBeFocused();
+    await expectAccessible();
+    await page.getByRole('button', { name: 'Move items' }).click();
+    await page.evaluate('finish()');
+    await expect(heading).toContainText('1 item was left in place');
+    await expectAccessible();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByRole('button', { name: look })).toBeVisible();
+  });
+}

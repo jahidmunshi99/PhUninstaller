@@ -1,6 +1,7 @@
 /** @file The settings. */
 import { useTranslation } from 'react-i18next';
 import { Label, Radio, RadioGroup } from 'react-aria-components';
+import { Checkbox } from '../../components/Checkbox.jsx';
 import { ScreenHeader } from '../../components/ScreenHeader.jsx';
 import { FullDiskAccess } from './FullDiskAccess.jsx';
 
@@ -29,7 +30,9 @@ export function SettingsScreen({ settings, version, problem, onChange }) {
         )}
         <RadioGroup
           value={settings.theme}
-          onChange={(theme) => onChange({ theme: /** @type {(typeof THEMES)[number]} */ (theme) })}
+          onChange={(theme) =>
+            onChange({ ...settings, theme: /** @type {(typeof THEMES)[number]} */ (theme) })
+          }
           className="flex flex-col gap-2"
         >
           <Label className="text-strong font-semibold">{t('settings.theme')}</Label>
@@ -44,6 +47,16 @@ export function SettingsScreen({ settings, version, problem, onChange }) {
             </Radio>
           ))}
         </RadioGroup>
+        <section className="flex max-w-xl flex-col gap-2">
+          <h2 className="text-strong font-semibold">{t('settings.expert.title')}</h2>
+          <Checkbox
+            isSelected={settings.isExpert}
+            onChange={(isExpert) => onChange({ ...settings, isExpert })}
+          >
+            {t('settings.expert.label')}
+          </Checkbox>
+          <p className="text-secondary">{t('settings.expert.text')}</p>
+        </section>
         <FullDiskAccess />
         <section className="flex flex-col gap-1">
           <h2 className="text-strong font-semibold">{t('settings.about')}</h2>

@@ -7,6 +7,7 @@ import info from '../../tests/ipc/app-info.json';
 import plan from '../../tests/ipc/plan.json';
 import history from '../../tests/ipc/history.json';
 import rows from '../../tests/ipc/app-rows.json';
+import foundRows from '../../tests/ipc/found-rows.json';
 import removalRows from '../../tests/ipc/removal-rows.json';
 import { App } from './App.jsx';
 import en from './locales/en.json';
@@ -19,11 +20,11 @@ test('the side bar has the features of the engine in the same order', () => {
 });
 
 test('a feature that is not built says when it comes', async () => {
-  mockIPC((command) => (command === 'app_info' ? info : { theme: 'system' }));
+  mockIPC((command) => (command === 'app_info' ? info : { theme: 'system', isExpert: false }));
   render(<App />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Cleanup' }));
-  expect(screen.getByText(en.planned.cleanup)).toBeVisible();
-  expect(screen.getByText('It is planned for Phase 5.')).toBeVisible();
+  await userEvent.click(await screen.findByRole('button', { name: 'Startup' }));
+  expect(screen.getByText(en.planned.startup)).toBeVisible();
+  expect(screen.getByText('It is planned for Phase 6.')).toBeVisible();
 });
 
 test('the engine only gets the settings it knows', async () => {
@@ -32,12 +33,12 @@ test('the engine only gets the settings it knows', async () => {
   mockIPC((command, input) => {
     if (command === 'app_info') return info;
     if (command === 'settings_set') calls.push(input);
-    return { theme: calls.length > 0 ? 'dark' : 'system' };
+    return { theme: calls.length > 0 ? 'dark' : 'system', isExpert: true };
   });
   render(<App />);
   await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
   await userEvent.click(screen.getByRole('radio', { name: 'Dark' }));
-  expect(calls).toEqual([{ settings: { theme: 'dark' } }]);
+  expect(calls).toEqual([{ settings: { theme: 'dark', isExpert: true } }]);
   expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
 });
 
@@ -57,7 +58,7 @@ const mockEngine = (more) =>
   mockIPC((command, input) => {
     if (more[command]) return more[command](input);
     if (command === 'app_info') return info;
-    if (command === 'settings_get') return { theme: 'system' };
+    if (command === 'settings_get') return { theme: 'system', isExpert: false };
     return null;
   });
 
@@ -304,4 +305,89 @@ test('the history puts back, says why something stayed, and asks before it delet
   expect(calls).toHaveLength(1);
   await userEvent.click(screen.getByRole('button', { name: en.history.purgeConfirm }));
   expect(calls).toEqual([input, input]);
+});
+
+/** The rows of a scan with ids that differ, as the engine makes them. */
+const leftoverRows = foundRows.map((row, index) =>
+  'items' in row
+    ? { ...row, items: row.items?.map((item) => ({ ...item, id: `item-${index}` })) }
+    : row,
+);
+
+test('leftovers are looked for on demand, chosen, reviewed and moved', async () => {
+  /** @type {string[]} */
+  const scans = [];
+  /** @type {any} */
+  let removal;
+  const chosen = {
+    ...plan,
+    about: 'leftovers',
+    appId: null,
+    uninstaller: null,
+    appName: 'Harbor Notes',
+  };
+  mockEngine({
+    job_start: ({ feature, events }) => {
+      scans.push(feature);
+      if (feature === 'leftovers') events.onmessage({ type: 'partial', rows: leftoverRows });
+      events.onmessage({ type: 'done', outcome: 'finished' });
+      return 'scan';
+    },
+    plan_choose: (input) => {
+      expect(input).toEqual({ feature: 'leftovers', itemIds: ['item-0'] });
+      return chosen;
+    },
+    plan_measure: () => 'measure',
+    plan_execute: ({ events }) => {
+      removal = events;
+      return 'removal';
+    },
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Leftovers' }));
+  expect(scans).not.toContain('leftovers');
+  await userEvent.click(screen.getByRole('button', { name: en.leftovers.look }));
+  const notes = await screen.findByRole('checkbox', { name: 'C:\\ProgramData\\Harbor Notes' });
+  const zebra = screen.getByRole('checkbox', { name: 'C:\\ProgramData\\Zebra' });
+  expect(notes).not.toBeChecked();
+  expect(screen.getByText(en.leftovers.uncertain)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Review selection' })).toBeDisabled();
+
+  // One with an unknown owner is always alone.
+  await userEvent.click(notes);
+  await userEvent.click(zebra);
+  expect(notes).not.toBeChecked();
+  await userEvent.click(notes);
+  expect(zebra).not.toBeChecked();
+  await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Leftovers' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Review selection' }));
+
+  const heading = await screen.findByRole('heading', { level: 1 });
+  expect(heading).toHaveTextContent('Move the leftovers of Harbor Notes?');
+  await userEvent.click(screen.getByRole('button', { name: 'Move items' }));
+  removal.onmessage({ type: 'partial', rows: removalRows.slice(1, 2) });
+  removal.onmessage({ type: 'done', outcome: 'finished' });
+  expect(await screen.findByText('The leftovers of Harbor Notes were moved')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+  // The old list is out of date.
+  expect(await screen.findByRole('button', { name: en.leftovers.look })).toBeVisible();
+});
+
+test('a choice that is too old says so and keeps the list', async () => {
+  mockEngine({
+    job_start: ({ feature, events }) => {
+      if (feature === 'cleanup') events.onmessage({ type: 'partial', rows: leftoverRows });
+      events.onmessage({ type: 'done', outcome: 'finished' });
+      return 'scan';
+    },
+    plan_choose: () => Promise.reject({ code: 'PLAN_EXPIRED', detail: '' }),
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Cleanup' }));
+  await userEvent.click(screen.getByRole('button', { name: en.cleanup.look }));
+  await userEvent.click(await screen.findByRole('checkbox', { name: 'Everything of App caches' }));
+  expect(screen.getByText(/Tidal Chat is open/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Review selection' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(en.cleanup.problem.PLAN_EXPIRED);
 });

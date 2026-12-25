@@ -107,6 +107,16 @@ function channel(onEvent) {
 export const createPlan = (appId) => call('plan_create', planSchema, { appId });
 
 /**
+ * Makes a plan of the items that the user chose in the newest scan. It removes nothing.
+ *
+ * @param {'leftovers' | 'cleanup'} feature The scan.
+ * @param {string[]} itemIds The items.
+ * @returns {Promise<import('./schemas.js').Plan>} The plan.
+ */
+export const choosePlan = (feature, itemIds) =>
+  call('plan_choose', planSchema, { feature, itemIds });
+
+/**
  * Starts measuring the items of a plan.
  *
  * @param {string} planId The plan.

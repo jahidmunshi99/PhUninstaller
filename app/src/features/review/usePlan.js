@@ -16,7 +16,7 @@ import { itemSizeSchema } from '../../lib/schemas.js';
  *   The plan as soon as it is there, why there is none, and a way to try again.
  */
 export function usePlan(appId, given = null) {
-  const [plan, setPlan] = useState(/** @type {Plan | null} */ (null));
+  const [plan, setPlan] = useState(given);
   const [sizes, setSizes] = useState(/** @type {Record<string, Size>} */ ({}));
   const [isMeasured, setMeasured] = useState(false);
   const [problem, setProblem] = useState(

@@ -1,11 +1,13 @@
 /**
- * @file The clickable designs of Phase 1. They show the real components of the app with made-up
+ * @file The clickable designs of Phases 1 and 5. They show the real components of the app with made-up
  * apps, so that the owner can try them before the engine behind them exists.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Sidebar } from '../src/components/Sidebar.jsx';
 import { AppsScreen } from '../src/features/apps/AppsScreen.jsx';
 import { HistoryScreen } from '../src/features/history/HistoryScreen.jsx';
+import { NOT_LOOKED, tick } from '../src/features/found/found-list.js';
+import { FoundScreen } from '../src/features/found/FoundScreen.jsx';
 import { features } from '../src/features/index.js';
 import { PlannedScreen } from '../src/features/planned/PlannedScreen.jsx';
 import { ResultScreen } from '../src/features/review/ResultScreen.jsx';
@@ -13,7 +15,7 @@ import { ReviewScreen } from '../src/features/review/ReviewScreen.jsx';
 import { SettingsScreen } from '../src/features/settings/SettingsScreen.jsx';
 import { PlatformProvider } from '../src/lib/platform.js';
 import { applyTheme } from '../src/lib/theme.js';
-import { sampleData } from './sample-data.js';
+import { sampleData, sampleFound } from './sample-data.js';
 
 const WIDTH = 1100;
 const HEIGHT = 720;
@@ -47,8 +49,8 @@ export function DesignPage() {
     <div className="stage">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <p className="mr-auto max-w-xl">
-          <strong className="font-semibold">Screen designs for Phase 1.</strong> Select an app and
-          press Uninstall to go through all four screens. The apps are made up and nothing is
+          <strong className="font-semibold">Screen designs of PhUninstaller.</strong> New in Phase
+          5: Leftovers, Cleanup and Expert mode in the settings. The apps are made up and nothing is
           removed.
         </p>
         <Choice
@@ -115,18 +117,57 @@ function Choice({ label, value, options, onChange }) {
  * @returns {import('react').ReactElement} The window.
  */
 function Window({ platform, theme, onTheme }) {
-  const [data] = useState(() => sampleData(platform));
+  const [data] = useState(() => ({ ...sampleData(platform), found: sampleFound(platform) }));
   const [screen, setScreen] = useState(
     /** @type {import('../src/components/Sidebar.jsx').ScreenId | 'review' | 'result'} */ ('apps'),
   );
   const [appName, setAppName] = useState('');
+  const [title, setTitle] = useState('');
+  const [isExpert, setExpert] = useState(false);
+  const [looked, setLooked] = useState(/** @type {string[]} */ ([]));
+  const [ticked, setTicked] = useState(/** @type {ReadonlySet<string>} */ (new Set()));
+  const [about, setAbout] = useState(/** @type {import('../src/lib/schemas.js').About} */ ('app'));
   const [removed, setRemoved] = useState(/** @type {string[]} */ ([]));
   const [results, setResults] = useState(
     /** @type {import('../src/features/review/ResultScreen.jsx').ResultItem[]} */ ([]),
   );
   const [entries, setEntries] = useState(data.history);
 
-  const plan = data.plan(appName);
+  /**
+   * What a scan found, as far as the settings show it.
+   *
+   * @param {'leftovers' | 'cleanup'} feature Which scan.
+   * @returns {import('../src/features/found/found-list.js').FoundList} The list.
+   */
+  const listOf = (feature) => {
+    if (!looked.includes(feature)) return NOT_LOOKED;
+    const list = data.found[feature];
+    const groups = list.groups.filter(({ kind }) => isExpert || kind.code !== 'unknown');
+    return { ...list, groups };
+  };
+  /** @returns {import('../src/features/review/ReviewScreen.jsx').PlanView} The plan. */
+  const makePlan = () => {
+    if (about === 'app') return data.plan(appName);
+    const { groups, sizes } = listOf(about);
+    const chosen = groups.filter(({ items }) => items.some((item) => ticked.has(item.id)));
+    const [only] = chosen;
+    return {
+      id: about,
+      about,
+      appId: null,
+      appName: chosen.length === 1 && only && 'name' in only.kind ? only.kind.name : '',
+      uninstaller: null,
+      items: chosen
+        .flatMap((group) => group.items)
+        .filter((item) => ticked.has(item.id))
+        .map((item) => ({ ...item, isTicked: true, size: sizes[item.id] ?? null })),
+      isListComplete: true,
+      unreadable: [],
+      refused: 0,
+    };
+  };
+  const plan = makePlan();
+  const start = about === 'app' ? 'apps' : about;
 
   /** @param {string[]} itemIds What the user chose. */
   const confirm = (itemIds) => {
@@ -140,11 +181,14 @@ function Window({ platform, theme, onTheme }) {
     const moved = items.filter((item) => !item.left);
     setResults(items);
     setRemoved([...removed, appName]);
+    setLooked([]);
+    setTicked(new Set());
     if (moved.length > 0) {
       setEntries([
         {
           id: `new-${entries.length}`,
-          appName,
+          about,
+          appName: plan.appName,
           date: '2026-12-24T14:30:00',
           uninstallerRan: plan.uninstaller !== null,
           wasInterrupted: false,
@@ -185,8 +229,11 @@ function Window({ platform, theme, onTheme }) {
   return (
     <div className="flex min-h-0 flex-1">
       <Sidebar
-        current={screen === 'review' || screen === 'result' ? 'apps' : screen}
-        onOpen={setScreen}
+        current={screen === 'review' || screen === 'result' ? start : screen}
+        onOpen={(id) => {
+          setScreen(id);
+          setTicked(new Set());
+        }}
       />
       <main className="flex min-w-0 flex-1 flex-col">
         {screen === 'apps' && (
@@ -200,22 +247,29 @@ function Window({ platform, theme, onTheme }) {
             onRefresh={() => {}}
             onStop={() => {}}
             onUninstall={(app) => {
+              setAbout('app');
               setAppName(app.name);
+              setTitle(app.name);
               setScreen('review');
             }}
           />
         )}
         {screen === 'review' && (
-          <ReviewScreen plan={plan} onCancel={() => setScreen('apps')} onConfirm={confirm} />
+          <ReviewScreen plan={plan} onCancel={() => setScreen(start)} onConfirm={confirm} />
         )}
         {screen === 'result' && (
           <ResultScreen
-            appName={appName}
+            about={about}
+            appName={title}
             items={results}
-            next={{ ...plan, items: plan.items.filter((item) => data.leftInPlace[item.id]) }}
+            next={
+              about === 'app'
+                ? { ...plan, items: plan.items.filter((item) => data.leftInPlace[item.id]) }
+                : null
+            }
             onNext={() => setScreen('review')}
             onHistory={() => setScreen('history')}
-            onClose={() => setScreen('apps')}
+            onClose={() => setScreen(start)}
           />
         )}
         {screen === 'history' && (
@@ -228,15 +282,38 @@ function Window({ platform, theme, onTheme }) {
         )}
         {screen === 'settings' && (
           <SettingsScreen
-            settings={{ theme }}
+            settings={{ theme, isExpert }}
             version="0.1.0"
             problem={null}
-            onChange={(settings) => onTheme(settings.theme === 'dark' ? 'dark' : 'light')}
+            onChange={(settings) => {
+              setExpert(settings.isExpert);
+              onTheme(settings.theme === 'dark' ? 'dark' : 'light');
+            }}
           />
         )}
-        {planned && screen !== 'apps' && screen !== 'history' && (
-          <PlannedScreen feature={planned} />
+        {(screen === 'leftovers' || screen === 'cleanup') && (
+          <FoundScreen
+            key={screen}
+            feature={screen}
+            list={listOf(screen)}
+            ticked={ticked}
+            onLook={() => setLooked([...looked, screen])}
+            onStop={() => {}}
+            onTick={(ids, isTicked) =>
+              setTicked(tick(data.found[screen].groups, ticked, ids, isTicked))
+            }
+            onReview={() => {
+              const { groups } = data.found[screen];
+              const names = groups.flatMap(({ kind, items }) =>
+                'name' in kind && items.some((item) => ticked.has(item.id)) ? [kind.name] : [],
+              );
+              setTitle(names.length === 1 ? (names[0] ?? '') : 'several apps');
+              setAbout(screen);
+              setScreen('review');
+            }}
+          />
         )}
+        {planned && planned.phase > 5 && <PlannedScreen feature={planned} />}
       </main>
     </div>
   );

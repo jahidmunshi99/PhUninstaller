@@ -14,24 +14,35 @@ import { useRemoval } from './useRemoval.js';
 const WITHOUT_IT = ['STILL_INSTALLED', 'UNINSTALLER_FAILED'];
 
 /**
- * Leads through the removal of one app. Nothing happens before the button in the review.
+ * What is removed: an app of the list, or a plan of items that the user chose in a scan.
+ *
+ * @typedef {object} Subject
+ * @property {import('../../lib/schemas.js').About} about What it is about.
+ * @property {string} name The app, or what stands for several.
+ * @property {string} [appId] The app, if it is one of the list.
+ * @property {string | undefined} [icon] Its icon.
+ * @property {import('../../lib/schemas.js').Plan} [plan] The plan, if it is there already.
+ */
+
+/**
+ * Leads through one removal. Nothing happens before the button in the review.
  *
  * @param {object} props What to remove and do.
- * @param {import('../apps/app-list.js').AppItem} props.app The app.
+ * @param {Subject} props.subject What is removed.
  * @param {(isWorking: boolean) => void} props.onWorking Told when work starts and ends. Must stay
  *   the same function.
  * @param {() => void} props.onHistory Opens the history.
  * @param {() => void} props.onClose The way back to the list.
  * @returns {import('react').ReactElement} The screen.
  */
-export function RemovalScreen({ app, onWorking, onHistory, onClose }) {
+export function RemovalScreen({ subject, onWorking, onHistory, onClose }) {
   const { t } = useTranslation();
   const platform = usePlatform();
   const removal = useRemoval(onWorking);
   const [review, setReview] = useState(
     /** @type {{ round: number, given: import('../../lib/schemas.js').Plan | null, skips: boolean }} */ ({
       round: 0,
-      given: null,
+      given: subject.plan ?? null,
       skips: false,
     }),
   );
@@ -47,6 +58,14 @@ export function RemovalScreen({ app, onWorking, onHistory, onClose }) {
     removal.reset();
   };
 
+  const { about, name } = subject;
+  /**
+   * A text that can be different for a scan.
+   *
+   * @param {string} key Its key.
+   * @returns {string[]} The special one, and the general one.
+   */
+  const own = (key) => [`about.${about}.${key}`, key];
   const { phase, step, items, next, problem } = removal.state;
   if (phase === 'working') {
     return (
@@ -54,7 +73,7 @@ export function RemovalScreen({ app, onWorking, onHistory, onClose }) {
         key="working"
         isScreen
         icon={LoaderCircle}
-        title={t(`working.${step ?? 'start'}`, { name: app.name, context: platform })}
+        title={t(own(`working.${step ?? 'start'}`), { name, context: platform })}
         action={
           step !== 'admin' && (
             <Button onPress={removal.stop}>
@@ -73,16 +92,19 @@ export function RemovalScreen({ app, onWorking, onHistory, onClose }) {
         key="failed"
         isScreen
         icon={CircleAlert}
-        title={t('working.failed', { name: app.name })}
+        title={t(own('working.failed'), { name })}
         action={
           <div className="flex flex-wrap gap-3">
-            <Button look="primary" onPress={() => reviewAgain({ skips: review.skips })}>
-              {t('working.reviewAgain')}
-            </Button>
+            {/* A plan works once. The engine makes a new one only for an app. */}
+            {subject.appId && (
+              <Button look="primary" onPress={() => reviewAgain({ skips: review.skips })}>
+                {t('working.reviewAgain')}
+              </Button>
+            )}
             {WITHOUT_IT.includes(problem) && (
               <Button onPress={() => reviewAgain({ skips: true })}>{t('working.without')}</Button>
             )}
-            <Button onPress={onClose}>{t('review.back')}</Button>
+            <Button onPress={onClose}>{t(own('review.back'))}</Button>
           </div>
         }
       >
@@ -93,7 +115,8 @@ export function RemovalScreen({ app, onWorking, onHistory, onClose }) {
   if (phase === 'done') {
     return (
       <ResultScreen
-        appName={app.name}
+        about={about}
+        appName={name}
         items={items}
         next={next}
         onNext={() => reviewAgain({ given: next })}
@@ -105,7 +128,7 @@ export function RemovalScreen({ app, onWorking, onHistory, onClose }) {
   return (
     <Review
       key={review.round}
-      app={app}
+      subject={subject}
       given={review.given}
       skipsUninstaller={review.skips}
       onCancel={onClose}
@@ -118,22 +141,22 @@ export function RemovalScreen({ app, onWorking, onHistory, onClose }) {
  * Finds the plan and shows it.
  *
  * @param {object} props What to show and do.
- * @param {import('../apps/app-list.js').AppItem} props.app The app.
+ * @param {Subject} props.subject What is removed.
  * @param {import('../../lib/schemas.js').Plan | null} props.given A plan that is there already.
  * @param {boolean} props.skipsUninstaller If the app's own uninstaller is left out.
  * @param {() => void} props.onCancel The way back.
  * @param {(planId: string, itemIds: string[]) => void} props.onConfirm Starts the removal.
  * @returns {import('react').ReactElement} The review.
  */
-function Review({ app, given, skipsUninstaller, onCancel, onConfirm }) {
+function Review({ subject, given, skipsUninstaller, onCancel, onConfirm }) {
   const { t } = useTranslation();
-  const { plan, problem, retry } = usePlan(app.id, given);
+  const { plan, problem, retry } = usePlan(subject.appId ?? '', given);
 
   if (plan) {
     return (
       <ReviewScreen
         plan={plan}
-        icon={app.icon}
+        icon={subject.icon}
         skipsUninstaller={skipsUninstaller}
         onCancel={onCancel}
         onConfirm={(itemIds) => onConfirm(plan.id, itemIds)}
@@ -146,7 +169,7 @@ function Review({ app, given, skipsUninstaller, onCancel, onConfirm }) {
       key="failed"
       isScreen
       icon={CircleAlert}
-      title={t('review.failed', { name: app.name })}
+      title={t('review.failed', { name: subject.name })}
       action={
         <div className="flex gap-3">
           <Button look="primary" onPress={retry}>
@@ -163,7 +186,7 @@ function Review({ app, given, skipsUninstaller, onCancel, onConfirm }) {
       key="searching"
       isScreen
       icon={FolderSearch}
-      title={t('review.searching', { name: app.name })}
+      title={t('review.searching', { name: subject.name })}
       action={back}
     >
       <p role="status">{t('review.searchingText')}</p>

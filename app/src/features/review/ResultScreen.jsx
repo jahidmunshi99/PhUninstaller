@@ -11,11 +11,11 @@ import { usePlatform } from '../../lib/platform.js';
 /**
  * The result of a removal: what was left in place first, because that is what the user may act on.
  *
- * @param {{ appName: string, items: ResultItem[], next: import('../../lib/schemas.js').Plan | null, onNext: () => void, onHistory: () => void, onClose: () => void }} props
- *   The app, its items, the plan for what is left, and what the buttons do.
+ * @param {{ about?: import('../../lib/schemas.js').About, appName: string, items: ResultItem[], next: import('../../lib/schemas.js').Plan | null, onNext: () => void, onHistory: () => void, onClose: () => void }} props
+ *   What it was about, the app, its items, the plan for what is left, and what the buttons do.
  * @returns {import('react').ReactElement} The screen.
  */
-export function ResultScreen({ appName, items, next, onNext, onHistory, onClose }) {
+export function ResultScreen({ about = 'app', appName, items, next, onNext, onHistory, onClose }) {
   const { t } = useTranslation();
   const platform = usePlatform();
   const heading = useRef(/** @type {HTMLHeadingElement | null} */ (null));
@@ -45,11 +45,15 @@ export function ResultScreen({ appName, items, next, onNext, onHistory, onClose 
           tabIndex={-1}
           className="text-headline mt-3 max-w-2xl font-semibold outline-none"
         >
-          {t(`result.${headline}`, { name: appName, count: left.length })}
+          {t([`about.${about}.result.${headline}`, `result.${headline}`], {
+            name: appName,
+            count: left.length,
+          })}
         </h1>
         {moved.length > 0 && (
           <p className="text-secondary mt-2">
-            {t('result.space', {
+            {t([`about.${about}.result.space`, 'result.space'], {
+              context: platform,
               size: formatSize(addSizes(moved.map((item) => item.size)), platform),
             })}
           </p>

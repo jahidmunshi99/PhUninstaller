@@ -7,20 +7,32 @@ import { Notice } from './components/Notice.jsx';
 import { Sidebar } from './components/Sidebar.jsx';
 import { AppsScreen } from './features/apps/AppsScreen.jsx';
 import { useAppList } from './features/apps/useAppList.js';
+import { FoundScreen } from './features/found/FoundScreen.jsx';
+import { useFound } from './features/found/useFound.js';
 import { features } from './features/index.js';
 import { PlannedScreen } from './features/planned/PlannedScreen.jsx';
 import { HistoryPage } from './features/history/HistoryPage.jsx';
 import { RemovalScreen } from './features/review/RemovalScreen.jsx';
 import { SettingsScreen } from './features/settings/SettingsScreen.jsx';
-import { getAppDetails, getAppInfo, getSettings, saveSettings, showAppFolder } from './lib/ipc.js';
+import {
+  choosePlan,
+  getAppDetails,
+  getAppInfo,
+  getSettings,
+  saveSettings,
+  showAppFolder,
+} from './lib/ipc.js';
 import { PlatformProvider } from './lib/platform.js';
 import { applyTheme } from './lib/theme.js';
 
 /** @typedef {import('./lib/schemas.js').Settings} Settings */
 /** @typedef {import('./lib/ipc.js').EngineProblem} EngineProblem */
 
+/** The screens that are there. The others say when they come. */
+const BUILT = ['apps', 'leftovers', 'cleanup', 'history'];
+
 /** @type {Settings} */
-const DEFAULTS = { theme: 'system' };
+const DEFAULTS = { theme: 'system', isExpert: false };
 
 /**
  * The whole app.
@@ -35,21 +47,33 @@ export function App() {
     /** @type {import('./components/Sidebar.jsx').ScreenId} */ ('apps'),
   );
   const [removed, setRemoved] = useState(
-    /** @type {import('./features/apps/app-list.js').AppItem | null} */ (null),
+    /** @type {import('./features/review/RemovalScreen.jsx').Subject | null} */ (null),
+  );
+  const [choosing, setChoosing] = useState(
+    /** @type {{ isBusy: boolean, problem: string | null }} */ ({ isBusy: false, problem: null }),
   );
   const [isWorking, setWorking] = useState(false);
   const { settings, problem, change } = useSettings();
   // Kept here, so that the list is still there after a look at another screen.
   const { list, refresh, stop } = useAppList(info !== null);
+  const leftovers = useFound('leftovers');
+  const cleanup = useFound('cleanup');
+  const { forget: forgetLeftovers } = leftovers;
+  const { forget: forgetCleanup } = cleanup;
+  // Expert mode changes what is listed.
+  useEffect(forgetLeftovers, [forgetLeftovers, settings.isExpert]);
 
   const onWorking = useCallback(
     /** @param {boolean} isNow If a removal is going on. */
     (isNow) => {
       setWorking(isNow);
       // The removed app must not stay in the list.
-      if (!isNow) refresh();
+      if (isNow) return;
+      refresh();
+      forgetLeftovers();
+      forgetCleanup();
     },
-    [refresh],
+    [refresh, forgetLeftovers, forgetCleanup],
   );
 
   const start = useCallback(() => {
@@ -79,6 +103,26 @@ export function App() {
   if (!info) return null;
 
   const feature = features.find(({ id }) => id === screen);
+  /** @type {import('./components/Sidebar.jsx').ScreenId | null} */
+  const removalScreen = removed && (removed.about === 'app' ? 'apps' : removed.about);
+  const found = { leftovers, cleanup };
+
+  /**
+   * Lets the engine make a plan of the choice, and opens its review.
+   *
+   * @param {'leftovers' | 'cleanup'} about Which scan it is.
+   * @returns {void}
+   */
+  const review = (about) => {
+    setChoosing({ isBusy: true, problem: null });
+    choosePlan(about, [...found[about].ticked]).then(
+      (plan) => {
+        setChoosing({ isBusy: false, problem: null });
+        setRemoved({ about, name: plan.appName || t(`about.${about}.name`), plan });
+      },
+      (problem) => setChoosing({ isBusy: false, problem: problem.code }),
+    );
+  };
   return (
     <PlatformProvider value={info.platform}>
       <div className="flex h-full">
@@ -86,6 +130,7 @@ export function App() {
           current={screen}
           onOpen={(id) => {
             setScreen(id);
+            setChoosing((before) => ({ ...before, problem: null }));
             // The review and the result wait while another screen is open. Only a second press on
             // the open screen goes back to the list, and never while a removal is running.
             if (id === screen && !isWorking) setRemoved(null);
@@ -93,9 +138,12 @@ export function App() {
         />
         <main className="flex min-w-0 flex-1 flex-col">
           {removed && (
-            <div className={screen === 'apps' ? 'contents' : 'hidden'}>
+            <div
+              key={removed.plan?.id ?? removed.appId}
+              className={screen === removalScreen ? 'contents' : 'hidden'}
+            >
               <RemovalScreen
-                app={removed}
+                subject={removed}
                 onWorking={onWorking}
                 onHistory={() => {
                   setScreen('history');
@@ -105,20 +153,34 @@ export function App() {
               />
             </div>
           )}
-          {screen === 'apps' && !removed && (
+          {screen === 'apps' && screen !== removalScreen && (
             <AppsScreen
               list={list}
               loadDetails={getAppDetails}
               onOpenFolder={showAppFolder}
               onRefresh={refresh}
               onStop={stop}
-              onUninstall={setRemoved}
+              onUninstall={({ id, name, icon }) =>
+                setRemoved({ about: 'app', name, appId: id, icon })
+              }
             />
           )}
           {screen === 'history' && <HistoryPage onChange={refresh} />}
-          {feature && screen !== 'apps' && screen !== 'history' && (
-            <PlannedScreen feature={feature} />
+          {(screen === 'leftovers' || screen === 'cleanup') && screen !== removalScreen && (
+            <FoundScreen
+              key={screen}
+              feature={screen}
+              list={found[screen].list}
+              ticked={found[screen].ticked}
+              problem={choosing.problem}
+              isBusy={isWorking || choosing.isBusy}
+              onLook={found[screen].look}
+              onStop={found[screen].stop}
+              onTick={found[screen].onTick}
+              onReview={() => review(screen)}
+            />
           )}
+          {feature && !BUILT.includes(feature.id) && <PlannedScreen feature={feature} />}
           {!feature && (
             <SettingsScreen
               settings={settings}

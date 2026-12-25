@@ -89,6 +89,9 @@ export function HistoryScreen({
 function Entry({ entry, isOpen, onToggle, reasons, isBusy, onPutBack, onPurge }) {
   const { t } = useTranslation();
   const platform = usePlatform();
+  const { about } = entry;
+  const name = entry.appName || t(`about.${about}.name`);
+  const title = about === 'app' ? name : t(`about.${about}.history`, { name });
   const inBin = entry.items.filter((item) => item.state === 'moved');
   const kept = inBin.filter((item) => item.isInQuarantine);
   const stayed = entry.items.filter((item) => reasons[item.id]);
@@ -108,9 +111,9 @@ function Entry({ entry, isOpen, onToggle, reasons, isBusy, onPutBack, onPurge })
             aria-hidden
             className={`text-secondary transition-transform ${isOpen ? 'rotate-90' : ''}`}
           />
-          <AppTile name={entry.appName} />
+          <AppTile name={name} />
           <span className="min-w-0">
-            <span className="block truncate font-medium">{entry.appName}</span>
+            <span className="block truncate font-medium">{title}</span>
             <span className="text-small text-secondary block">
               {formatMoment(entry.date)}
               {' · '}
