@@ -62,8 +62,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
-      - run: cargo clippy --locked -p phu-core -p phu-platform -p phu-cli --all-targets -- -D warnings
-      - run: cargo test --locked -p phu-core -p phu-platform -p phu-cli
+      - run: cargo clippy --locked -p phu-core -p phu-platform -p phu-helper -p phu-cli --all-targets -- -D warnings
+      - run: cargo test --locked -p phu-core -p phu-platform -p phu-helper -p phu-cli
 
   build:
     name: Build (${{ matrix.name }})
@@ -89,6 +89,9 @@ jobs:
         working-directory: app
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
+        env:
+          # Uses the real bin, registry and helper, in folders and keys that the tests make.
+          PHU_SYSTEM_TESTS: 1
       - name: List the apps of this machine
         timeout-minutes: 5
         run: |
@@ -107,7 +110,7 @@ jobs:
             'Windows Terminal' 'Python Launcher'; do
             "$phu" plan "$app" || true
           done
-      - run: pnpm tauri build --bundles ${{ matrix.bundle }} -- --locked
+      - run: pnpm bundle --bundles ${{ matrix.bundle }} -- --locked
         working-directory: app
       - name: Check the signature
         if: runner.os == 'macOS'
@@ -115,6 +118,7 @@ jobs:
           app="target/release/bundle/macos/PhUninstaller.app"
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dvvv "$app" 2>&1 | grep -E 'flags=.*adhoc.*runtime'
+          codesign --verify --strict --verbose=2 "$app/Contents/MacOS/phu-helper"
       - name: Install it for all users
         if: runner.os == 'Windows'
         shell: pwsh
@@ -123,6 +127,9 @@ jobs:
           $run = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
           if ($run.ExitCode -ne 0) { throw "The installer ended with $($run.ExitCode)" }
           Get-Item "$env:ProgramFiles/PhUninstaller/phuninstaller.exe"
+          $helper = Get-Item "$env:ProgramFiles/PhUninstaller/phu-helper.exe"
+          # It must also start where the Visual C++ files are not installed.
+          if (Select-String 'VCRUNTIME140' $helper -Quiet) { throw 'The helper needs VCRUNTIME140' }
       - name: Start it and see that the interface reaches the engine
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
@@ -158,6 +165,11 @@ jobs:
             Start-Sleep 1
           }
           throw 'The program is still there'
+      - name: Remove real apps of this machine and put one back
+        timeout-minutes: 15
+        run: |
+          cargo build --locked --release -p phu-cli -p phu-helper
+          .github/scripts/real-removal.sh target/release/phu
       - name: Pack the build
         run: |
           mkdir out

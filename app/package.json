@@ -15,6 +15,7 @@
     "build:designs": "vite build --config vite.designs.config.js",
     "preview": "vite preview",
     "tauri": "tauri",
+    "bundle": "node scripts/build-helper.js && tauri build --config src-tauri/tauri.bundle.conf.json",
     "format": "prettier --write . ../tests/ipc",
     "format:check": "prettier --check . ../tests/ipc",
     "lint": "eslint . --max-warnings 0",
