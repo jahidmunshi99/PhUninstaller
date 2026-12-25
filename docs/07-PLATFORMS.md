@@ -64,7 +64,7 @@ Services and scheduled tasks are only listed in 1.0. Removing them needs its own
 | `Run`, 32-bit on 64-bit Windows | `Run32` |
 | Startup folder | `StartupFolder` |
 
-The keys exist for the current user and for all users. The first byte of the value holds the state: even is on, odd is off. The value format is not documented by Microsoft, the comparison with Task Manager is still to **check**. Firefox reads and writes it the same way. An item without a value is on. The keys are always in the 64-bit view, also `Run32`.
+The keys exist for the current user and for all users. The first byte of the value holds the state: even is on, odd is off. The value format is not documented by Microsoft. CI switches one item of each kind and reads what Task Manager says about it, and Firefox reads and writes it the same way. An item without a value is on. The keys are always in the 64-bit view, also `Run32`.
 
 Startup tasks of Store apps keep their state in `HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\<family>\<task>`, value `State`. PhUninstaller only reads it, because an app may switch only its own task. The button opens the settings page of Windows.
 

@@ -29,7 +29,7 @@ At the end CI removes real apps on these machines, which are thrown away afterwa
 | macOS | Firefox | Goes to the Trash, comes back, every file has the same content and the signature is still valid. A folder of the system goes through the helper |
 | macOS | Google Chrome | Goes to the Trash and is gone from the list |
 
-The same script switches startup items off and on, and takes and returns an installer in Downloads and, on macOS, a screen saver. On macOS `launchctl bootstrap` must refuse to start an agent and a daemon that are switched off, and start them when they are on. On Windows `.github/scripts/task-manager.ps1` writes down what the Startup page of Task Manager says before and after.
+The same script switches startup items off and on, and takes and returns an installer in Downloads and, on macOS, a screen saver. On macOS `launchctl bootstrap` must refuse to start an agent and a daemon that are switched off, and start them when they are on. On Windows `.github/scripts/task-manager.ps1` fails if the Startup page of Task Manager does not say the same as PhUninstaller, for the two `Run` keys of all users, the one of the user, and the startup folder.
 
 The machines have nobody to answer a prompt. On Windows everything already runs as administrator, and on macOS the script switches the password window off. So the prompts themselves need a test by hand.
 

@@ -25,6 +25,7 @@ $link = (New-Object -ComObject WScript.Shell).CreateShortcut(
 $link.TargetPath = "$env:SystemRoot\System32\notepad.exe"
 $link.Save()
 
+# Returns what the page says: the name of each program, and if it is enabled.
 function Read-TaskManager {
   $process = Start-Process taskmgr.exe -ArgumentList '/0', '/startup' -PassThru
   Start-Sleep 12
@@ -32,18 +33,36 @@ function Read-TaskManager {
   $all = [Windows.Automation.Condition]::TrueCondition
   $window = $root.FindAll('Children', $all) | Where-Object { $_.Current.Name -eq 'Task Manager' }
   if (-not $window) { throw 'Task Manager has no window here' }
-  $window.FindAll('Descendants', $all) | ForEach-Object {
-    "$($_.Current.ControlType.ProgrammaticName) | $($_.Current.Name)" }
-  Get-Process taskmgr -ErrorAction SilentlyContinue | Stop-Process -Force
+  $states = @{}
+  $program = ''
+  foreach ($element in $window.FindAll('Descendants', $all)) {
+    $name = $element.Current.Name
+    if ($element.Current.ControlType.ProgrammaticName -eq 'ControlType.TreeItem') {
+      $program = $name
+    } elseif ($program -and $name -in 'Enabled', 'Disabled') {
+      $states[$program] = $name
+    }
+  }
+  Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
   Start-Sleep 2
+  $states
 }
 
-& $Phu startup
-Write-Output '== Task Manager, everything on'
-Read-TaskManager
-foreach ($name in 'phu-test-user', 'phu-test-all', 'phu-test-32', 'phu-test-link') {
-  & $Phu startup --off $name
+# Fails if Task Manager does not say the same about all four items.
+function Assert-State([string] $Expected) {
+  $states = Read-TaskManager
+  $states | Format-Table | Out-String | Write-Output
+  foreach ($program in 'calc', 'charmap', 'mspaint', 'notepad') {
+    if ($states[$program] -ne $Expected) {
+      throw "Task Manager says '$($states[$program])' for $program, and not '$Expected'"
+    }
+  }
 }
+
+$names = 'phu-test-user', 'phu-test-all', 'phu-test-32', 'phu-test-link'
 & $Phu startup
-Write-Output '== Task Manager, four items off'
-Read-TaskManager
+Assert-State Enabled
+foreach ($name in $names) { & $Phu startup --off $name }
+Assert-State Disabled
+foreach ($name in $names) { & $Phu startup --on $name }
+Assert-State Enabled
