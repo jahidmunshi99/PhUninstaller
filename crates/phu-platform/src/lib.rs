@@ -2,6 +2,8 @@
 //! nothing. See `docs/07-PLATFORMS.md`.
 
 mod changes;
+#[allow(dead_code, reason = "every system uses its own half")]
+mod cleanup;
 pub mod fake;
 mod folders;
 mod process;

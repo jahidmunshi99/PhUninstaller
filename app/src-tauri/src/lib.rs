@@ -119,6 +119,7 @@ fn with_commands<R: tauri::Runtime>(
             commands::info::app_info,
             commands::jobs::job_cancel,
             commands::jobs::job_start,
+            commands::plans::plan_choose,
             commands::plans::plan_create,
             commands::plans::plan_measure,
             commands::removals::history_list,
@@ -219,7 +220,7 @@ mod tests {
         let app = TestApp::new();
         assert_eq!(
             app.call("settings_get", json!({})),
-            Ok(json!({ "theme": "system" }))
+            Ok(json!({ "theme": "system", "isExpert": false }))
         );
         let dark = example("settings");
         assert_eq!(
@@ -234,7 +235,8 @@ mod tests {
         let app = TestApp::new();
         for wrong in [
             json!({ "theme": "purple" }),
-            json!({ "theme": "dark", "path": "C:\\" }),
+            json!({ "theme": "dark", "isExpert": true, "path": "C:\\" }),
+            json!({ "theme": "dark" }),
             json!({}),
         ] {
             assert!(
@@ -244,7 +246,7 @@ mod tests {
         }
         assert_eq!(
             app.call("settings_get", json!({})),
-            Ok(json!({ "theme": "system" }))
+            Ok(json!({ "theme": "system", "isExpert": false }))
         );
     }
 
@@ -303,6 +305,22 @@ mod tests {
         let missing = json!({ "appId": "C:\\ProgramData\\Example" });
         let refused = app.call("plan_create", missing).unwrap_err();
         assert_eq!(refused["code"], "APP_NOT_FOUND");
+    }
+
+    #[test]
+    fn only_items_of_a_scan_can_be_chosen() {
+        let app = TestApp::new();
+        let choose = |feature: &str| {
+            let id = "00000000-0000-0000-0000-000000000000";
+            let input = json!({ "feature": feature, "itemIds": [id] });
+            app.call("plan_choose", input).unwrap_err()["code"].clone()
+        };
+        let path = json!({ "feature": "leftovers", "itemIds": ["C:\\Windows"] });
+        assert!(app.call("plan_choose", path).is_err());
+        assert_eq!(choose("leftovers"), "PLAN_EXPIRED");
+        assert_eq!(choose("startup"), "FEATURE_UNAVAILABLE");
+        let start = json!({ "feature": "cleanup", "events": "__CHANNEL__:1" });
+        assert!(app.call("job_start", start).unwrap().is_string());
     }
 
     #[test]

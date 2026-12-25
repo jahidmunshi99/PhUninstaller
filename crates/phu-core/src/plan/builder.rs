@@ -2,11 +2,12 @@
 
 use std::collections::HashSet;
 
-use super::{Item, ItemId, ItemKind, Plan, PlanId};
+use super::{About, Item, ItemId, ItemKind, Plan, PlanId};
 use crate::error::EngineError;
 use crate::features::apps::Everything;
+use crate::features::found::candidate;
 use crate::matching::names::{Names, plain};
-use crate::matching::rules::{Candidate, Confidence, Evidence, PlaceKind, claim};
+use crate::matching::rules::{Confidence, Evidence, PlaceKind, claim};
 use crate::model::app::{App, AppSource};
 use crate::model::target::Target;
 use crate::platform::{FoundEntry, Platform, Surroundings};
@@ -81,7 +82,8 @@ pub fn build(platform: &dyn Platform, app: &App, all: &Everything) -> Result<Pla
     items.sort_by_key(|item| std::cmp::Reverse(item.confidence));
     Ok(Plan {
         id: PlanId::new(),
-        app_id: app.id.clone(),
+        about: About::App,
+        app_id: Some(app.id.clone()),
         app_name: app.name.clone(),
         uninstaller: platform.uninstaller(app),
         items,
@@ -119,21 +121,6 @@ fn drop_inner_items(items: &mut Vec<Item>, style: Style) {
         let place = comparable(&item.place, style);
         !ticked.iter().any(|outer| is_inside(&place, outer, style))
     });
-}
-
-fn candidate<'a>(
-    entry: &'a FoundEntry,
-    kind: PlaceKind,
-    publisher: Option<&'a str>,
-) -> Candidate<'a> {
-    Candidate {
-        kind,
-        name: &entry.name,
-        path: entry.target.to_string(),
-        is_folder: entry.is_folder,
-        publisher,
-        starts: entry.starts.as_deref(),
-    }
 }
 
 struct Search<'a> {

@@ -40,15 +40,30 @@ impl ItemId {
     }
 }
 
-/// Everything that belongs to an app.
+/// What a plan is about.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum About {
+    /// An app that is installed.
+    #[default]
+    App,
+    /// Files of apps that are gone.
+    Leftovers,
+    /// Caches and the like.
+    Cleanup,
+}
+
+/// Everything that belongs to an app, or that the user chose in a scan.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Plan {
     /// Its id.
     pub id: PlanId,
-    /// The app.
-    pub app_id: AppId,
-    /// The name of the app.
+    /// What it is about.
+    pub about: About,
+    /// The app, if it is about one that is installed.
+    pub app_id: Option<AppId>,
+    /// The name of the app. Empty if it is about more than one, or about none.
     pub app_name: String,
     /// The app's own uninstaller, which would run first.
     pub uninstaller: Option<Uninstaller>,

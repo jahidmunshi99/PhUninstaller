@@ -1,6 +1,10 @@
 //! The list of features. Each one gets its own module here when it is built.
 
 pub mod apps;
+pub mod cleanup;
+pub mod finder;
+pub mod found;
+pub mod leftovers;
 
 use serde::{Deserialize, Serialize};
 
@@ -53,8 +57,14 @@ pub const FEATURES: [Feature; 7] = [
         id: FeatureId::Apps,
         stage: Stage::Preview,
     },
-    planned(FeatureId::Leftovers),
-    planned(FeatureId::Cleanup),
+    Feature {
+        id: FeatureId::Leftovers,
+        stage: Stage::Preview,
+    },
+    Feature {
+        id: FeatureId::Cleanup,
+        stage: Stage::Preview,
+    },
     planned(FeatureId::Startup),
     planned(FeatureId::Extensions),
     planned(FeatureId::Updates),

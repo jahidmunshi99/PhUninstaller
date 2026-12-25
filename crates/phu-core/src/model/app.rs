@@ -28,7 +28,7 @@ impl AppId {
 }
 
 /// Where the system keeps the app.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum AppSource {
     /// An `Uninstall` key in the registry.

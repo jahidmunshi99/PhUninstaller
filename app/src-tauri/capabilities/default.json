@@ -11,6 +11,7 @@
     "allow-history-restore",
     "allow-job-cancel",
     "allow-job-start",
+    "allow-plan-choose",
     "allow-plan-create",
     "allow-plan-execute",
     "allow-plan-measure",

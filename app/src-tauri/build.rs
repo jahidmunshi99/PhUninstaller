@@ -9,6 +9,7 @@ fn main() {
         "history_restore",
         "job_cancel",
         "job_start",
+        "plan_choose",
         "plan_create",
         "plan_execute",
         "plan_measure",

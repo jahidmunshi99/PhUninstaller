@@ -3,9 +3,11 @@
 use std::sync::Arc;
 
 use phu_core::error::{EngineError, ErrorCode};
+use phu_core::execute::Removals;
 use phu_core::features::FeatureId;
 use phu_core::features::apps::Apps;
 use phu_core::jobs::{JobEvent, JobId, Jobs};
+use phu_core::settings::SettingsStore;
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -18,6 +20,8 @@ use tauri::ipc::Channel;
 pub fn job_start(
     jobs: State<'_, Jobs>,
     apps: State<'_, Arc<Apps>>,
+    removals: State<'_, Arc<Removals>>,
+    settings: State<'_, SettingsStore>,
     feature: FeatureId,
     events: Channel<JobEvent>,
 ) -> Result<JobId, EngineError> {
@@ -25,6 +29,14 @@ pub fn job_start(
         FeatureId::Apps => {
             let apps = Arc::clone(&apps);
             jobs.start(sender(events), move |job| apps.scan(job))
+        }
+        FeatureId::Leftovers | FeatureId::Cleanup => {
+            let finder = Arc::clone(removals.finder());
+            // Settings that cannot be read are no yes.
+            let is_expert = settings.load().is_ok_and(|it| it.is_expert);
+            jobs.start(sender(events), move |job| {
+                finder.scan(feature, is_expert, job)
+            })
         }
         _ => Err(EngineError::new(
             ErrorCode::FeatureUnavailable,

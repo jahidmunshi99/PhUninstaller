@@ -13,6 +13,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use phu_core::features::apps::Apps;
+use phu_core::features::found::GroupKind;
+use phu_core::features::leftovers::{self, RemovedApp};
 use phu_core::matching::rules::Confidence;
 use phu_core::model::app::{App, AppId, AppSource, Location, Scope};
 use phu_core::plan::Item;
@@ -21,13 +23,26 @@ use phu_platform::fake::FakePlatform;
 
 /// The lines after one `remove`.
 struct Block {
-    app: AppId,
+    /// `None` for the leftovers of all apps that are gone.
+    app: Option<AppId>,
     title: String,
     expected: Vec<(String, String)>,
 }
 
-fn read(text: &str) -> (FakePlatform, Vec<Block>) {
-    let mut computer = FakePlatform::default();
+/// A made-up computer, and what is asked about it.
+struct Case {
+    computer: FakePlatform,
+    /// Apps that the history knows.
+    removed: Vec<(RemovedApp, String)>,
+    blocks: Vec<Block>,
+}
+
+fn read(text: &str) -> Case {
+    let mut computer = FakePlatform {
+        elsewhere: Some(Vec::new()),
+        ..FakePlatform::default()
+    };
+    let mut removed = Vec::new();
     let mut blocks: Vec<Block> = Vec::new();
     let lines = text.lines().map(str::trim);
     for line in lines.filter(|line| !line.is_empty() && !line.starts_with('#')) {
@@ -46,6 +61,25 @@ fn read(text: &str) -> (FakePlatform, Vec<Block>) {
         } else if let Some(text) = line.strip_prefix("hidden app ") {
             let app = app(text, Scope::AllUsers, computer.is_mac);
             computer.hidden_apps.push(app);
+        } else if let Some(text) = line.strip_prefix("app elsewhere ") {
+            let app = app(text, Scope::AllUsers, computer.is_mac);
+            computer.elsewhere.as_mut().unwrap().push(app);
+        } else if let Some(text) = line.strip_prefix("broken app ") {
+            let app = app(text, Scope::AllUsers, computer.is_mac);
+            computer.broken_apps.insert(app.name.clone());
+            computer.all_users.push(app);
+        } else if let Some(text) = line.strip_prefix("removed app ") {
+            let app = app(text, Scope::AllUsers, computer.is_mac);
+            let publisher = app.publisher.clone();
+            removed.push((RemovedApp::new(&app, publisher), "2026-12-01".into()));
+        } else if let Some(path) = line.strip_prefix("runs ") {
+            computer.used.push(path.into());
+        } else if line.starts_with("leftovers") {
+            blocks.push(Block {
+                app: None,
+                title: line.into(),
+                expected: Vec::new(),
+            });
         } else if let Some(text) = line.strip_prefix("link ") {
             computer.links.extend([pair(text)]);
         } else if let Some(text) = line.strip_prefix("starts ") {
@@ -63,12 +97,13 @@ fn read(text: &str) -> (FakePlatform, Vec<Block>) {
                 .chain(&computer.current_user)
                 .filter(|app| app.name == name);
             blocks.push(Block {
-                app: same
-                    .nth(number)
-                    .unwrap_or_else(|| panic!("{name}"))
-                    .id
-                    .clone(),
-                title: text.into(),
+                app: Some(
+                    same.nth(number)
+                        .unwrap_or_else(|| panic!("{name}"))
+                        .id
+                        .clone(),
+                ),
+                title: format!("remove {text}"),
                 expected: Vec::new(),
             });
         } else {
@@ -86,7 +121,24 @@ fn read(text: &str) -> (FakePlatform, Vec<Block>) {
         .map(|path| format!("{path}{sign}content"))
         .collect();
     computer.files.extend(folders);
-    (computer, blocks)
+    Case {
+        computer,
+        removed,
+        blocks,
+    }
+}
+
+/// Why something is a leftover, and never ticked.
+fn sign(kind: &GroupKind, item: &Item) -> String {
+    assert!(!item.is_ticked, "{}", item.place);
+    match kind {
+        GroupKind::Removed { name, .. } => format!("removed {name}"),
+        GroupKind::BrokenEntry { name } => format!("broken {name}"),
+        GroupKind::MissingProgram { name } => format!("missing {name}"),
+        GroupKind::NoApp { name } => format!("no app {name}"),
+        GroupKind::Unknown => "unknown".into(),
+        GroupKind::Cleanup { .. } => "cleanup".into(),
+    }
 }
 
 fn app(text: &str, scope: Scope, is_mac: bool) -> App {
@@ -142,21 +194,37 @@ fn every_made_up_computer_gets_the_expected_plans() {
             continue;
         }
         files += 1;
-        let (computer, blocks) = read(&fs::read_to_string(&path).unwrap());
+        let Case {
+            computer,
+            removed,
+            blocks,
+        } = read(&fs::read_to_string(&path).unwrap());
         let platform = Arc::new(computer);
         let apps = Arc::new(Apps::new(platform.clone()));
-        let plans = Plans::new(platform, apps);
+        let plans = Plans::new(platform.clone(), apps.clone());
         for block in blocks {
-            let plan = plans.create(&block.app).unwrap();
-            let mut found: BTreeMap<String, String> = plan
-                .items
-                .iter()
-                .map(|item| (FakePlatform::text(&item.target), verdict(item)))
-                .collect();
+            let mut found: BTreeMap<String, String> = if let Some(app) = &block.app {
+                let items = plans.create(app).unwrap().items;
+                let verdicts = items.iter();
+                verdicts
+                    .map(|item| (FakePlatform::text(&item.target), verdict(item)))
+                    .collect()
+            } else {
+                let is_expert = block.title == "leftovers expert";
+                let all = apps.everything().unwrap();
+                let found = leftovers::find(&*platform, &all, &removed, is_expert, &|_| true);
+                let mut all = BTreeMap::new();
+                for group in found.unwrap().groups {
+                    for item in &group.items {
+                        all.insert(FakePlatform::text(&item.target), sign(&group.kind, item));
+                    }
+                }
+                all
+            };
             let mut problem = |place: &str, expected: &str, found: &str| {
                 writeln!(
                     problems,
-                    "{} | remove {} | {place}: expected {expected}, found {found}",
+                    "{} | {} | {place}: expected {expected}, found {found}",
                     path.file_stem().unwrap().display(),
                     block.title,
                 )

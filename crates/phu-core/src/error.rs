@@ -24,6 +24,8 @@ pub enum ErrorCode {
     PlanExpired,
     /// The plan has no item with this id.
     ItemNotFound,
+    /// An item with an unknown owner can only be removed alone.
+    OnlyOne,
     /// The app is open. It has to be closed first.
     AppRunning,
     /// The app's own uninstaller could not be started, or Windows refused to remove the package.

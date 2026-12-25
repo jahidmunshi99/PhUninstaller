@@ -5,6 +5,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::names::{Names, plain};
+use crate::features::found::Category;
 use crate::safety::text::{Style, comparable, folded, is_within};
 
 /// From this length on, a name alone is good evidence (E-06).
@@ -90,6 +91,14 @@ pub enum Evidence {
     ContainsName,
     /// E-10: named like the app, but the name is short.
     ShortName,
+    /// G-03: it starts a program that does not exist.
+    MissingProgram(String),
+    /// G-04: no app has this identifier.
+    UnusedIdentifier(String),
+    /// Nothing says whose it is.
+    NoOwner,
+    /// It is made again when it is needed.
+    Cleanup(Category),
 }
 
 impl Evidence {
@@ -106,7 +115,11 @@ impl Evidence {
             Self::WorkedOutFolder
             | Self::SameProgramName
             | Self::Publisher(_)
-            | Self::PublisherPrefix(_) => Confidence::Likely,
+            | Self::PublisherPrefix(_)
+            | Self::MissingProgram(_)
+            | Self::UnusedIdentifier(_) => Confidence::Likely,
+            // These say nothing about an owner.
+            Self::NoOwner | Self::Cleanup(_) => Confidence::Weak,
             Self::ProgramName(_) | Self::ContainsName | Self::ShortName => Confidence::Weak,
         }
     }
@@ -171,7 +184,7 @@ fn identifier(names: &Names, item: &Candidate<'_>) -> Option<Evidence> {
 }
 
 /// The name without the endings that macOS adds.
-fn identifier_in(name: &str) -> String {
+pub(crate) fn identifier_in(name: &str) -> String {
     let name = folded(name);
     MAC_ENDINGS
         .iter()

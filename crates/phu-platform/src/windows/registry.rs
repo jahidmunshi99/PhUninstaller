@@ -13,7 +13,7 @@ use winreg::enums::{
     HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY,
 };
 
-use super::entry::{Entry, Listed, to_app};
+use super::entry::{Entry, Listed, program_of, to_app};
 use super::shared::SharedFolders;
 
 const UNINSTALL: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
@@ -59,6 +59,49 @@ pub fn apps(place: AppPlace, shared: &SharedFolders) -> Result<AppsFound, Engine
         }
     }
     Ok(found)
+}
+
+/// The programs that Windows starts by itself: services, drivers and the `Run` keys.
+///
+/// # Errors
+///
+/// If one of the lists cannot be read.
+pub fn started_programs() -> io::Result<Vec<String>> {
+    const SERVICES: &str = r"SYSTEM\CurrentControlSet\Services";
+    const RUN: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+    let mut commands = Vec::new();
+    let services = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(SERVICES, KEY_READ)?;
+    for name in services.enum_keys() {
+        // Some services of Windows hide their key, and most drivers have no program.
+        if let Ok(service) = services.open_subkey_with_flags(name?, KEY_READ) {
+            commands.extend(service.get_value::<String, _>("ImagePath"));
+        }
+    }
+    for (root, view) in [
+        (HKEY_LOCAL_MACHINE, KEY_WOW64_64KEY),
+        (HKEY_LOCAL_MACHINE, KEY_WOW64_32KEY),
+        (HKEY_CURRENT_USER, KEY_WOW64_64KEY),
+    ] {
+        let key = match RegKey::predef(root).open_subkey_with_flags(RUN, KEY_READ | view) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            key => key?,
+        };
+        for value in key.enum_values() {
+            let name = value?.0;
+            commands.extend(key.get_value::<String, _>(name));
+        }
+    }
+    Ok(commands
+        .iter()
+        .filter_map(|command| program_in(&expand(command)))
+        .collect())
+}
+
+/// The program in a command of the registry. Drivers write their paths in the old form of Windows.
+fn program_in(command: &str) -> Option<String> {
+    let command = command.strip_prefix(r"\??\").unwrap_or(command);
+    let program = program_of(command).unwrap_or(command);
+    program.contains(":\\").then(|| program.to_owned())
 }
 
 /// Lists the keys in a key. One that does not exist is empty.
@@ -167,6 +210,21 @@ mod tests {
         for same in ["", "a", "100%", "%no such name%", r"C:\50% off\a.exe"] {
             assert_eq!(expand(same), same);
         }
+    }
+
+    #[test]
+    fn this_computer_starts_programs() {
+        // Only reads.
+        assert!(!started_programs().unwrap().is_empty());
+        assert_eq!(
+            program_in(r#""C:\A B\s.exe" -k"#).as_deref(),
+            Some(r"C:\A B\s.exe")
+        );
+        assert_eq!(
+            program_in(r"\??\C:\A\d.sys").as_deref(),
+            Some(r"C:\A\d.sys")
+        );
+        assert_eq!(program_in(r"\SystemRoot\d.sys"), None);
     }
 
     #[test]

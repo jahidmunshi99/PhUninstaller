@@ -10,6 +10,7 @@ use tauri::{Runtime, State, Theme, WebviewWindow};
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SettingsRequest {
     theme: ThemeChoice,
+    is_expert: bool,
 }
 
 /// Reads the settings.
@@ -35,6 +36,7 @@ pub fn settings_set<R: Runtime>(
 ) -> Result<Settings, EngineError> {
     let settings = Settings {
         theme: settings.theme,
+        is_expert: settings.is_expert,
     };
     store.save(&settings)?;
     // The settings are saved either way; only the title bar would keep its old colour.

@@ -1,0 +1,65 @@
+system windows
+app Tidal Chat | Tidal Labs | C:\Program Files\Tidal Chat | Tidal Chat
+app Harbor Tasks | Lantern Works | C:\Program Files\Harbor Tasks | Harbor Tasks
+app Willow | Willow Ltd | C:\Program Files\Willow | Willow
+hidden app Quiet Driver | Pine Devices | | QuietDriver
+broken app Old Player | Birch Media | | OldPlayer
+removed app Harbor Notes | Lantern Works | C:\Program Files\Harbor Notes | Harbor Notes
+removed app Fern Sync | Fern Ltd | C:\Program Files\Fern Sync | Fern Sync
+# It was removed once and is installed again.
+removed app Willow | Willow Ltd | C:\Program Files\Willow | Willow
+runs C:\ProgramData\Fern Sync\service.exe
+starts C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Old Editor.lnk => C:\Program Files\Old Editor\editor.exe
+starts C:\ProgramData\Microsoft\Windows\Start Menu\Programs\On USB.lnk => E:\Portable\usb.exe
+starts C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Tidal Help.lnk => C:\Program Files\Tidal Chat Help\gone.exe
+starts C:\Users\Sam\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Portable Tool.lnk => C:\Users\Sam\AppData\Local\PortableTool\tool.exe
+
+leftovers expert
+# G-01: the history knows them.
+C:\ProgramData\Harbor Notes => removed Harbor Notes
+C:\Users\Sam\AppData\Roaming\Lantern Works\Harbor Notes => removed Harbor Notes
+HKCU\SOFTWARE\Lantern Works\Harbor Notes => removed Harbor Notes
+C:\Program Files\Harbor Notes => removed Harbor Notes
+C:\Users\Sam\AppData\Roaming\Fern Sync => removed Fern Sync
+# Something in it still runs.
+C:\ProgramData\Fern Sync => none
+# The publisher has another app, so only its own folder counts.
+C:\Users\Sam\AppData\Roaming\Lantern Works\Shared Fonts => none
+C:\Users\Sam\AppData\Roaming\Lantern Works\Harbor Tasks => none
+# It is installed again.
+C:\Users\Sam\AppData\Roaming\Willow => none
+# G-02: only the entry is left.
+C:\Users\Sam\AppData\Local\Old Player => broken Old Player
+# G-03: a disk that is not connected is no reason, and neither is a name like an installed app.
+C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Old Editor.lnk => missing Old Editor
+C:\ProgramData\Microsoft\Windows\Start Menu\Programs\On USB.lnk => none
+C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Tidal Help.lnk => none
+# A shortcut starts a program in it.
+C:\Users\Sam\AppData\Local\PortableTool\tool.exe => none
+# Loose likeness to an installed app keeps a folder, also in Expert mode.
+C:\Users\Sam\AppData\Local\TidalUpdate => none
+C:\ProgramData\QuietDriver => none
+C:\ProgramData\Pine Devices => none
+# Folders of Windows and of drivers.
+C:\ProgramData\Package Cache => none
+C:\ProgramData\NVIDIA Corporation => none
+C:\Users\Sam\AppData\Local\D3DSCache => none
+C:\Users\Sam\AppData\Roaming\Microsoft => none
+C:\Program Files\Common Files => none
+C:\Program Files\Windows Defender => none
+# Nothing says whose they are.
+C:\ProgramData\Zebra Files => unknown
+C:\Program Files\Zebra => unknown
+# The same for a key is never offered.
+HKCU\SOFTWARE\Zebra => none
+
+leftovers
+C:\ProgramData\Harbor Notes => removed Harbor Notes
+C:\Users\Sam\AppData\Roaming\Lantern Works\Harbor Notes => removed Harbor Notes
+HKCU\SOFTWARE\Lantern Works\Harbor Notes => removed Harbor Notes
+C:\Program Files\Harbor Notes => removed Harbor Notes
+C:\Users\Sam\AppData\Roaming\Fern Sync => removed Fern Sync
+C:\Users\Sam\AppData\Local\Old Player => broken Old Player
+C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Old Editor.lnk => missing Old Editor
+C:\ProgramData\Zebra Files => none
+C:\Program Files\Zebra => none

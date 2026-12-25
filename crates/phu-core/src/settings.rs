@@ -31,6 +31,8 @@ pub enum ThemeChoice {
 pub struct Settings {
     /// Which colours the window uses.
     pub theme: ThemeChoice,
+    /// If the leftovers also show folders with an unknown owner.
+    pub is_expert: bool,
 }
 
 /// Reads and writes the settings in one folder.
@@ -120,7 +122,10 @@ mod tests {
     fn saved_settings_come_back() {
         let (_folder, store) = store();
         for theme in [ThemeChoice::Dark, ThemeChoice::Light, ThemeChoice::System] {
-            let settings = Settings { theme };
+            let settings = Settings {
+                theme,
+                is_expert: true,
+            };
             store.save(&settings).unwrap();
             assert_eq!(store.load().unwrap(), settings);
         }

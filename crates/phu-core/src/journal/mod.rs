@@ -10,8 +10,10 @@ use uuid::Uuid;
 
 use crate::error::{EngineError, ErrorCode};
 use crate::execute::Why;
+use crate::features::leftovers::RemovedApp;
 use crate::model::size::Size;
 use crate::model::target::{FileId, Target};
+use crate::plan::About;
 
 const END: &str = "jsonl";
 
@@ -43,6 +45,12 @@ pub enum Line {
         time: String,
         /// The version of PhUninstaller.
         version: String,
+        /// What it is about. Older journals are all about an app.
+        #[serde(default)]
+        about: About,
+        /// What is known about the app, to find its leftovers later.
+        #[serde(default)]
+        app: Option<RemovedApp>,
     },
     /// The app's own uninstaller ran, and the app is gone from the list.
     Uninstalled,
@@ -128,6 +136,10 @@ pub struct Removal {
     pub id: String,
     /// The app.
     pub app_name: String,
+    /// What it was about.
+    pub about: About,
+    /// What is known about the app.
+    pub app: Option<RemovedApp>,
     /// When, as ISO date and time.
     pub time: String,
     /// If the app's own uninstaller ran.
@@ -181,7 +193,13 @@ impl Journals {
     /// # Errors
     ///
     /// `JournalFailed` if it cannot be written.
-    pub fn begin(&self, app_name: &str, time: String) -> Result<Journal, EngineError> {
+    pub fn begin(
+        &self,
+        app_name: &str,
+        about: About,
+        app: Option<RemovedApp>,
+        time: String,
+    ) -> Result<Journal, EngineError> {
         fs::create_dir_all(&self.folder).map_err(failed)?;
         let id = Uuid::new_v4().to_string();
         let file = OpenOptions::new()
@@ -194,6 +212,8 @@ impl Journals {
             app_name: app_name.into(),
             time,
             version: env!("CARGO_PKG_VERSION").into(),
+            about,
+            app,
         })?;
         // Without this the file itself could be missing after a power failure.
         #[cfg(unix)]
@@ -324,12 +344,21 @@ fn parse(id: &str, text: &str) -> Option<Removal> {
                 .inspect_err(|error| tracing::warn!(id, %error, "A line of a journal is damaged"))
                 .ok()
         });
-    let Some(Line::Begin { app_name, time, .. }) = lines.next() else {
+    let Some(Line::Begin {
+        app_name,
+        time,
+        about,
+        app,
+        ..
+    }) = lines.next()
+    else {
         return None;
     };
     let mut removal = Removal {
         id: id.into(),
         app_name,
+        about,
+        app,
         time,
         uninstaller_ran: false,
         is_finished: false,
@@ -415,7 +444,7 @@ mod tests {
         let journals = Journals::new(folder.path().join("journal"));
         assert_eq!(journals.all().unwrap(), (Vec::new(), 0));
         let mut journal = journals
-            .begin("Example", "2026-12-24T10:00:00Z".into())
+            .begin("Example", About::App, None, "2026-12-24T10:00:00Z".into())
             .unwrap();
         for line in [
             Line::Uninstalled,
@@ -444,7 +473,10 @@ mod tests {
     fn a_line_that_was_cut_off_harms_no_other_line() {
         let folder = tempfile::tempdir().unwrap();
         let journals = Journals::new(folder.path());
-        let id = journals.begin("Example", String::new()).unwrap().id;
+        let id = journals
+            .begin("Example", About::App, None, String::new())
+            .unwrap()
+            .id;
         let file = folder.path().join(&id).with_extension(END);
         let whole = fs::read(&file).unwrap();
         fs::write(&file, [&whole[..], br#"{"line":"int"#].concat()).unwrap();
@@ -457,7 +489,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let journals = Journals::new(folder.path());
         for time in ["2026-01-01", "2026-03-01", "2026-02-01"] {
-            journals.begin(time, time.into()).unwrap();
+            journals.begin(time, About::App, None, time.into()).unwrap();
         }
         fs::write(folder.path().join("x.jsonl"), "?").unwrap();
         let (all, unreadable) = journals.all().unwrap();

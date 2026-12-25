@@ -7,6 +7,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use phu_core::model::target::{FileId, Form, Target};
 use phu_core::platform::FoundEntry;
@@ -75,6 +76,38 @@ pub fn exists(path: &Path) -> io::Result<bool> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
         Err(error) => Err(error),
     }
+}
+
+/// More files than this in one folder are not looked at.
+const MOST_FILES: usize = 20_000;
+
+/// How long ago anything in a file or folder changed or came there. `None` if a part of it cannot
+/// be read, or if it is too large to know soon.
+pub fn age(path: &Path) -> Option<Duration> {
+    let now = SystemTime::now();
+    let mut newest = Duration::MAX;
+    let mut waiting = vec![path.to_owned()];
+    let mut count = 0;
+    while let Some(path) = waiting.pop() {
+        count += 1;
+        if count > MOST_FILES {
+            return None;
+        }
+        let data = fs::symlink_metadata(&path).ok()?;
+        // A file that was unpacked today keeps the old date of its last change.
+        for time in [data.modified().ok(), data.created().ok()] {
+            // A date in the future is not old.
+            newest = newest.min(time.map_or(Duration::MAX, |time| {
+                now.duration_since(time).unwrap_or_default()
+            }));
+        }
+        if data.is_dir() {
+            for entry in fs::read_dir(&path).ok()? {
+                waiting.push(entry.ok()?.path());
+            }
+        }
+    }
+    (newest < Duration::MAX).then_some(newest)
 }
 
 fn form(kind: fs::FileType) -> Form {
@@ -192,6 +225,22 @@ mod tests {
         assert_ne!(facts(&path("a")).id, Some(before));
         assert_eq!(facts(&path("c")).id, None);
         assert!(exists(&path("a")).unwrap() && !exists(&path("c")).unwrap());
+    }
+
+    #[test]
+    fn the_newest_file_in_a_folder_gives_its_age() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("old");
+        fs::write(&path, "").unwrap();
+        let week = Duration::from_secs(7 * 24 * 60 * 60);
+        let file = fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(SystemTime::now() - 2 * week).unwrap();
+        // It was made just now, whatever its date says. Not every system knows that.
+        if fs::metadata(&path).unwrap().created().is_ok() {
+            assert!(age(&path).unwrap() < week);
+        }
+        assert!(age(folder.path()).unwrap() < week);
+        assert_eq!(age(&folder.path().join("no")), None);
     }
 
     #[cfg(unix)]

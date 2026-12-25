@@ -9,6 +9,67 @@ use phu_core::safety::text::Style;
 /// The receipts of installer packages. The one exception, see the safety model.
 const RECEIPTS: &str = "/private/var/db/receipts";
 
+/// Folders of macOS whose names do not say so. Nobody removed their owner.
+const KNOWN: &[&str] = &[
+    "Accounts",
+    "AddressBook",
+    "Animoji",
+    "App Store",
+    "Apple",
+    "AppleMediaServices",
+    "askpermissiond",
+    "Audio",
+    "BackgroundTaskManagementAgent",
+    "Baseband",
+    "BTServer",
+    "CallHistoryDB",
+    "CallHistoryTransactions",
+    "Caches",
+    "ClipServices",
+    "CloudDocs",
+    "CloudKit",
+    "ConfigurationProfiles",
+    "ControlCenter",
+    "CoreParsec",
+    "CoreSimulator",
+    "CrashReporter",
+    "DiagnosticReports",
+    "DifferentialPrivacy",
+    "DiscRecording",
+    "DiskImages",
+    "Dock",
+    "FaceTime",
+    "FamilyCircle",
+    "familycircled",
+    "FileProvider",
+    "GameKit",
+    "GeoServices",
+    "GPUBundles",
+    "homeenergyd",
+    "iCloud",
+    "icdd",
+    "identityservicesd",
+    "iLifeAssetManagement",
+    "iLifeMediaBrowser",
+    "Knowledge",
+    "locationaccessstored",
+    "Metadata",
+    "MobileSync",
+    "networkserviceproxy",
+    "NotificationCenter",
+    "PassKit",
+    "PrivacyPreservingMeasurement",
+    "ProApps",
+    "Quick Look",
+    "Script Editor",
+    "SiriTTS",
+    "SyncServices",
+    "TelephonyUtilities",
+    "transparencyd",
+    "Ubiquity",
+    "videosubscriptionsd",
+];
+
 /// Everything the engine needs to know about the Mac of this user.
 pub fn surroundings(home: &str, own: Vec<String>) -> Surroundings {
     let library = format!("{home}/Library");
@@ -101,6 +162,7 @@ pub fn surroundings(home: &str, own: Vec<String>) -> Surroundings {
             home: home.into(),
             own,
         },
+        known: KNOWN,
     }
 }
 

@@ -22,9 +22,11 @@ pub use history::{History, HistoryEntry, HistoryItem, HistoryState, Returned};
 use crate::actions::{Actions, HelperEnd, UninstallEnd};
 use crate::elevated::{self, Operation, Request, Wanted, read_answer};
 use crate::error::{EngineError, ErrorCode};
+use crate::features::finder::Finder;
+use crate::features::leftovers::RemovedApp;
 use crate::jobs::JobContext;
 use crate::journal::{Intent, Journal, Journals, Line, Method, write_whole};
-use crate::model::app::RunState;
+use crate::model::app::{App, RunState};
 use crate::model::size::Size;
 use crate::model::target::{Hive, RegistryKey, Target};
 use crate::plan::store::{Kept, Plans, ids};
@@ -141,6 +143,7 @@ pub struct Removals {
     actions: Arc<dyn Actions>,
     plans: Arc<Plans>,
     journals: Journals,
+    finder: Arc<Finder>,
     /// The folder with the copies of registry keys and the requests for the helper.
     data: PathBuf,
     wait: Duration,
@@ -154,14 +157,27 @@ impl Removals {
         plans: Arc<Plans>,
         data: &Path,
     ) -> Self {
+        let journals = Journals::new(data.join("journal"));
+        let finder = Finder::new(Arc::clone(&platform), Arc::clone(&plans), journals.clone());
         Self {
             platform,
             actions,
             plans,
-            journals: Journals::new(data.join("journal")),
+            journals,
+            finder: Arc::new(finder),
             data: data.into(),
             wait: LOOK_AGAIN,
         }
+    }
+
+    /// The plans that can be carried out.
+    pub fn plans(&self) -> &Arc<Plans> {
+        &self.plans
+    }
+
+    /// Finds leftovers and things to clear, and turns a choice of them into a plan.
+    pub fn finder(&self) -> &Arc<Finder> {
+        &self.finder
     }
 
     /// For tests, which should not wait for a made-up uninstaller.
@@ -199,12 +215,20 @@ impl Removals {
                 Some(Uninstaller::Command { .. } | Uninstaller::Store)
             );
         // An uninstaller closes its app itself or asks for it.
-        if !runs_uninstaller && self.platform.run_state(&kept.app) == RunState::Running {
+        let is_running = |app| self.platform.run_state(app) == RunState::Running;
+        if !runs_uninstaller && kept.app.as_ref().is_some_and(is_running) {
             return Err(EngineError::new(ErrorCode::AppRunning, "it is open"));
         }
         let kept = self.plans.take(id)?;
 
-        let mut journal = self.journals.begin(&kept.plan.app_name, now())?;
+        let mut journal = self.journals.begin(
+            &kept.plan.app_name,
+            kept.plan.about,
+            kept.app
+                .as_ref()
+                .map(|app| RemovedApp::new(app, self.platform.publisher(app))),
+            now(),
+        )?;
         let result = self.carry_out(&kept, items, runs_uninstaller, &mut journal, job);
         let end = journal.write(&Line::End {
             was_interrupted: false,
@@ -220,18 +244,16 @@ impl Removals {
         journal: &mut Journal,
         job: &JobContext,
     ) -> Result<(), EngineError> {
-        if runs_uninstaller {
+        if let Some(app) = kept.app.as_ref().filter(|_| runs_uninstaller) {
             row(
                 job,
                 &RemovalRow::Step {
                     step: Step::Uninstaller,
                 },
             );
-            let end = self
-                .actions
-                .uninstall(&kept.app, &|| job.is_cancelled(), &|| {
-                    self.is_out_of_list(kept).unwrap_or(false)
-                })?;
+            let end = self.actions.uninstall(app, &|| job.is_cancelled(), &|| {
+                self.is_out_of_list(kept, app).unwrap_or(false)
+            })?;
             if end == UninstallEnd::Cancelled {
                 return Ok(());
             }
@@ -240,7 +262,7 @@ impl Removals {
             } else {
                 LOOKS
             };
-            if !self.is_gone(kept, looks, job)? {
+            if !self.is_gone(kept, app, looks, job)? {
                 return Err(EngineError::new(
                     ErrorCode::StillInstalled,
                     "the app is still in the list",
@@ -251,11 +273,29 @@ impl Removals {
 
         let all = self.plans.everything()?;
         let protection = self.platform.surroundings()?.protection;
-        let mut fresh = builder::build(self.platform.as_ref(), &kept.app, &all)?;
-        let has_new_apps = !ids(&all).is_subset(&kept.known);
+        let mut in_use = Vec::new();
+        let (mut fresh, others, has_news) = if let Some(app) = &kept.app {
+            (
+                builder::build(self.platform.as_ref(), app, &all)?,
+                builder::folders_of_others(app, &all, protection.style),
+                !ids(&all).is_subset(&kept.known),
+            )
+        } else {
+            // The whole scan again: a program can have been started or installed in the meantime.
+            let about = kept.plan.about;
+            let found = self
+                .finder
+                .find(about, kept.is_expert, &all, &|_| !job.is_cancelled())?;
+            let plan = Plan {
+                items: found.items().cloned().collect(),
+                ..kept.plan.clone()
+            };
+            in_use = found.in_use;
+            (plan, elevated::folders(&all, protection.style), true)
+        };
         let check = Check {
             platform: self.platform.as_ref(),
-            others: builder::folders_of_others(&kept.app, &all, protection.style),
+            others,
             protection,
         };
 
@@ -287,7 +327,7 @@ impl Removals {
                     Target::RegistryKey(_) => Size::Known { bytes: 0 },
                 });
             // An app that was installed after the review may own the item by now.
-            let is_claimed = has_new_apps
+            let is_claimed = has_news
                 && !fresh.items.iter().any(|it| {
                     it.target == item.target
                         && it
@@ -298,7 +338,9 @@ impl Removals {
             let verdict = if job.is_cancelled() {
                 Err(Why::Stopped)
             } else {
-                check.item(item).and(if is_claimed {
+                check.item(item).and(if in_use.contains(&item.target) {
+                    Err(Why::InUse)
+                } else if is_claimed {
                     Err(Why::Changed)
                 } else {
                     Ok(())
@@ -355,6 +397,7 @@ impl Removals {
             self.plans.keep(Kept {
                 plan: plan.clone(),
                 app: kept.app.clone(),
+                is_expert: kept.is_expert,
                 known: ids(&all),
                 sizes: Default::default(),
                 made: std::time::Instant::now(),
@@ -365,12 +408,18 @@ impl Removals {
     }
 
     /// Looks if the app is gone, for a while.
-    fn is_gone(&self, kept: &Kept, looks: usize, job: &JobContext) -> Result<bool, EngineError> {
+    fn is_gone(
+        &self,
+        kept: &Kept,
+        app: &App,
+        looks: usize,
+        job: &JobContext,
+    ) -> Result<bool, EngineError> {
         for look in 0..looks {
             if look > 0 {
                 thread::sleep(self.wait);
             }
-            if self.is_out_of_list(kept)? {
+            if self.is_out_of_list(kept, app)? {
                 return Ok(true);
             }
             if job.is_cancelled() {
@@ -380,11 +429,11 @@ impl Removals {
         Ok(false)
     }
 
-    fn is_out_of_list(&self, kept: &Kept) -> Result<bool, EngineError> {
+    fn is_out_of_list(&self, kept: &Kept, app: &App) -> Result<bool, EngineError> {
         let all = self.plans.apps().everything()?;
         // With a new hole in the list, "not in the list" says nothing.
         let can_tell = all.is_complete || !kept.plan.is_list_complete;
-        Ok(can_tell && !all.apps.iter().any(|it| it.id == kept.app.id))
+        Ok(can_tell && !all.apps.iter().any(|it| it.id == app.id))
     }
 
     /// Moves one item with the rights of the user.
@@ -659,6 +708,7 @@ mod tests {
             entries: vec![HistoryEntry {
                 id: "removal".into(),
                 app_name: "Example".into(),
+                about: crate::plan::About::App,
                 date: "2026-12-24T14:30:00Z".into(),
                 uninstaller_ran: true,
                 was_interrupted: false,

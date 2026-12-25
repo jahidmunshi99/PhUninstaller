@@ -55,6 +55,13 @@ pub fn day_added(answer: &str) -> Option<String> {
     has_form.then(|| day.to_owned())
 }
 
+/// Reads the answer of `mdfind -0`. What is in the Trash is not installed.
+pub fn apps(answer: &str) -> impl Iterator<Item = &str> {
+    answer
+        .split('\0')
+        .filter(|path| path.starts_with('/') && !path.contains("/.Trash"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,6 +103,13 @@ mod tests {
         );
         assert_eq!(signer("Signature=adhoc\n"), Signature::NotSigned);
         assert_eq!(signer(""), Signature::Unknown);
+    }
+
+    #[test]
+    fn apps_in_the_trash_do_not_count() {
+        let answer =
+            "/Applications/A b.app\0/Users/sam/.Trash/C.app\0/Volumes/X/.Trashes/501/D.app\0";
+        assert_eq!(apps(answer).collect::<Vec<_>>(), ["/Applications/A b.app"]);
     }
 
     #[test]

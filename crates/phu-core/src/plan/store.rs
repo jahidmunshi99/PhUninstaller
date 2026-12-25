@@ -7,9 +7,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use super::{ItemId, ItemKind, ItemSize, Plan, PlanId, builder};
+use super::{About, ItemId, ItemKind, ItemSize, Plan, PlanId, builder};
 use crate::error::{EngineError, ErrorCode};
 use crate::features::apps::{Apps, Everything};
+use crate::features::found::KeptFound;
 use crate::jobs::JobContext;
 use crate::measure::measure;
 use crate::model::app::{App, AppId};
@@ -20,13 +21,15 @@ use crate::platform::Platform;
 /// More threads do not help, because each one waits for another program or for the disk.
 const MAX_THREADS: usize = 4;
 /// After this time the user should look again before anything is removed.
-const VALID: Duration = Duration::from_secs(15 * 60);
+pub(crate) const VALID: Duration = Duration::from_secs(15 * 60);
 
 /// Makes plans.
 pub struct Plans {
     platform: Arc<dyn Platform>,
     apps: Arc<Apps>,
     newest: Mutex<Option<Kept>>,
+    /// The newest scan of each kind.
+    found: Mutex<HashMap<About, KeptFound>>,
 }
 
 /// A plan and what is needed to carry it out.
@@ -35,7 +38,10 @@ pub struct Kept {
     /// The plan as the user sees it.
     pub plan: Plan,
     /// The app as it was then. After its own uninstaller ran it is in no list any more.
-    pub app: App,
+    /// `None` for a choice from a scan.
+    pub app: Option<App>,
+    /// If the scan also asked for folders with an unknown owner.
+    pub is_expert: bool,
     /// All apps of that moment. An app that is new since then could own an item.
     pub known: HashSet<AppId>,
     /// The sizes that were measured.
@@ -51,6 +57,7 @@ impl Plans {
             platform,
             apps,
             newest: Mutex::default(),
+            found: Mutex::default(),
         }
     }
 
@@ -71,7 +78,8 @@ impl Plans {
         let plan = builder::build(self.platform.as_ref(), app, &all)?;
         self.keep(Kept {
             plan: plan.clone(),
-            app: app.clone(),
+            app: Some(app.clone()),
+            is_expert: false,
             known: ids(&all),
             sizes: HashMap::new(),
             made: Instant::now(),
@@ -98,6 +106,27 @@ impl Plans {
     /// Makes this the newest plan.
     pub(crate) fn keep(&self, kept: Kept) {
         *self.lock() = Some(kept);
+    }
+
+    /// Remembers a scan.
+    pub(crate) fn keep_found(&self, about: About, found: KeptFound) {
+        self.lock_found().insert(about, found);
+    }
+
+    /// Remembers the size of something in the newest scan.
+    pub(crate) fn keep_size(&self, about: About, id: &ItemId, size: Size) {
+        if let Some(kept) = self.lock_found().get_mut(&about) {
+            kept.sizes.insert(id.clone(), size);
+        }
+    }
+
+    /// The newest scan.
+    pub(crate) fn found(&self, about: About) -> Option<KeptFound> {
+        self.lock_found().get(&about).cloned()
+    }
+
+    fn lock_found(&self) -> MutexGuard<'_, HashMap<About, KeptFound>> {
+        self.found.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Looks at a plan that is about to be carried out.

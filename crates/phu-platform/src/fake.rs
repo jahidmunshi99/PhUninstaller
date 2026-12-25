@@ -5,16 +5,18 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use phu_core::actions::{Actions, HelperEnd, KeyCopy, UninstallEnd, ValueCopy};
 use phu_core::elevated;
 use phu_core::error::{EngineError, ErrorCode};
 use phu_core::matching::rules::PlaceKind;
 use phu_core::model::app::{App, AppId, AppSource, Extras, Location, RunState, Scope, Signature};
+use phu_core::model::size::Size;
 use phu_core::model::target::{FileId, Form, Hive, RegistryKey, Target};
 use phu_core::platform::{
-    AppPlace, AppsFound, FoundEntry, FullDiskAccess, Platform, SettingsPage, Surroundings,
-    Uninstaller,
+    AppPlace, AppsFound, CleanupPlace, FoundEntry, FullDiskAccess, Platform, SettingsPage,
+    Surroundings, Uninstaller,
 };
 use phu_core::safety::paths::Facts;
 use phu_core::safety::text::{Style, comparable, is_inside};
@@ -60,6 +62,18 @@ pub struct FakePlatform {
     pub is_running: bool,
     /// A real, temporary folder for the made-up helper. Without it the user says no.
     pub admin: Option<PathBuf>,
+    /// Programs that run, or that the system starts.
+    pub used: Vec<String>,
+    /// If the running programs are a secret.
+    pub hides_used: bool,
+    /// Apps outside the places of the list. `None` if the system cannot search.
+    pub elsewhere: Option<Vec<App>>,
+    /// Names of apps that are only an entry in the list.
+    pub broken_apps: HashSet<String>,
+    /// Places with things to clear.
+    pub cleanup: Vec<CleanupPlace>,
+    /// How many days ago something changed.
+    pub days: HashMap<String, u64>,
     /// What was changed since the start.
     pub changes: Mutex<Changes>,
 }
@@ -77,6 +91,8 @@ pub struct Changes {
     pub uninstalled: HashSet<AppId>,
     /// Apps that were installed later.
     pub installed: Vec<App>,
+    /// Programs that were started later.
+    pub started: Vec<String>,
 }
 
 /// A made-up app.
@@ -317,6 +333,44 @@ impl Platform for FakePlatform {
         !["C:\\Users\\", "/Users/", "HKCU"]
             .iter()
             .any(|start| text.starts_with(start))
+    }
+
+    fn used_programs(&self) -> io::Result<Vec<String>> {
+        if self.hides_used {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        Ok([&self.used[..], &self.changes().started].concat())
+    }
+
+    fn apps_elsewhere(&self) -> io::Result<Vec<App>> {
+        self.elsewhere
+            .clone()
+            .ok_or_else(|| io::ErrorKind::NotFound.into())
+    }
+
+    fn is_broken(&self, app: &App) -> bool {
+        self.broken_apps.contains(&app.name)
+    }
+
+    fn is_program_missing(&self, program: &Path) -> bool {
+        // Only these drives are connected.
+        let text = program.to_string_lossy();
+        let is_connected =
+            text.starts_with(r"C:\") || (text.starts_with('/') && !text.starts_with("/Volumes/"));
+        is_connected && !self.is_there(&text)
+    }
+
+    fn cleanup_places(&self) -> Vec<CleanupPlace> {
+        self.cleanup.clone()
+    }
+
+    fn age(&self, path: &Path) -> Option<Duration> {
+        let days = self.days.get(&*path.to_string_lossy())?;
+        Some(Duration::from_secs(days * 24 * 60 * 60))
+    }
+
+    fn bin_size(&self) -> Size {
+        Size::Known { bytes: 5 }
     }
 
     fn show_in_file_manager(&self, path: &Path) -> Result<(), EngineError> {

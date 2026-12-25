@@ -2,14 +2,16 @@
 
 use std::io;
 use std::path::Path;
+use std::time::Duration;
 
 use phu_core::error::{EngineError, ErrorCode};
 use phu_core::matching::rules::PlaceKind;
 use phu_core::model::app::{App, Extras, RunState, Signature};
+use phu_core::model::size::Size;
 use phu_core::model::target::Target;
 use phu_core::platform::{
-    AppPlace, AppsFound, FoundEntry, FullDiskAccess, Platform, SettingsPage, Surroundings,
-    Uninstaller,
+    AppPlace, AppsFound, CleanupPlace, FoundEntry, FullDiskAccess, Platform, SettingsPage,
+    Surroundings, Uninstaller,
 };
 use phu_core::safety::paths::Facts;
 
@@ -75,6 +77,34 @@ impl Platform for Other {
 
     fn needs_admin(&self, _target: &Target) -> bool {
         true
+    }
+
+    fn used_programs(&self) -> io::Result<Vec<String>> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn apps_elsewhere(&self) -> io::Result<Vec<App>> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn is_broken(&self, _app: &App) -> bool {
+        false
+    }
+
+    fn is_program_missing(&self, _program: &Path) -> bool {
+        false
+    }
+
+    fn cleanup_places(&self) -> Vec<CleanupPlace> {
+        Vec::new()
+    }
+
+    fn age(&self, _path: &Path) -> Option<Duration> {
+        None
+    }
+
+    fn bin_size(&self) -> Size {
+        Size::Unknown
     }
 
     fn show_in_file_manager(&self, _path: &Path) -> Result<(), EngineError> {

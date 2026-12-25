@@ -3,12 +3,15 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::Serialize;
 
 use crate::error::EngineError;
+use crate::features::found::Category;
 use crate::matching::rules::PlaceKind;
 use crate::model::app::{App, Extras, RunState, Signature};
+use crate::model::size::Size;
 use crate::model::target::Target;
 use crate::safety::paths::{Facts, Protection};
 
@@ -59,6 +62,34 @@ pub struct Surroundings {
     pub places: Vec<LeftoverPlace>,
     /// What the safety rules need to know.
     pub protection: Protection,
+    /// Names of folders that belong to the system or to many apps. They are never leftovers.
+    pub known: &'static [&'static str],
+}
+
+/// A place with files that can be cleared.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CleanupPlace {
+    /// What it holds.
+    pub category: Category,
+    /// Where it is.
+    pub folder: PathBuf,
+    /// How much of it can go.
+    pub reach: Reach,
+    /// What it is called, if its own name says too little.
+    pub name: Option<String>,
+    /// Names in it that stay. A `*` at the end stands for anything.
+    pub except: &'static [&'static str],
+}
+
+/// How much of a place can go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    /// The folder as a whole.
+    Itself,
+    /// Everything directly in it, one by one.
+    Inside,
+    /// The same, if nothing in it changed for this long.
+    OlderThan(Duration),
 }
 
 /// Something in a place.
@@ -181,6 +212,36 @@ pub trait Platform: Send + Sync {
 
     /// Tells if removing the target needs administrator rights.
     fn needs_admin(&self, target: &Target) -> bool;
+
+    /// The programs that run now, and those that the system starts by itself, as whole paths.
+    ///
+    /// # Errors
+    ///
+    /// If the system does not say. Then nothing can be called a leftover.
+    fn used_programs(&self) -> io::Result<Vec<String>>;
+
+    /// Apps outside the places of the list, so that their files are not taken for leftovers.
+    ///
+    /// # Errors
+    ///
+    /// If the system cannot search for apps now.
+    fn apps_elsewhere(&self) -> io::Result<Vec<App>>;
+
+    /// Tells if an app is only an entry in the list, and its program and folder are gone. A drive
+    /// that is not connected is no reason.
+    fn is_broken(&self, app: &App) -> bool;
+
+    /// Tells if a program does not exist on a drive that is connected.
+    fn is_program_missing(&self, program: &Path) -> bool;
+
+    /// The places with files that can be cleared.
+    fn cleanup_places(&self) -> Vec<CleanupPlace>;
+
+    /// How long ago anything in a file or folder changed. `None` if that is unknown.
+    fn age(&self, path: &Path) -> Option<Duration>;
+
+    /// How much is in the bin of the system.
+    fn bin_size(&self) -> Size;
 
     /// Shows a file or folder in the file manager.
     ///

@@ -3,8 +3,8 @@
   "platform": "windows",
   "features": [
     { "id": "apps", "stage": "preview" },
-    { "id": "leftovers", "stage": "off" },
-    { "id": "cleanup", "stage": "off" },
+    { "id": "leftovers", "stage": "preview" },
+    { "id": "cleanup", "stage": "preview" },
     { "id": "startup", "stage": "off" },
     { "id": "extensions", "stage": "off" },
     { "id": "updates", "stage": "off" },

@@ -56,7 +56,7 @@ fn look(folder: &Path, scope: Scope, depth: usize, found: &mut AppsFound) -> io:
 
 /// Reads one bundle, and if it is hidden because it belongs to macOS. An app whose description cannot be
 /// read is still listed, with its name.
-fn read(path: &Path, scope: Scope) -> Option<(App, bool)> {
+pub fn read(path: &Path, scope: Scope) -> Option<(App, bool)> {
     // An iPad app is packed in another bundle, and this link leads to it.
     let inner = path.join("WrappedBundle");
     let contents = if inner.exists() {

@@ -31,6 +31,32 @@ pub fn state(folder: &Path) -> RunState {
     )
 }
 
+/// The paths of all running programs. The system does not always tell the path of a program of
+/// another user, so services and programs that start by themselves are asked for as well.
+///
+/// # Errors
+///
+/// If the system does not list them.
+pub fn programs() -> std::io::Result<Vec<String>> {
+    let mut system = System::new().map_err(|error| std::io::Error::other(format!("{error:?}")))?;
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        false,
+        ProcessRefreshKind::nothing().with_exe(UpdateKind::Always),
+    );
+    let found: Vec<String> = system
+        .processes()
+        .values()
+        .filter_map(|it| Some(it.exe()?.to_string_lossy().into_owned()))
+        .filter(|it| !it.is_empty())
+        .collect();
+    // At least this program runs.
+    if found.is_empty() {
+        return Err(std::io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(found)
+}
+
 /// A program and everything that it started, also through programs that have ended.
 #[cfg_attr(
     not(windows),
@@ -178,6 +204,8 @@ mod tests {
     #[test]
     fn this_test_itself_is_found() {
         let me = std::env::current_exe().unwrap();
+        let all = programs().unwrap();
+        assert!(all.iter().any(|it| Path::new(it) == me));
         assert_eq!(state(me.parent().unwrap()), RunState::Running);
     }
 }

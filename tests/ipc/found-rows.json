@@ -1,0 +1,132 @@
+[
+  {
+    "type": "group",
+    "kind": {
+      "code": "removed",
+      "name": "Harbor Notes",
+      "date": "2026-12-24T14:30:00Z"
+    },
+    "items": [
+      {
+        "id": "00000000-0000-0000-0000-000000000000",
+        "name": "Harbor Notes",
+        "place": "C:\\ProgramData\\Harbor Notes",
+        "kind": "file",
+        "reason": {
+          "code": "sameName"
+        },
+        "confidence": "exact",
+        "sharedWith": [],
+        "isTicked": false,
+        "needsAdmin": true
+      }
+    ]
+  },
+  {
+    "type": "group",
+    "kind": {
+      "code": "brokenEntry",
+      "name": "Old Player"
+    },
+    "items": []
+  },
+  {
+    "type": "group",
+    "kind": {
+      "code": "missingProgram",
+      "name": "Old Editor"
+    },
+    "items": [
+      {
+        "id": "00000000-0000-0000-0000-000000000000",
+        "name": "Old Editor.lnk",
+        "place": "C:\\Old Editor.lnk",
+        "kind": "file",
+        "reason": {
+          "code": "missingProgram",
+          "value": "C:\\Program Files\\Old Editor\\editor.exe"
+        },
+        "confidence": "likely",
+        "sharedWith": [],
+        "isTicked": false,
+        "needsAdmin": false
+      }
+    ]
+  },
+  {
+    "type": "group",
+    "kind": {
+      "code": "noApp",
+      "name": "com.maple.editor"
+    },
+    "items": []
+  },
+  {
+    "type": "group",
+    "kind": {
+      "code": "unknown"
+    },
+    "items": [
+      {
+        "id": "00000000-0000-0000-0000-000000000000",
+        "name": "Zebra",
+        "place": "C:\\ProgramData\\Zebra",
+        "kind": "file",
+        "reason": {
+          "code": "noOwner"
+        },
+        "confidence": "weak",
+        "sharedWith": [],
+        "isTicked": false,
+        "needsAdmin": true
+      }
+    ]
+  },
+  {
+    "type": "group",
+    "kind": {
+      "code": "cleanup",
+      "category": "appCaches"
+    },
+    "items": [
+      {
+        "id": "00000000-0000-0000-0000-000000000000",
+        "name": "Cache",
+        "place": "C:\\Users\\Sam\\Cache",
+        "kind": "file",
+        "reason": {
+          "code": "cleanup",
+          "value": "appCaches"
+        },
+        "confidence": "weak",
+        "sharedWith": [],
+        "isTicked": false,
+        "needsAdmin": false
+      }
+    ]
+  },
+  {
+    "type": "summary",
+    "openApps": [
+      "Tidal Chat"
+    ],
+    "isCertain": false,
+    "unreadable": [
+      "C:\\ProgramData"
+    ]
+  },
+  {
+    "type": "bin",
+    "size": {
+      "kind": "known",
+      "bytes": 2048
+    }
+  },
+  {
+    "type": "size",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "size": {
+      "kind": "unknown"
+    }
+  }
+]

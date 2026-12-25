@@ -26,15 +26,17 @@ mod system {
     use std::os::windows::process::CommandExt;
     use std::path::{Path, PathBuf};
     use std::process::Command;
+    use std::time::Duration;
 
     use phu_core::error::{EngineError, ErrorCode};
     use phu_core::matching::rules::PlaceKind;
     use phu_core::model::app::Scope;
     use phu_core::model::app::{App, AppSource, Extras, RunState, Signature};
+    use phu_core::model::size::Size;
     use phu_core::model::target::{Hive, Target};
     use phu_core::platform::{
-        AppPlace, AppsFound, FoundEntry, FullDiskAccess, Platform, SettingsPage, Surroundings,
-        Uninstaller,
+        AppPlace, AppsFound, CleanupPlace, FoundEntry, FullDiskAccess, Platform, SettingsPage,
+        Surroundings, Uninstaller,
     };
     use phu_core::safety::paths::Facts;
     use phu_core::safety::text::{Style, comparable, is_inside};
@@ -42,7 +44,7 @@ mod system {
     use super::places::{self, Folders};
     use super::shared::SharedFolders;
     use super::{entry, icon, registry, shortcut, signature, store};
-    use crate::{own_folders, running, tree};
+    use crate::{cleanup, own_folders, running, tree};
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -224,6 +226,54 @@ mod system {
             }
         }
 
+        fn used_programs(&self) -> io::Result<Vec<String>> {
+            let mut found = running::programs()?;
+            found.extend(registry::started_programs()?);
+            Ok(found)
+        }
+
+        fn apps_elsewhere(&self) -> io::Result<Vec<App>> {
+            // Windows keeps no list of programs without an installer. Shortcuts name some.
+            Ok(Vec::new())
+        }
+
+        fn is_broken(&self, app: &App) -> bool {
+            let has_icon = app
+                .icon
+                .as_deref()
+                .is_some_and(|text| entry::icon_place(text).0.exists());
+            let is_missing = matches!(self.uninstaller(app), Some(Uninstaller::Missing { ref command })
+                if entry::program_of(command).is_some_and(|it| self.is_program_missing(Path::new(it))));
+            // The location is only there if its folder is.
+            app.location.is_none() && !has_icon && is_missing
+        }
+
+        fn is_program_missing(&self, program: &Path) -> bool {
+            // A drive that is not connected has no root. A path without a drive is another
+            // computer.
+            let text = program.to_string_lossy();
+            let is_connected = text.get(1..3) == Some(r":\")
+                && text
+                    .get(..3)
+                    .is_some_and(|drive| Path::new(drive).is_dir() && !is_remote(drive));
+            is_connected && matches!(tree::exists(program), Ok(false))
+        }
+
+        fn cleanup_places(&self) -> Vec<CleanupPlace> {
+            self.folders
+                .as_ref()
+                .map(cleanup::of_windows)
+                .unwrap_or_default()
+        }
+
+        fn age(&self, path: &Path) -> Option<Duration> {
+            tree::age(path)
+        }
+
+        fn bin_size(&self) -> Size {
+            bin_size()
+        }
+
         fn show_in_file_manager(&self, path: &Path) -> Result<(), EngineError> {
             let failed = |detail: &str| EngineError::new(ErrorCode::OpenFailed, detail);
             // Only folders: Explorer would start a program.
@@ -249,6 +299,22 @@ mod system {
                 ErrorCode::OpenFailed,
                 "Windows has no such page",
             ))
+        }
+    }
+
+    /// The bins of all drives together.
+    #[allow(unsafe_code)]
+    fn bin_size() -> Size {
+        use windows::Win32::UI::Shell::{SHQUERYRBINFO, SHQueryRecycleBinW};
+        let mut info = SHQUERYRBINFO {
+            cbSize: size_of::<SHQUERYRBINFO>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: no path means all drives, and `info` has its size and can be written.
+        let answer = unsafe { SHQueryRecycleBinW(None, &raw mut info) };
+        match (answer.is_ok(), u64::try_from(info.i64Size)) {
+            (true, Ok(bytes)) => Size::Known { bytes },
+            _ => Size::Unknown,
         }
     }
 

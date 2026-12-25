@@ -11,6 +11,7 @@ use crate::error::{EngineError, ErrorCode};
 use crate::journal::{Intent, Line, Method, Removal, State};
 use crate::model::size::Size;
 use crate::model::target::Target;
+use crate::plan::About;
 
 /// All removals.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -30,6 +31,8 @@ pub struct HistoryEntry {
     pub id: String,
     /// The app.
     pub app_name: String,
+    /// What it was about.
+    pub about: About,
     /// When, as ISO date and time.
     pub date: String,
     /// If the app's own uninstaller ran.
@@ -128,6 +131,7 @@ impl Removals {
         HistoryEntry {
             id: removal.id,
             app_name: removal.app_name,
+            about: removal.about,
             date: removal.time,
             uninstaller_ran: removal.uninstaller_ran,
             was_interrupted: removal.was_interrupted,

@@ -10,15 +10,16 @@ use std::sync::{Arc, Mutex, PoisonError};
 use clap::{Parser, Subcommand};
 use phu_core::actions::Actions;
 use phu_core::execute::{HistoryState, Removals};
+use phu_core::features::FeatureId;
 use phu_core::features::apps::{AppRow, Apps};
 use phu_core::jobs::{JobContext, JobEvent};
 use phu_core::matching::rules::Confidence;
 use phu_core::model::app::{App, RunState, Scope, Signature};
 use phu_core::model::size::Size;
 use phu_core::plan::store::Plans;
-use phu_core::plan::{Item, ItemKind, Plan};
+use phu_core::plan::{About, Item, ItemId, ItemKind, Plan};
 use phu_core::platform::{Platform, Uninstaller};
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// Lists installed apps, removes them with what belongs to them, and puts things back.
 #[derive(Debug, Parser)]
@@ -58,6 +59,19 @@ enum Command {
         #[arg(long)]
         skip_uninstaller: bool,
     },
+    /// List files of apps that are gone. Without --take and --yes nothing is removed
+    Leftovers {
+        #[command(flatten)]
+        choice: Choice,
+        /// Also list folders with an unknown owner. Only one of them can be taken at a time
+        #[arg(long)]
+        expert: bool,
+    },
+    /// List caches, logs and temporary files. Without --take and --yes nothing is removed
+    Cleanup {
+        #[command(flatten)]
+        choice: Choice,
+    },
     /// List what was removed
     History {
         /// Write JSON
@@ -77,6 +91,21 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+}
+
+/// What to take of a list.
+#[derive(Debug, clap::Args)]
+struct Choice {
+    /// Write JSON
+    #[arg(long)]
+    json: bool,
+    /// A place from the list, written exactly like there, or the word in front of a group. Can be
+    /// given more than once
+    #[arg(long, value_name = "PLACE")]
+    take: Vec<String>,
+    /// Really move them
+    #[arg(long, requires = "take", conflicts_with = "json")]
+    yes: bool,
 }
 
 /// The system that the command works on, and the folder of PhUninstaller.
@@ -111,6 +140,14 @@ pub fn run(
     match &arguments.command {
         Command::History { json } => return show_history(&removals, *json, out, messages),
         Command::Restore { removal } => return restore(&removals, removal, out, messages),
+        Command::Leftovers { choice, expert } => {
+            let feature = FeatureId::Leftovers;
+            return find(removals, feature, *expert, choice, out, messages);
+        }
+        Command::Cleanup { choice } => {
+            let feature = FeatureId::Cleanup;
+            return find(removals, feature, false, choice, out, messages);
+        }
         _ => {}
     }
     let notes = RefCell::new(Vec::new());
@@ -261,8 +298,121 @@ pub fn run(
             Err(matches) => refuse(&app, &matches, messages),
         },
         // They need no list of apps and were answered above.
-        Command::History { .. } | Command::Restore { .. } => Ok(ExitCode::SUCCESS),
+        Command::History { .. }
+        | Command::Restore { .. }
+        | Command::Leftovers { .. }
+        | Command::Cleanup { .. } => Ok(ExitCode::SUCCESS),
     }
+}
+
+/// Lists what a scan finds, and takes what was chosen from it.
+fn find(
+    removals: Removals,
+    feature: FeatureId,
+    is_expert: bool,
+    choice: &Choice,
+    out: &mut dyn Write,
+    messages: &mut dyn Write,
+) -> io::Result<ExitCode> {
+    let (result, rows) = collect(|job| removals.finder().scan(feature, is_expert, job));
+    if let Err(error) = result {
+        writeln!(messages, "phu: {:?}. {}", error.code, error.detail)?;
+        return Ok(ExitCode::FAILURE);
+    }
+    if choice.json {
+        writeln!(out, "{:#}", json!(rows))?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    let size_of = |id: &Value| {
+        let row = rows
+            .iter()
+            .find(|row| row["type"] == "size" && row["id"] == *id)?;
+        serde_json::from_value(row["size"].clone()).ok()
+    };
+    let mut chosen: Vec<ItemId> = Vec::new();
+    let mut taken = vec![false; choice.take.len()];
+    let mut count = 0;
+    for row in &rows {
+        match row["type"].as_str() {
+            Some("group") => {
+                let kind = &row["kind"];
+                let of_kind = |name: &str| kind[name].as_str().unwrap_or_default();
+                let word = kind["category"].as_str().unwrap_or(of_kind("code"));
+                writeln!(out, "{word}  {}", of_kind("name"))?;
+                for item in row["items"].as_array().into_iter().flatten() {
+                    count += 1;
+                    let place = item["place"].as_str().unwrap_or_default();
+                    let wanted = choice.take.iter().position(|it| it == place || it == word);
+                    if let Some(index) = wanted {
+                        taken[index] = true;
+                        chosen.extend(serde_json::from_value(item["id"].clone()));
+                    }
+                    let mark = if wanted.is_some() { 'x' } else { ' ' };
+                    let size = size_of(&item["id"]).map_or("-".into(), size_text);
+                    writeln!(out, "    [{mark}] {place}  {size}")?;
+                }
+            }
+            Some("summary") => {
+                for (field, text) in [
+                    ("openApps", "is open, so its caches are not listed"),
+                    ("unreadable", "could not be read"),
+                ] {
+                    for name in row[field].as_array().into_iter().flatten() {
+                        writeln!(messages, "phu: {} {text}", name.as_str().unwrap_or("?"))?;
+                    }
+                }
+                if row["isCertain"] == false {
+                    writeln!(
+                        messages,
+                        "phu: the system cannot search for apps now, so check that no app is in \
+                         an unusual folder"
+                    )?;
+                }
+            }
+            Some("bin") => {
+                let size = serde_json::from_value(row["size"].clone()).unwrap_or(Size::Unknown);
+                writeln!(out, "In the bin of the system: {}", size_text(size))?;
+            }
+            _ => {}
+        }
+    }
+    writeln!(out, "{count} items")?;
+    if let Some(index) = taken.iter().position(|it| !it) {
+        writeln!(messages, "phu: not in the list: {}", choice.take[index])?;
+        return Ok(ExitCode::from(2));
+    }
+    if !choice.yes {
+        writeln!(
+            out,
+            "Nothing was removed. Name places with --take and add --yes to do it."
+        )?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    match removals.finder().choose(feature, &chosen) {
+        Ok(plan) => remove(removals, &plan, false, out, messages),
+        Err(error) => {
+            writeln!(messages, "phu: {:?}. {}", error.code, error.detail)?;
+            Ok(ExitCode::FAILURE)
+        }
+    }
+}
+
+/// Does the work of a job here and returns its rows.
+fn collect<T>(work: impl FnOnce(&JobContext) -> T) -> (T, Vec<Value>) {
+    let (sender, events) = channel();
+    let sender = Mutex::new(sender);
+    let job = JobContext::here(move |event| {
+        let sender = sender.lock().unwrap_or_else(PoisonError::into_inner);
+        // The other end is here and still open.
+        let _ = sender.send(event);
+    });
+    let result = work(&job);
+    drop(job);
+    let rows = events.into_iter().filter_map(|event| match event {
+        JobEvent::Partial { rows } => Some(rows),
+        _ => None,
+    });
+    (result, rows.flatten().collect())
 }
 
 /// Carries out the ticked part of a plan and says what happened to every item.
@@ -279,31 +429,18 @@ fn remove(
         .filter(|item| item.is_ticked)
         .map(|item| item.id.clone())
         .collect();
-    let (sender, rows) = channel();
-    let sender = Mutex::new(sender);
-    let job = JobContext::here(move |event| {
-        let sender = sender.lock().unwrap_or_else(PoisonError::into_inner);
-        // The other end is here and still open.
-        let _ = sender.send(event);
-    });
-    let result = removals.execute(&plan.id, &items, skip_uninstaller, &job);
-    drop(job);
+    let (result, rows) = collect(|job| removals.execute(&plan.id, &items, skip_uninstaller, job));
     let mut left = 0;
-    for event in rows {
-        let JobEvent::Partial { rows } = event else {
-            continue;
-        };
-        for row in rows {
-            let text = |name: &str| row[name].as_str().unwrap_or_default().to_owned();
-            match row["type"].as_str() {
-                Some("item") if row["left"].is_null() => writeln!(out, "moved  {}", text("place"))?,
-                Some("item") if row["left"] == "gone" => writeln!(out, "gone   {}", text("place"))?,
-                Some("item") => {
-                    left += 1;
-                    writeln!(out, "left   {} ({})", text("place"), text("left"))?;
-                }
-                _ => {}
+    for row in rows {
+        let text = |name: &str| row[name].as_str().unwrap_or_default().to_owned();
+        match row["type"].as_str() {
+            Some("item") if row["left"].is_null() => writeln!(out, "moved  {}", text("place"))?,
+            Some("item") if row["left"] == "gone" => writeln!(out, "gone   {}", text("place"))?,
+            Some("item") => {
+                left += 1;
+                writeln!(out, "left   {} ({})", text("place"), text("left"))?;
             }
+            _ => {}
         }
     }
     if let Err(error) = result {
@@ -339,7 +476,13 @@ fn show_history(
         return Ok(ExitCode::SUCCESS);
     }
     for entry in &history.entries {
-        writeln!(out, "{}  {}  {}", entry.id, entry.date, entry.app_name)?;
+        let title = match (entry.about, entry.app_name.as_str()) {
+            (About::App, name) => name.to_owned(),
+            (About::Leftovers, "") => "leftovers of several apps".into(),
+            (About::Leftovers, name) => format!("leftovers of {name}"),
+            (About::Cleanup, _) => "cleanup".into(),
+        };
+        writeln!(out, "{}  {}  {title}", entry.id, entry.date)?;
         for item in &entry.items {
             let state = match item.state {
                 HistoryState::Moved => "moved ",
@@ -580,6 +723,38 @@ mod tests {
         assert_eq!(out, format!("back   {place}\n"));
         assert!(computer.is_there(place));
         assert_eq!(phu(&["restore", "nothing"]).0, ExitCode::FAILURE);
+    }
+
+    #[test]
+    fn a_leftover_is_taken_only_by_its_place_and_with_yes() {
+        let folder = tempfile::tempdir().unwrap();
+        let place = r"C:\Users\Sam\AppData\Local\Harbor Notes";
+        let known = r"C:\Users\Sam\AppData\Local\Zebra";
+        let mut computer = FakePlatform {
+            files: vec![format!(r"{place}\file"), format!(r"{known}\file")],
+            broken_apps: ["Harbor Notes".to_owned()].into(),
+            elsewhere: Some(Vec::new()),
+            ..platform()
+        };
+        computer.all_users.retain(|app| app.name == "Harbor Notes");
+        let computer = Arc::new(computer);
+        let phu = |arguments: &[&str]| phu_at(&computer, folder.path(), arguments);
+
+        let (code, out, _) = phu(&["leftovers", "--take", place]);
+        assert_eq!(code, ExitCode::SUCCESS);
+        assert!(out.contains(&format!("brokenEntry  Harbor Notes\n    [x] {place}")));
+        assert!(!out.contains(known));
+        assert!(phu(&["leftovers", "--expert"]).1.contains(known));
+        assert!(computer.is_there(place));
+        let (code, _, messages) = phu(&["leftovers", "--take", known, "--yes"]);
+        assert_eq!(code, ExitCode::from(2));
+        assert!(messages.contains("not in the list"));
+
+        let (code, out, messages) = phu(&["leftovers", "--take", place, "--yes"]);
+        assert_eq!(code, ExitCode::SUCCESS, "{messages}");
+        assert!(out.contains(&format!("moved  {place}\n")));
+        assert!(!computer.is_there(place) && computer.is_there(known));
+        assert!(phu(&["history"]).1.contains("leftovers of Harbor Notes"));
     }
 
     #[test]

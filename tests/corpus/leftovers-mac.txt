@@ -1,0 +1,50 @@
+system mac
+app Harbor Tasks | | /Applications/Harbor Tasks.app | com.lantern.tasks
+app Tidal | | /Applications/Tidal.app | com.tidalchat.desktop
+app elsewhere Studio | | /Volumes/Work/Studio.app | com.birch.studio
+hidden app Journal | | /System/Applications/Journal.app | com.apple.journal
+removed app Harbor Notes | Lantern Works | /Applications/Harbor Notes.app | com.lantern.notes
+starts /Library/LaunchDaemons/com.pine.printer.plist => /Library/Printers/pine/daemon
+starts /Library/LaunchDaemons/com.oak.helper.plist => /Library/PrivilegedHelperTools/com.oak.helper
+starts /Users/sam/Library/LaunchAgents/com.elm.agent.plist => /Applications/Elm.app/Contents/MacOS/agent
+starts /Users/sam/Library/LaunchAgents/com.cedar.sync.plist => /Volumes/Backup/Cedar.app/Contents/MacOS/sync
+
+leftovers expert
+# G-01
+/Users/sam/Library/Application Support/Harbor Notes => removed Harbor Notes
+/Users/sam/Library/Preferences/com.lantern.notes.plist => removed Harbor Notes
+/Users/sam/Library/Containers/com.lantern.notes => removed Harbor Notes
+/Users/sam/Library/Group Containers/ABCDE12345.com.lantern.notes => removed Harbor Notes
+# The other app of the publisher is still there.
+/Users/sam/Library/Preferences/com.lantern.shared.plist => none
+/Users/sam/Library/Preferences/com.lantern.tasks.plist => none
+/Users/sam/Library/Application Support/Lantern => none
+# G-04: all files of one identifier are one group.
+/Users/sam/Library/Preferences/com.maple.editor.plist => no app com.maple.editor
+/Users/sam/Library/Preferences/com.maple.editor.helper.plist => no app com.maple.editor
+/Users/sam/Library/Application Support/com.maple.editor => no app com.maple.editor
+/Users/sam/Library/Saved Application State/com.maple.editor.savedState => no app com.maple.editor
+/Library/Preferences/com.maple.editor.plist => no app com.maple.editor
+# The app is on another disk.
+/Users/sam/Library/Preferences/com.birch.studio.plist => none
+/Users/sam/Library/Preferences/com.birch.studio.beta.plist => none
+# A program of the publisher is started by the system, although it is no app.
+/Library/Preferences/com.pine.tray.plist => none
+/Library/Printers/pine/daemon => none
+/Library/PrivilegedHelperTools/com.oak.helper => none
+# G-03
+/Users/sam/Library/LaunchAgents/com.elm.agent.plist => missing com.elm.agent
+/Users/sam/Library/LaunchAgents/com.cedar.sync.plist => none
+# macOS
+/Users/sam/Library/Preferences/com.apple.finder.plist => none
+/Users/sam/Library/Group Containers/group.com.apple.notes => none
+/Users/sam/Library/Application Support/Knowledge => none
+/Users/sam/Library/Preferences/org.cups.printers.plist => none
+# No identifier of three parts.
+/Users/sam/Library/Preferences/zebra.plist => none
+/Users/sam/Library/Preferences/com.zebra.plist => none
+/Users/sam/Library/Group Containers/ABCDE12345.zebra => none
+# Receipts are never a leftover of their own.
+/private/var/db/receipts/com.maple.editor.bom => none
+/Users/sam/Library/Application Support/Zebra => unknown
+/Users/sam/Library/Containers/Zebra => none

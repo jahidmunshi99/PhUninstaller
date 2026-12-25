@@ -103,7 +103,7 @@ const COMPANY_WORDS: &[&str] = &[
 ];
 
 /// Starts of identifiers that many unrelated apps have.
-const GENERAL_PREFIXES: &[&str] = &[
+pub(crate) const GENERAL_PREFIXES: &[&str] = &[
     "com.apple",
     "com.electron",
     "com.github",

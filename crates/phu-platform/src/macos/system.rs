@@ -9,18 +9,22 @@ use std::time::Duration;
 
 use phu_core::error::{EngineError, ErrorCode};
 use phu_core::matching::rules::PlaceKind;
+use phu_core::measure::measure;
 use phu_core::model::app::{App, Extras, RunState, Scope, Signature};
+use phu_core::model::size::Size;
 use phu_core::model::target::Target;
 use phu_core::platform::{
-    AppPlace, AppsFound, FoundEntry, FullDiskAccess, Platform, SettingsPage, Surroundings,
-    Uninstaller,
+    AppPlace, AppsFound, CleanupPlace, FoundEntry, FullDiskAccess, Platform, SettingsPage,
+    Surroundings, Uninstaller,
 };
 use phu_core::safety::paths::Facts;
 
 use super::{answers, bundle, places};
 use crate::process::{Output, run};
-use crate::{own_folders, running, tree};
+use crate::{cleanup, own_folders, running, tree};
 
+/// Finds apps and panes of the settings on all drives that are connected.
+const APPS_QUERY: &str = "kMDItemContentType == 'com.apple.application-bundle' || kMDItemContentType == 'com.apple.systempreference.prefpane'";
 const LIMIT: Duration = Duration::from_secs(10);
 /// Twice the size in the list, for sharp screens.
 const ICON_SIZE: &str = "64";
@@ -183,6 +187,58 @@ impl Platform for Macos {
         let owner = |path: &Path| fs::symlink_metadata(path).ok().map(|it| it.uid());
         let me = self.home.as_deref().and_then(owner);
         me.is_none() || owner(path) != me
+    }
+
+    fn used_programs(&self) -> io::Result<Vec<String>> {
+        running::programs()
+    }
+
+    fn apps_elsewhere(&self) -> io::Result<Vec<App>> {
+        let answer = run("/usr/bin/mdfind", ["-0", APPS_QUERY], LIMIT)?;
+        // Every Mac has apps, so an empty answer means that Spotlight is off or not ready.
+        if !answer.status.success() || answer.stdout.is_empty() {
+            return Err(io::Error::other("Spotlight does not know any app"));
+        }
+        Ok(answers::apps(&answer.stdout)
+            .filter_map(|path| bundle::read(Path::new(path), Scope::AllUsers))
+            .map(|(app, _)| app)
+            .collect())
+    }
+
+    fn is_broken(&self, _app: &App) -> bool {
+        // The list of macOS is the bundles themselves.
+        false
+    }
+
+    fn is_program_missing(&self, program: &Path) -> bool {
+        // A disk that is not connected has no folder in /Volumes.
+        let is_connected = match program.strip_prefix("/Volumes") {
+            Ok(rest) => rest
+                .iter()
+                .next()
+                .is_some_and(|disk| Path::new("/Volumes").join(disk).is_dir()),
+            Err(_) => program.is_absolute(),
+        };
+        is_connected && matches!(tree::exists(program), Ok(false))
+    }
+
+    fn cleanup_places(&self) -> Vec<CleanupPlace> {
+        self.home
+            .as_deref()
+            .map(cleanup::of_mac)
+            .unwrap_or_default()
+    }
+
+    fn age(&self, path: &Path) -> Option<Duration> {
+        tree::age(path)
+    }
+
+    fn bin_size(&self) -> Size {
+        // Only the Trash of this user on the start disk.
+        let Some(home) = &self.home else {
+            return Size::Unknown;
+        };
+        measure(&home.join(".Trash"), || false).unwrap_or(Size::Unknown)
     }
 
     fn show_in_file_manager(&self, path: &Path) -> Result<(), EngineError> {
