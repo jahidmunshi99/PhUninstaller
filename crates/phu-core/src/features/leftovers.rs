@@ -54,6 +54,7 @@ impl RemovedApp {
             installed: None,
             location: None,
             identifier: self.identifier.clone(),
+            used_folder: None,
             recorded_size: None,
             icon: None,
             uninstall: None,
@@ -155,7 +156,7 @@ pub fn find(
     let mut search = Search {
         platform,
         style,
-        folders: here.iter().filter_map(|it| it.folder.clone()).collect(),
+        folders: here.iter().flat_map(Names::needed_folders).collect(),
         brands,
         publishers,
         living: HashSet::new(),

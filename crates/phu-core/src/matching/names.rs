@@ -134,6 +134,8 @@ pub struct Names {
     pub programs: Vec<String>,
     /// Its folder, or the bundle on macOS, in the form that is compared.
     pub folder: Option<String>,
+    /// The folder of another program that it works from, in the same form.
+    pub used_folder: Option<String>,
     /// False if the folder was worked out and not recorded by the system.
     pub is_folder_recorded: bool,
 }
@@ -175,8 +177,21 @@ impl Names {
                 .location
                 .as_ref()
                 .and_then(|it| Some(comparable(it.path.to_str()?, style))),
+            used_folder: app
+                .used_folder
+                .as_ref()
+                .and_then(|it| Some(comparable(it.to_str()?, style))),
             is_folder_recorded: app.location.as_ref().is_some_and(|it| it.is_recorded),
         }
+    }
+}
+
+impl Names {
+    /// The folders that must stay while the app is installed.
+    pub fn needed_folders(&self) -> impl Iterator<Item = String> + use<> {
+        [self.folder.clone(), self.used_folder.clone()]
+            .into_iter()
+            .flatten()
     }
 }
 

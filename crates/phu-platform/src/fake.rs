@@ -133,6 +133,7 @@ pub fn app(name: &str, scope: Scope, folder: Option<&Path>) -> App {
             is_recorded: true,
         }),
         identifier: Some(name.into()),
+        used_folder: None,
         recorded_size: None,
         icon: None,
         uninstall: None,

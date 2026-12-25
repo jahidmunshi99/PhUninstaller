@@ -169,6 +169,7 @@ fn app(text: &str, scope: Scope, is_mac: bool) -> App {
             is_recorded: true,
         }),
         identifier: field(3),
+        used_folder: field(5).map(Into::into),
         recorded_size: None,
         icon: None,
         uninstall: None,

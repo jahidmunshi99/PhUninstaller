@@ -100,6 +100,7 @@ pub fn read(path: &Path, scope: Scope) -> Option<(App, bool)> {
             is_recorded: true,
         }),
         identifier,
+        used_folder: None,
         recorded_size: None,
         icon: text("CFBundleIconFile")
             .and_then(|name| icon_file(&contents.join("Resources"), &name))

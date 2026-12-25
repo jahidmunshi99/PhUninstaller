@@ -183,7 +183,7 @@ pub fn run(
 /// The folders of all apps, which nothing that is removed may contain.
 pub fn folders(all: &Everything, style: Style) -> Vec<String> {
     let apps = all.apps.iter().chain(&all.hidden);
-    apps.filter_map(|app| Names::new(app, &[], style).folder)
+    apps.flat_map(|app| Names::new(app, &[], style).needed_folders())
         .collect()
 }
 

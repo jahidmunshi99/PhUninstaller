@@ -7,7 +7,8 @@ system windows                          or: system mac
 app Name | publisher | folder | identifier
 user app Name | …                       installed only for the user
 hidden app Name | …                     an app of the system
-hidden app Name | … | id | store        a hidden package of the Store
+app Name | … | id | store | C:\folder     a package of the Store, and the folder of another program
+                                        that it works from
 link C:\folder => D:\place              the folder is a link
 starts C:\a.lnk => C:\b.exe             what a shortcut starts
 app elsewhere Name | …                  an app outside the places of the list

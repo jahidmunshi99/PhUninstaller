@@ -1,6 +1,7 @@
 //! Looks through all places and decides what is offered. It only reads.
 
 use std::collections::HashSet;
+use std::path::Path;
 
 use super::{About, Item, ItemId, ItemKind, Plan, PlanId};
 use crate::error::EngineError;
@@ -62,7 +63,7 @@ pub fn build(platform: &dyn Platform, app: &App, all: &Everything) -> Result<Pla
             .collect(),
         folders: others
             .iter()
-            .filter_map(|it| it.names.folder.clone())
+            .flat_map(|it| it.names.needed_folders())
             .collect(),
         surroundings: &surroundings,
         names,
@@ -107,7 +108,7 @@ pub fn folders_of_others(app: &App, all: &Everything, style: Style) -> Vec<Strin
         .iter()
         .chain(all.hidden.iter().filter(|it| !is_part_of(it, app)))
         .filter(|other| other.id != app.id)
-        .filter_map(|other| Names::new(other, &[], style).folder)
+        .flat_map(|other| Names::new(other, &[], style).needed_folders())
         .collect()
 }
 
@@ -123,10 +124,10 @@ fn is_part_of(hidden: &App, app: &App) -> bool {
 /// Tells if a hidden Store package works from the recorded folder of a program that is not
 /// from the Store. Real Store apps are in a folder that belongs to Windows.
 fn is_menu_package(hidden: &App, app: &App) -> bool {
-    let folder = |app: &App| {
-        let location = app.location.as_ref().filter(|it| it.is_recorded)?;
-        Some(comparable(location.path.to_str()?, Style::Windows))
-    };
+    let text = |path: &Path| Some(comparable(path.to_str()?, Style::Windows));
+    let own = app.location.as_ref().filter(|it| it.is_recorded);
+    let own = own.and_then(|it| text(&it.path));
+    let used = hidden.used_folder.as_deref().and_then(text);
     hidden.source == AppSource::WindowsStore
         && matches!(
             app.source,
@@ -135,9 +136,9 @@ fn is_menu_package(hidden: &App, app: &App) -> bool {
                 | AppSource::WindowsMsi
                 | AppSource::WindowsMsi32
         )
-        && folder(app).is_some_and(|outer| {
-            folder(hidden).is_some_and(|it| is_within(&it, &outer, Style::Windows))
-        })
+        && own
+            .zip(used)
+            .is_some_and(|(own, used)| is_within(&used, &own, Style::Windows))
 }
 
 /// What is inside a ticked folder goes with it and must not be counted twice.

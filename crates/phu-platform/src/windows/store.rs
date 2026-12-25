@@ -121,14 +121,12 @@ fn read(package: &Package) -> Result<(App, bool)> {
         )),
         publisher: text(package.PublisherDisplayName()),
         installed,
-        // A package can use the folder of a program that is not from the Store.
-        location: text(package.EffectiveExternalPath())
-            .or_else(|| text(package.InstalledPath()))
-            .map(|path| Location {
-                path: PathBuf::from(path),
-                is_recorded: true,
-            }),
+        location: text(package.InstalledPath()).map(|path| Location {
+            path: PathBuf::from(path),
+            is_recorded: true,
+        }),
         identifier: Some(id.FullName()?.to_string_lossy()),
+        used_folder: text(package.EffectiveExternalPath()).map(PathBuf::from),
         recorded_size: None,
         icon: None,
         uninstall: None,

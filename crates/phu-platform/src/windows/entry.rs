@@ -113,6 +113,7 @@ pub fn to_app(
             is_recorded,
         }),
         identifier: Some(entry.key),
+        used_folder: None,
         recorded_size: entry
             .size_kb
             .filter(|&size| size > 0)

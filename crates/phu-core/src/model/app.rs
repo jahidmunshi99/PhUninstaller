@@ -88,6 +88,9 @@ pub struct App {
     pub installed: Option<String>,
     /// Its folder, if known.
     pub location: Option<Location>,
+    /// The folder of another program that a Store package works from. It is not the app's own, but
+    /// it must stay while the app is installed.
+    pub used_folder: Option<PathBuf>,
     /// The key, package name or bundle identifier that the system uses.
     pub identifier: Option<String>,
     /// The size that the installer wrote down, in bytes. Used only if the folder cannot be measured.
@@ -174,6 +177,7 @@ mod tests {
                 is_recorded,
             }),
             identifier: None,
+            used_folder: None,
             recorded_size: Some(900),
             icon: None,
             uninstall: None,

@@ -4,7 +4,7 @@ app Maple Database 18 | Maple Group | C:\Program Files\MapleDB\18 | Maple Databa
 app Tidal Chat | Tidal | C:\Users\Sam\AppData\Roaming\Tidal Chat | Tidal Chat
 app Harbor Server | Harbor | D:\Apps\Harbor Server | Harbor Server
 app Lantern Zip | Lantern | C:\Program Files\Lantern Zip | Lantern Zip
-hidden app LanternZip.ShellExtension | Lantern | C:\Program Files\Lantern Zip\menu | LanternZip.ShellExtension_abc | store
+hidden app LanternZip.ShellExtension | Lantern | C:\Program Files\WindowsApps\LanternZip.ShellExtension_abc | LanternZip.ShellExtension_abc | store | C:\Program Files\Lantern Zip\menu
 app Cedar Zip | Cedar | C:\Program Files\Cedar Zip | Cedar Zip
 hidden app Cedar Zip Tools | Cedar | C:\Program Files\Cedar Zip | Cedar Zip Tools
 
@@ -29,3 +29,16 @@ C:\Users\Sam\AppData\Roaming\Lantern Zip => tick
 # A hidden program that is not from the Store is another app, and the folder contains it.
 remove Cedar Zip
 C:\Program Files\Cedar Zip => none
+
+# A package that is in the list and works from the folder of another program. Both keep what is theirs.
+app Willow Drive | Willow | D:\Apps\Willow Drive | Willow Drive
+app Pictures | Willow | C:\Program Files\WindowsApps\Willow.Pictures_abc | Willow.Pictures_abc | store | D:\Apps\Willow Drive
+starts C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Willow Drive.lnk => D:\Apps\Willow Drive\drive.exe
+
+remove Willow Drive
+D:\Apps\Willow Drive => none
+C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Willow Drive.lnk => tick
+
+remove Pictures
+D:\Apps\Willow Drive => none
+C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Willow Drive.lnk => none

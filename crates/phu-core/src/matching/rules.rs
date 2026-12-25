@@ -280,6 +280,7 @@ mod tests {
                 is_recorded: true,
             }),
             identifier: Some(identifier.into()),
+            used_folder: None,
             recorded_size: None,
             icon: None,
             uninstall: None,
