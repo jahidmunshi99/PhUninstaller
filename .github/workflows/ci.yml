@@ -66,6 +66,10 @@ jobs:
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
       - run: cargo clippy --locked -p phu-core -p phu-platform -p phu-helper -p phu-cli --all-targets -- -D warnings
       - run: cargo test --locked -p phu-core -p phu-platform -p phu-helper -p phu-cli
+      - name: Ask the real services for Mac apps
+        # They can change or be away, so a failure is for a person to look at.
+        continue-on-error: true
+        run: cargo test --locked -p phu-platform the_real_services_answer -- --ignored --nocapture
 
   build:
     name: Build (${{ matrix.name }})
@@ -117,46 +121,7 @@ jobs:
         timeout-minutes: 5
         run: |
           # It uses the internet, so its answer is for a person to judge.
-          ls target/debug/*.winmd || true
           time target/debug/phu updates || true
-          if [ "$RUNNER_OS" = Windows ]; then
-            winget --version || true
-            winget list --source winget --accept-source-agreements --disable-interactivity | head -40 || true
-            powershell -Command 'Get-AppxPackage Microsoft.DesktopAppInstaller | Format-List Name,Version,Status; whoami /groups | findstr Mandatory' || true
-            runas //trustlevel:0x20000 "cmd /c $(cygpath -w "$PWD")\\target\\debug\\phu.exe updates > $(cygpath -w "$RUNNER_TEMP")\\user.txt 2>&1" || true
-            sleep 15
-            cat "$RUNNER_TEMP/user.txt" || true
-          fi
-      - name: Look at the answers of the sources
-        if: runner.os == 'macOS'
-        run: |
-          curl -s 'https://itunes.apple.com/lookup?entity=macSoftware&country=bd&bundleId=com.apple.dt.Xcode,com.apple.iWork.Pages,net.whatsapp.WhatsApp' | node -e '
-            const a = JSON.parse(require("fs").readFileSync(0, "utf8"));
-            console.log(a.resultCount, a.results.map((r) => [r.kind, r.bundleId, r.version, r.minimumOsVersion, r.trackViewUrl]));'
-          curl -s --compressed https://formulae.brew.sh/api/cask.json > cask.json
-          ls -l cask.json
-          node -e '
-            const all = JSON.parse(require("fs").readFileSync("cask.json", "utf8"));
-            console.log(all.length, Object.keys(all[0]));
-            for (const t of ["firefox", "docker-desktop", "visual-studio-code"]) console.log(JSON.stringify(all.find((c) => c.token === t), null, 1));
-            const n = all.filter((c) => c.artifacts.some((x) => x.app && (x.target || x.app.some((y) => y.target))));
-            console.log(n.length, JSON.stringify(n.slice(0, 3).map((c) => c.artifacts.filter((x) => x.app))));'
-          rm cask.json
-      - name: Look at the answers of the sources
-        if: runner.os == 'macOS'
-        run: |
-          curl -s 'https://itunes.apple.com/lookup?entity=macSoftware&country=bd&bundleId=com.apple.dt.Xcode,com.apple.iWork.Pages,net.whatsapp.WhatsApp' | node -e '
-            const a = JSON.parse(require("fs").readFileSync(0, "utf8"));
-            console.log(a.resultCount, a.results.map((r) => [r.kind, r.bundleId, r.version, r.minimumOsVersion, r.trackViewUrl]));'
-          curl -s --compressed https://formulae.brew.sh/api/cask.json > cask.json
-          ls -l cask.json
-          node -e '
-            const all = JSON.parse(require("fs").readFileSync("cask.json", "utf8"));
-            console.log(all.length, Object.keys(all[0]));
-            for (const t of ["firefox", "docker-desktop", "visual-studio-code"]) console.log(JSON.stringify(all.find((c) => c.token === t), null, 1));
-            const n = all.filter((c) => c.artifacts.some((x) => x.app && (x.target || x.app.some((y) => y.target))));
-            console.log(n.length, JSON.stringify(n.slice(0, 3).map((c) => c.artifacts.filter((x) => x.app))));'
-          rm cask.json
       - run: pnpm bundle --bundles ${{ matrix.bundle }} -- --locked
         working-directory: app
       - name: Check the signature

@@ -427,4 +427,49 @@ mod tests {
             assert_eq!(country(other), None);
         }
     }
+
+    /// Shows if the real services still answer in the form that is read here. The apps are made up
+    /// with old versions. The answers can fail for other reasons, so only a person starts it.
+    #[test]
+    #[ignore = "uses the internet"]
+    fn the_real_services_answer() {
+        let folder = tempfile::tempdir().unwrap();
+        let bundle = folder.path().join("Feed.app/Contents");
+        fs::create_dir_all(&bundle).unwrap();
+        let info = r#"<?xml version="1.0"?><plist version="1.0"><dict>
+            <key>SUFeedURL</key><string>https://rectangleapp.com/downloads/updates.xml</string>
+            <key>CFBundleVersion</key><string>1</string></dict></plist>"#;
+        fs::write(bundle.join("Info.plist"), info).unwrap();
+        let from_store = |name, id| App {
+            source: AppSource::MacAppStore,
+            ..app(folder.path(), name, id, "1.0")
+        };
+        let apps = [
+            app(folder.path(), "Feed", "com.example.feed", "0.1"),
+            app(folder.path(), "Firefox", "org.mozilla.firefox", "1.0"),
+            app(
+                folder.path(),
+                "Visual Studio Code",
+                "com.microsoft.VSCode",
+                "1.0",
+            ),
+            app(folder.path(), "Docker", "com.docker.docker", "1.0"),
+            from_store("Pages", "com.apple.iWork.Pages"),
+            from_store("Xcode", "com.apple.dt.Xcode"),
+        ];
+        let world = World {
+            fetch: &crate::web::fetch,
+            system: "26.0",
+            country: "us",
+            is_cancelled: &|| false,
+        };
+        let found = look(&apps, &world);
+        for it in &found.checked {
+            println!("{} {:?} {:?}", it.newest, it.source, it.page);
+        }
+        let known = text(&found, &apps);
+        println!("{known:#?}");
+        assert!(found.failed.is_empty(), "{:?}", found.failed);
+        assert!(known.iter().all(|it| it.contains(" > ")), "{known:#?}");
+    }
 }

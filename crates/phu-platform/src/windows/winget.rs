@@ -2,7 +2,10 @@
 //! text of its command, because that is translated and cuts long names.
 //! <https://github.com/microsoft/winget-cli/blob/master/src/Microsoft.Management.Deployment/PackageManager.idl>
 
+use std::cmp::Ordering;
+
 use phu_core::features::updates::{Checked, UpdateSource};
+use phu_core::features::versions::compare;
 use phu_core::model::app::{App, AppSource};
 
 /// What WinGet says about one installed app that its list knows.
@@ -54,6 +57,13 @@ pub fn of_apps(apps: &[App], packages: Vec<Package>) -> Vec<Checked> {
         .collect()
 }
 
+/// WinGet offers no update when it could not install it over the old version, for example because
+/// the newest PowerShell has no MSI any more. It is a newer version all the same.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn is_newer(is_offered: bool, installed: &str, newest: &str) -> bool {
+    is_offered || compare(newest, installed) == Ordering::Greater
+}
+
 fn is_same(app: &App, package: &Package) -> bool {
     let Some(name) = &app.identifier else {
         return false;
@@ -100,7 +110,7 @@ mod asking {
         CreateCompositePackageCatalogOptions, FindPackagesOptions, FindPackagesResultStatus,
         IPackageVersionInfo4, PackageManager, PackageVersionInfo, PredefinedPackageCatalog,
     };
-    use super::{Package, of_apps};
+    use super::{Package, is_newer, of_apps};
 
     /// The names of the classes that WinGet offers to other programs, as in Microsoft's own
     /// PowerShell module.
@@ -193,12 +203,13 @@ mod asking {
                 .map(|index| Ok(list.GetAt(index)?.to_string_lossy()))
                 .collect::<Result<Vec<_>>>()
         };
-        let is_newer = package.IsUpdateAvailable()?;
+        let (here, there) = (installed.Version()?, newest.Version()?);
+        let is_newer = is_newer(package.IsUpdateAvailable()?, &here, &there);
         Ok(Package {
             codes: texts(installed.ProductCodes()?)?,
             families: texts(installed.PackageFamilyNames()?)?,
-            installed: installed.Version()?,
-            newest: newest.Version()?,
+            installed: here,
+            newest: there,
             is_newer,
             page: is_newer.then(|| page(newest)).flatten(),
         })
@@ -221,6 +232,15 @@ mod tests {
 
     use super::*;
     use crate::fake;
+
+    #[test]
+    fn a_newer_version_counts_even_if_winget_cannot_install_it() {
+        assert!(is_newer(false, "7.6.11.0", "7.7.1.0"));
+        assert!(is_newer(true, "py314_26", "py315_27"));
+        assert!(!is_newer(false, "24.0.1", "24.0.1"));
+        assert!(!is_newer(false, "1.0", "1.0.0"));
+        assert!(!is_newer(false, "2.0", "1.9"));
+    }
 
     #[test]
     fn packages_belong_to_the_app_with_the_same_key() {

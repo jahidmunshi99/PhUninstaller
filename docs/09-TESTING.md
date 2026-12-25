@@ -13,6 +13,7 @@ A debug build refuses to execute a plan outside a test folder unless `PHU_ALLOW_
 | Unit | `cargo test` | Rules, parsing, matching | Every pull request, on Windows, macOS and Linux |
 | Property | `proptest` | Random paths and names against the safety rules | Every pull request |
 | Test set | `cargo test` with `tests/corpus` | Matching on made-up computers | Every pull request |
+| Services | `cargo test -p phu-platform -- --ignored` | The App Store, a feed and Homebrew still answer in the form that is read here | CI on Linux, does not stop it |
 | System | `PHU_SYSTEM_TESTS=1 cargo test` | Real bin, restore, registry branch made for the test, helper with administrator rights | CI machines for Windows and macOS |
 | Interface | Vitest, Testing Library | Components, states, text | Every pull request |
 | Flow | Playwright with a fake engine | Review, result, history, keyboard, axe checks | Every pull request |
