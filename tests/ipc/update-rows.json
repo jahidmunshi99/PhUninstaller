@@ -1,0 +1,12 @@
+[
+  {
+    "type": "update",
+    "id": "example",
+    "name": "Harbor Notes",
+    "installed": "4.1",
+    "newest": "4.2",
+    "source": "winGet",
+    "hasPage": true
+  },
+  { "type": "summary", "current": 12, "notChecked": ["Tidal Chat"], "failed": ["homebrew"] }
+]

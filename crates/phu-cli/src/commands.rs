@@ -12,6 +12,7 @@ use phu_core::actions::Actions;
 use phu_core::execute::{HistoryState, Removals};
 use phu_core::features::FeatureId;
 use phu_core::features::apps::{AppRow, Apps};
+use phu_core::features::updates::Updates;
 use phu_core::jobs::{JobContext, JobEvent};
 use phu_core::matching::rules::Confidence;
 use phu_core::model::app::{App, RunState, Scope, Signature};
@@ -90,6 +91,12 @@ enum Command {
         #[arg(long, value_name = "NAME")]
         off: Option<String>,
     },
+    /// Ask the internet for newer versions of the installed apps. Nothing is installed
+    Updates {
+        /// Write JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// List what was removed
     History {
         /// Write JSON
@@ -153,6 +160,9 @@ pub fn run(
         data,
     } = computer;
     let apps = Arc::new(Apps::new(Arc::clone(&platform)));
+    if let Command::Updates { json } = arguments.command {
+        return updates(&Updates::new(platform, apps), json, out, messages);
+    }
     let plans = Arc::new(Plans::new(Arc::clone(&platform), Arc::clone(&apps)));
     let removals = Removals::new(platform, actions, Arc::clone(&plans), &data);
     match &arguments.command {
@@ -333,7 +343,8 @@ pub fn run(
         | Command::Leftovers { .. }
         | Command::Cleanup { .. }
         | Command::Extensions { .. }
-        | Command::Startup { .. } => Ok(ExitCode::SUCCESS),
+        | Command::Startup { .. }
+        | Command::Updates { .. } => Ok(ExitCode::SUCCESS),
     }
 }
 
@@ -504,6 +515,49 @@ fn startup(
             Ok(ExitCode::FAILURE)
         }
     }
+}
+
+/// Lists newer versions, and what was not checked.
+fn updates(
+    updates: &Updates,
+    as_json: bool,
+    out: &mut dyn Write,
+    messages: &mut dyn Write,
+) -> io::Result<ExitCode> {
+    let (result, rows) = collect(|job| updates.scan(job));
+    if let Err(error) = result {
+        writeln!(messages, "phu: {:?}. {}", error.code, error.detail)?;
+        return Ok(ExitCode::FAILURE);
+    }
+    if as_json {
+        writeln!(out, "{:#}", json!(rows))?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    for row in &rows {
+        let text = |name: &str| row[name].as_str().unwrap_or("?");
+        if row["type"] == "update" {
+            let (name, installed, newest) = (text("name"), text("installed"), text("newest"));
+            writeln!(out, "{name}  {installed} -> {newest}  ({})", text("source"))?;
+            continue;
+        }
+        let names = |field: &str| -> Vec<&str> {
+            let list = row[field].as_array().into_iter().flatten();
+            list.filter_map(Value::as_str).collect()
+        };
+        for source in names("failed") {
+            writeln!(messages, "phu: {source} did not answer")?;
+        }
+        let unknown = names("notChecked");
+        writeln!(
+            out,
+            "{} newer versions, {} apps up to date, {} not checked: {}",
+            rows.len() - 1,
+            row["current"],
+            unknown.len(),
+            unknown.join(", ")
+        )?;
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 /// Does the work of a job here and returns its rows.

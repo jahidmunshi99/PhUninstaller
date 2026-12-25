@@ -7,6 +7,8 @@ pub mod finder;
 pub mod found;
 pub mod leftovers;
 pub mod startup;
+pub mod updates;
+pub mod versions;
 
 use serde::{Deserialize, Serialize};
 
@@ -75,16 +77,12 @@ pub const FEATURES: [Feature; 7] = [
         id: FeatureId::Extensions,
         stage: Stage::Preview,
     },
-    planned(FeatureId::Updates),
+    Feature {
+        id: FeatureId::Updates,
+        stage: Stage::Preview,
+    },
     Feature {
         id: FeatureId::History,
         stage: Stage::Preview,
     },
 ];
-
-const fn planned(id: FeatureId) -> Feature {
-    Feature {
-        id,
-        stage: Stage::Off,
-    }
-}

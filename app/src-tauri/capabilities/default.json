@@ -11,6 +11,8 @@
     "allow-history-restore",
     "allow-job-cancel",
     "allow-job-start",
+    "allow-own-update",
+    "allow-own-update-open",
     "allow-plan-choose",
     "allow-plan-create",
     "allow-plan-execute",
@@ -20,6 +22,7 @@
     "allow-settings-set",
     "allow-startup-set",
     "allow-system-access",
-    "allow-system-open"
+    "allow-system-open",
+    "allow-update-open"
   ]
 }

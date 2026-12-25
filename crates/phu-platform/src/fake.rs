@@ -12,6 +12,7 @@ use phu_core::elevated;
 use phu_core::error::{EngineError, ErrorCode};
 use phu_core::features::extensions::Browsers;
 use phu_core::features::startup::{StartupEntry, StartupFound, StartupPlace};
+use phu_core::features::updates::UpdatesFound;
 use phu_core::matching::rules::PlaceKind;
 use phu_core::model::app::{App, AppId, AppSource, Extras, Location, RunState, Scope, Signature};
 use phu_core::model::size::Size;
@@ -82,6 +83,12 @@ pub struct FakePlatform {
     pub startup: Vec<StartupEntry>,
     /// If the system says that it switched something and did not do it.
     pub ignores_switches: bool,
+    /// What the sources say about newer versions.
+    pub updates: UpdatesFound,
+    /// The pages of its internet.
+    pub web: HashMap<String, String>,
+    /// If the internet does not answer.
+    pub is_offline: bool,
     /// How many days ago something changed.
     pub days: HashMap<String, u64>,
     /// What was changed since the start.
@@ -105,6 +112,8 @@ pub struct Changes {
     pub started: Vec<String>,
     /// Startup items that were switched, the last one at the end.
     pub switched: Vec<(StartupPlace, bool)>,
+    /// Pages that were opened in the browser.
+    pub pages: Vec<String>,
     /// Startup items that another program took away.
     pub not_started: Vec<StartupPlace>,
 }
@@ -418,6 +427,27 @@ impl Platform for FakePlatform {
 
     fn bin_size(&self) -> Size {
         Size::Known { bytes: 5 }
+    }
+
+    fn look_for_updates(
+        &self,
+        _apps: &[App],
+        _is_cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> UpdatesFound {
+        self.updates.clone()
+    }
+
+    fn fetch(&self, address: &str) -> io::Result<String> {
+        match self.web.get(address) {
+            Some(text) => Ok(text.clone()),
+            None if self.is_offline => Err(io::ErrorKind::TimedOut.into()),
+            None => Err(io::ErrorKind::NotFound.into()),
+        }
+    }
+
+    fn open_page(&self, address: &str) -> Result<(), EngineError> {
+        self.changes().pages.push(address.into());
+        Ok(())
     }
 
     fn show_in_file_manager(&self, path: &Path) -> Result<(), EngineError> {

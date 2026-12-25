@@ -6,6 +6,7 @@ use phu_core::error::{EngineError, ErrorCode};
 use phu_core::execute::Removals;
 use phu_core::features::FeatureId;
 use phu_core::features::apps::Apps;
+use phu_core::features::updates::Updates;
 use phu_core::jobs::{JobEvent, JobId, Jobs};
 use phu_core::settings::SettingsStore;
 use tauri::State;
@@ -15,12 +16,13 @@ use tauri::ipc::Channel;
 ///
 /// # Errors
 ///
-/// `FeatureUnavailable` for a feature that is not built yet.
+/// `FeatureUnavailable` for a feature that has no scan.
 #[tauri::command]
 pub fn job_start(
     jobs: State<'_, Jobs>,
     apps: State<'_, Arc<Apps>>,
     removals: State<'_, Arc<Removals>>,
+    updates: State<'_, Arc<Updates>>,
     settings: State<'_, SettingsStore>,
     feature: FeatureId,
     events: Channel<JobEvent>,
@@ -42,9 +44,13 @@ pub fn job_start(
             let removals = Arc::clone(&removals);
             jobs.start(sender(events), move |job| removals.list_startup(job))
         }
-        _ => Err(EngineError::new(
+        FeatureId::Updates => {
+            let updates = Arc::clone(&updates);
+            jobs.start(sender(events), move |job| updates.scan(job))
+        }
+        FeatureId::History => Err(EngineError::new(
             ErrorCode::FeatureUnavailable,
-            format!("{feature:?} is not built yet"),
+            format!("{feature:?} has no scan"),
         )),
     }
 }

@@ -33,6 +33,8 @@ pub struct Settings {
     pub theme: ThemeChoice,
     /// If the leftovers also show folders with an unknown owner.
     pub is_expert: bool,
+    /// If PhUninstaller may ask GitHub for a newer version of itself when it starts.
+    pub checks_for_updates: bool,
 }
 
 /// Reads and writes the settings in one folder.
@@ -125,6 +127,7 @@ mod tests {
             let settings = Settings {
                 theme,
                 is_expert: true,
+                checks_for_updates: true,
             };
             store.save(&settings).unwrap();
             assert_eq!(store.load().unwrap(), settings);

@@ -11,6 +11,7 @@ use crate::error::EngineError;
 use crate::features::extensions::Browsers;
 use crate::features::found::Category;
 use crate::features::startup::StartupFound;
+use crate::features::updates::UpdatesFound;
 use crate::matching::rules::PlaceKind;
 use crate::model::app::{App, Extras, RunState, Signature};
 use crate::model::size::Size;
@@ -262,6 +263,27 @@ pub trait Platform: Send + Sync {
 
     /// How much is in the bin of the system.
     fn bin_size(&self) -> Size;
+
+    /// Asks the sources of this system for the newest versions. Uses the internet.
+    fn look_for_updates(
+        &self,
+        apps: &[App],
+        is_cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> UpdatesFound;
+
+    /// Reads a text from the internet. The address must begin with `https`.
+    ///
+    /// # Errors
+    ///
+    /// `NotFound` if the server says so, and others if there is no answer.
+    fn fetch(&self, address: &str) -> io::Result<String>;
+
+    /// Opens a page in the browser. Only for an address that `is_web_page` allows.
+    ///
+    /// # Errors
+    ///
+    /// `OpenFailed` if the browser did not open.
+    fn open_page(&self, address: &str) -> Result<(), EngineError>;
 
     /// Shows a file or folder in the file manager.
     ///

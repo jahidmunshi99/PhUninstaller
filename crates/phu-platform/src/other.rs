@@ -7,6 +7,7 @@ use std::time::Duration;
 use phu_core::error::{EngineError, ErrorCode};
 use phu_core::features::extensions::Browsers;
 use phu_core::features::startup::StartupFound;
+use phu_core::features::updates::UpdatesFound;
 use phu_core::matching::rules::PlaceKind;
 use phu_core::model::app::{App, Extras, RunState, Signature};
 use phu_core::model::size::Size;
@@ -119,6 +120,22 @@ impl Platform for Other {
 
     fn bin_size(&self) -> Size {
         Size::Unknown
+    }
+
+    fn look_for_updates(
+        &self,
+        _apps: &[App],
+        _is_cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> UpdatesFound {
+        UpdatesFound::default()
+    }
+
+    fn fetch(&self, _address: &str) -> io::Result<String> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn open_page(&self, _address: &str) -> Result<(), EngineError> {
+        Err(not_supported(ErrorCode::OpenFailed))
     }
 
     fn show_in_file_manager(&self, _path: &Path) -> Result<(), EngineError> {

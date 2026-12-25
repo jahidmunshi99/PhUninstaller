@@ -7,7 +7,7 @@
     { "id": "cleanup", "stage": "preview" },
     { "id": "startup", "stage": "preview" },
     { "id": "extensions", "stage": "preview" },
-    { "id": "updates", "stage": "off" },
+    { "id": "updates", "stage": "preview" },
     { "id": "history", "stage": "preview" }
   ]
 }

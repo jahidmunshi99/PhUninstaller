@@ -38,6 +38,8 @@ pub enum ErrorCode {
     JournalFailed,
     /// The history has no such removal.
     RemovalNotFound,
+    /// Nobody could be asked for a newer version of PhUninstaller.
+    UpdateCheckFailed,
     /// The settings file exists but could not be read.
     SettingsUnreadable,
     /// The settings could not be written. The old file is still there.

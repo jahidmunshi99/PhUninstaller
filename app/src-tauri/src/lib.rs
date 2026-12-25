@@ -11,6 +11,7 @@ use std::sync::Arc;
 use phu_core::actions::Actions;
 use phu_core::execute::Removals;
 use phu_core::features::apps::Apps;
+use phu_core::features::updates::Updates;
 use phu_core::jobs::Jobs;
 use phu_core::plan::store::Plans;
 use phu_core::platform::Platform;
@@ -104,6 +105,7 @@ fn with_commands<R: tauri::Runtime>(
         data,
     } = computer;
     let apps = Arc::new(Apps::new(Arc::clone(&platform)));
+    let updates = Arc::new(Updates::new(Arc::clone(&platform), Arc::clone(&apps)));
     let plans = Arc::new(Plans::new(Arc::clone(&platform), Arc::clone(&apps)));
     let removals = Removals::new(Arc::clone(&platform), actions, Arc::clone(&plans), &data);
     builder
@@ -112,6 +114,7 @@ fn with_commands<R: tauri::Runtime>(
         .manage(apps)
         .manage(plans)
         .manage(Arc::new(removals))
+        .manage(updates)
         .manage(platform)
         .invoke_handler(tauri::generate_handler![
             commands::apps::apps_details,
@@ -131,6 +134,9 @@ fn with_commands<R: tauri::Runtime>(
             commands::startup::startup_set,
             commands::system::system_access,
             commands::system::system_open,
+            commands::updates::own_update,
+            commands::updates::own_update_open,
+            commands::updates::update_open,
         ])
 }
 
@@ -147,6 +153,9 @@ mod tests {
 
     use super::*;
 
+    const RELEASE: &str =
+        "https://api.github.com/repos/jahidmunshi99/PhUninstaller/releases/latest";
+
     /// The app without a real window, with its data in a temporary folder.
     struct TestApp {
         window: tauri::WebviewWindow<MockRuntime>,
@@ -159,6 +168,7 @@ mod tests {
             let folder = tempfile::tempdir().unwrap();
             let platform = FakePlatform {
                 all_users: vec![fake::app("Example", Scope::AllUsers, None)],
+                web: [(RELEASE.into(), r#"{"tag_name":"v1.0.0"}"#.into())].into(),
                 files: vec![r"C:\ProgramData\Example\file".into()],
                 ..FakePlatform::default()
             };
@@ -221,7 +231,7 @@ mod tests {
         let app = TestApp::new();
         assert_eq!(
             app.call("settings_get", json!({})),
-            Ok(json!({ "theme": "system", "isExpert": false }))
+            Ok(json!({ "theme": "system", "isExpert": false, "checksForUpdates": false }))
         );
         let dark = example("settings");
         assert_eq!(
@@ -236,7 +246,7 @@ mod tests {
         let app = TestApp::new();
         for wrong in [
             json!({ "theme": "purple" }),
-            json!({ "theme": "dark", "isExpert": true, "path": "C:\\" }),
+            json!({ "theme": "dark", "isExpert": true, "checksForUpdates": false, "path": "C:\\" }),
             json!({ "theme": "dark" }),
             json!({}),
         ] {
@@ -247,16 +257,16 @@ mod tests {
         }
         assert_eq!(
             app.call("settings_get", json!({})),
-            Ok(json!({ "theme": "system", "isExpert": false }))
+            Ok(json!({ "theme": "system", "isExpert": false, "checksForUpdates": false }))
         );
     }
 
     #[test]
-    fn a_feature_that_is_not_built_is_refused() {
+    fn a_feature_without_a_scan_is_refused() {
         let error = TestApp::new()
             .call(
                 "job_start",
-                json!({ "feature": "updates", "events": "__CHANNEL__:1" }),
+                json!({ "feature": "history", "events": "__CHANNEL__:1" }),
             )
             .unwrap_err();
         assert_eq!(error, example("error"));
@@ -334,6 +344,18 @@ mod tests {
         let unknown = switch("00000000-0000-0000-0000-000000000000");
         assert_eq!(unknown["code"], "ITEM_NOT_FOUND");
         assert!(switch("C:\\Windows").get("code").is_none());
+    }
+
+    #[test]
+    fn newer_versions_are_asked_for_and_only_known_pages_open() {
+        let app = TestApp::new();
+        assert_eq!(app.call("own_update", json!({})), Ok(example("own-update")));
+        assert_eq!(app.call("own_update_open", json!({})), Ok(Value::Null));
+        let start = json!({ "feature": "updates", "events": "__CHANNEL__:1" });
+        assert!(app.call("job_start", start).unwrap().is_string());
+        let open = json!({ "appId": "https://example.com" });
+        let refused = app.call("update_open", open).unwrap_err();
+        assert_eq!(refused["code"], "APP_NOT_FOUND");
     }
 
     #[test]

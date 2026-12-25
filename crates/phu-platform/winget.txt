@@ -1,0 +1,21 @@
+// The filter for `src/windows/winget_bindings.rs`. To make that file again:
+// 1. Unpack `lib/uap10.0/Microsoft.Management.Deployment.winmd` from version 1.29.380 of the NuGet
+//    package Microsoft.WindowsPackageManager.ComInterop.
+// 2. Call `windows_bindgen::bindgen` of windows-bindgen 0.101 with `--in <winmd> default
+//    --out <file> --filter-file winget.txt`, and keep the first lines of the file.
+// What PhUninstaller asks of WinGet. All of it only reads.
+Microsoft.Management.Deployment.PackageManager::{ GetPredefinedPackageCatalog, CreateCompositePackageCatalog }
+Microsoft.Management.Deployment.CreateCompositePackageCatalogOptions::{ Catalogs, put_CompositeSearchBehavior }
+Microsoft.Management.Deployment.FindPackagesOptions::{ Selectors }
+Microsoft.Management.Deployment.PackageCatalogReference::{ Connect }
+Microsoft.Management.Deployment.ConnectResult::{ Status, PackageCatalog }
+Microsoft.Management.Deployment.PackageCatalog::{ FindPackages }
+Microsoft.Management.Deployment.FindPackagesResult::{ Status, Matches, WasLimitExceeded }
+Microsoft.Management.Deployment.MatchResult::{ CatalogPackage }
+Microsoft.Management.Deployment.CatalogPackage::{ Id, InstalledVersion, DefaultInstallVersion, IsUpdateAvailable }
+Microsoft.Management.Deployment.PackageVersionInfo::{ Version, PackageFamilyNames, ProductCodes, GetCatalogPackageMetadata }
+Microsoft.Management.Deployment.CatalogPackageMetadata::{ PackageUrl, PublisherUrl }
+Microsoft.Management.Deployment.CompositeSearchBehavior
+Microsoft.Management.Deployment.PredefinedPackageCatalog
+Microsoft.Management.Deployment.ConnectResultStatus
+Microsoft.Management.Deployment.FindPackagesResultStatus

@@ -111,6 +111,26 @@ jobs:
             'Windows Terminal' 'Python Launcher'; do
             "$phu" plan "$app" || true
           done
+      - name: Ask for newer versions of the apps of this machine
+        timeout-minutes: 5
+        run: |
+          # It uses the internet, so its answer is for a person to judge.
+          time target/debug/phu updates || true
+      - name: Look at the answers of the sources
+        if: runner.os == 'macOS'
+        run: |
+          curl -s 'https://itunes.apple.com/lookup?entity=macSoftware&country=bd&bundleId=com.apple.dt.Xcode,com.apple.iWork.Pages,net.whatsapp.WhatsApp' | node -e '
+            const a = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            console.log(a.resultCount, a.results.map((r) => [r.kind, r.bundleId, r.version, r.minimumOsVersion, r.trackViewUrl]));'
+          curl -s --compressed https://formulae.brew.sh/api/cask.json > cask.json
+          ls -l cask.json
+          node -e '
+            const all = JSON.parse(require("fs").readFileSync("cask.json", "utf8"));
+            console.log(all.length, Object.keys(all[0]));
+            for (const t of ["firefox", "docker-desktop", "visual-studio-code"]) console.log(JSON.stringify(all.find((c) => c.token === t), null, 1));
+            const n = all.filter((c) => c.artifacts.some((x) => x.app && (x.target || x.app.some((y) => y.target))));
+            console.log(n.length, JSON.stringify(n.slice(0, 3).map((c) => c.artifacts.filter((x) => x.app))));'
+          rm cask.json
       - run: pnpm bundle --bundles ${{ matrix.bundle }} -- --locked
         working-directory: app
       - name: Check the signature

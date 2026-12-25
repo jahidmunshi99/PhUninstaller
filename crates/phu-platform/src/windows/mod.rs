@@ -19,6 +19,19 @@ pub mod startup;
 mod store;
 #[cfg(windows)]
 pub mod uninstaller;
+pub mod winget;
+#[cfg(windows)]
+#[allow(
+    dead_code,
+    missing_docs,
+    non_camel_case_types,
+    non_snake_case,
+    non_upper_case_globals,
+    unsafe_code,
+    clippy::all,
+    reason = "made by a program"
+)]
+mod winget_bindings;
 
 #[cfg(windows)]
 pub use system::Windows;
@@ -35,6 +48,7 @@ mod system {
     use phu_core::error::{EngineError, ErrorCode};
     use phu_core::features::extensions::Browsers;
     use phu_core::features::startup::StartupFound;
+    use phu_core::features::updates::{UpdatesFound, is_web_page};
     use phu_core::matching::rules::PlaceKind;
     use phu_core::model::app::Scope;
     use phu_core::model::app::{App, AppSource, Extras, RunState, Signature};
@@ -49,8 +63,8 @@ mod system {
 
     use super::places::{self, Folders};
     use super::shared::SharedFolders;
-    use super::{entry, icon, registry, shortcut, signature, startup, store};
-    use crate::{browsers, cleanup, own_folders, running, tree};
+    use super::{entry, icon, registry, shortcut, signature, startup, store, winget};
+    use crate::{browsers, cleanup, own_folders, running, tree, web};
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -298,6 +312,22 @@ mod system {
             bin_size()
         }
 
+        fn look_for_updates(
+            &self,
+            apps: &[App],
+            is_cancelled: &(dyn Fn() -> bool + Sync),
+        ) -> UpdatesFound {
+            winget::look(apps, is_cancelled)
+        }
+
+        fn fetch(&self, address: &str) -> io::Result<String> {
+            web::fetch(address)
+        }
+
+        fn open_page(&self, address: &str) -> Result<(), EngineError> {
+            open_in_browser(address)
+        }
+
         fn show_in_file_manager(&self, path: &Path) -> Result<(), EngineError> {
             // Only folders: Explorer would start a program.
             if !path.is_dir() {
@@ -319,6 +349,37 @@ mod system {
                     "Windows has no such page",
                 )),
             }
+        }
+    }
+
+    /// Gives a page to the browser. Explorer would read a comma in the address as an option.
+    #[allow(unsafe_code)]
+    fn open_in_browser(address: &str) -> Result<(), EngineError> {
+        use windows::Win32::UI::Shell::ShellExecuteW;
+        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        use windows::core::{HSTRING, w};
+
+        let failed = |detail: String| EngineError::new(ErrorCode::OpenFailed, detail);
+        // Without this check the call could also start a program.
+        if !is_web_page(address) {
+            return Err(failed("not a web page".into()));
+        }
+        // SAFETY: both texts live until the call ends, and the rest may be missing.
+        let answer = unsafe {
+            ShellExecuteW(
+                None,
+                w!("open"),
+                &HSTRING::from(address),
+                None,
+                None,
+                SW_SHOWNORMAL,
+            )
+        };
+        // Everything above 32 means that it worked.
+        if answer.0 as usize > 32 {
+            Ok(())
+        } else {
+            Err(failed(format!("Windows answered {}", answer.0 as usize)))
         }
     }
 

@@ -9,3 +9,4 @@ pub mod removals;
 pub mod settings;
 pub mod startup;
 pub mod system;
+pub mod updates;

@@ -9,6 +9,8 @@ fn main() {
         "history_restore",
         "job_cancel",
         "job_start",
+        "own_update",
+        "own_update_open",
         "plan_choose",
         "plan_create",
         "plan_execute",
@@ -19,6 +21,7 @@ fn main() {
         "startup_set",
         "system_access",
         "system_open",
+        "update_open",
     ]);
     if let Err(error) =
         tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))

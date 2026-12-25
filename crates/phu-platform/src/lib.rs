@@ -11,6 +11,8 @@ mod folders;
 mod process;
 mod running;
 mod tree;
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+mod web;
 
 // The parts that only read text or folders are built on every system, for the tests.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]

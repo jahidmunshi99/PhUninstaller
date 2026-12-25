@@ -10,6 +10,7 @@ use std::time::Duration;
 use phu_core::error::{EngineError, ErrorCode};
 use phu_core::features::extensions::Browsers;
 use phu_core::features::startup::{StartupFound, StartupPlace};
+use phu_core::features::updates::{UpdatesFound, is_web_page};
 use phu_core::matching::rules::PlaceKind;
 use phu_core::measure::measure;
 use phu_core::model::app::{App, Extras, RunState, Scope, Signature};
@@ -21,9 +22,9 @@ use phu_core::platform::{
 };
 use phu_core::safety::paths::Facts;
 
-use super::{answers, bundle, launchd, places};
+use super::{answers, bundle, launchd, places, updates};
 use crate::process::{Output, run};
-use crate::{browsers, cleanup, own_folders, running, tree};
+use crate::{browsers, cleanup, own_folders, running, tree, web};
 
 /// Finds apps and panes of the settings on all drives that are connected.
 const APPS_QUERY: &str = "kMDItemContentType == 'com.apple.application-bundle' || kMDItemContentType == 'com.apple.systempreference.prefpane'";
@@ -274,6 +275,36 @@ impl Platform for Macos {
             return Size::Unknown;
         };
         measure(&home.join(".Trash"), || false).unwrap_or(Size::Unknown)
+    }
+
+    fn look_for_updates(
+        &self,
+        apps: &[App],
+        is_cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> UpdatesFound {
+        let version = sysinfo::System::os_version().unwrap_or_default();
+        let locale = run("/usr/bin/defaults", ["read", "-g", "AppleLocale"], LIMIT);
+        let country = locale.ok().and_then(|it| updates::country(&it.stdout));
+        let world = updates::World {
+            fetch: &web::fetch,
+            system: &version,
+            // Most apps are sold there.
+            country: country.as_deref().unwrap_or("us"),
+            is_cancelled,
+        };
+        updates::look(apps, &world)
+    }
+
+    fn fetch(&self, address: &str) -> io::Result<String> {
+        web::fetch(address)
+    }
+
+    fn open_page(&self, address: &str) -> Result<(), EngineError> {
+        // Without this check `open` could also start a program.
+        if !is_web_page(address) {
+            return Err(EngineError::new(ErrorCode::OpenFailed, "not a web page"));
+        }
+        open(&[OsStr::new(address)])
     }
 
     fn show_in_file_manager(&self, path: &Path) -> Result<(), EngineError> {

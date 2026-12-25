@@ -1,6 +1,6 @@
 //! The one way to run a program of the system: with a list of arguments, a time limit, and its
 //! output kept. There is no shell in between.
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#![cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 
 use std::ffi::OsStr;
 use std::io::{self, Read};
@@ -29,7 +29,11 @@ pub fn run<A: AsRef<OsStr>>(
     args: impl IntoIterator<Item = A>,
     limit: Duration,
 ) -> io::Result<Output> {
-    let mut child = Command::new(program)
+    let mut command = Command::new(program);
+    // Without this a black window would flash.
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
+    let mut child = command
         .args(args)
         // The answers are read by a program, so they must not be translated.
         .env("LC_ALL", "C")
