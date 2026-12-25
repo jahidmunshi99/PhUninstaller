@@ -68,6 +68,8 @@ Take a snapshot first. Never use a computer that holds real work for the first r
 | Shared publisher | Chrome and Google Drive, remove one |
 | Broken entry | Delete the program folder first, then uninstall |
 | Cancel | Press No in the app's own uninstaller, and in the Windows prompt |
+| Leftovers | Remove an app without its data, then look for leftovers. No folder of an installed app may be listed, also not in Expert mode |
+| Cleanup | Clear the cache of a browser while it is closed, and look while it is open |
 | Too large for the bin | Set the bin to 100 MB, remove a 500 MB folder |
 
 The installer type of each example is checked before the test, because publishers change it.
@@ -81,6 +83,8 @@ The installer type of each example is checked before the test, because publisher
 | App installed by a package | One owned by root |
 | App in a subfolder | A test bundle |
 | Without and with Full Disk Access | Leftovers screen |
+| Spotlight switched off | Leftovers screen says that it is less certain |
+| App on an external drive, connected and not | Its files are not listed while it is connected |
 
 Record every hand test in `docs/test-reports/<version>.md`: system version, what was done, result, what was not tried.
 

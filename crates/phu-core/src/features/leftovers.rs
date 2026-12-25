@@ -325,10 +325,28 @@ impl Search<'_> {
         {
             return;
         }
+        if entry.is_folder && reason.confidence() < Confidence::Exact && self.is_home(entry, kind) {
+            return;
+        }
         let protection = &self.surroundings.protection;
         if let Some(item) = item(self.platform, protection, &self.folders, entry, reason) {
             self.found.add(group, item);
         }
+    }
+
+    /// Tells if something of an installed app is directly in a folder. One that cannot be read
+    /// could hold it.
+    fn is_home(&self, entry: &FoundEntry, kind: PlaceKind) -> bool {
+        let Ok(inside) = self.platform.look_in(&entry.target, kind) else {
+            return true;
+        };
+        inside.iter().any(|inner| {
+            let it = candidate(inner, kind, None);
+            self.here.iter().any(|names| {
+                claim(names, &it, self.style)
+                    .is_some_and(|reason| reason.confidence() >= Confidence::Likely)
+            })
+        })
     }
 
     /// G-01 and G-02.

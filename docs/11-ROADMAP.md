@@ -56,7 +56,7 @@ Expert mode (SET-04) moved to Phase 5. It only decides about folders with an unk
 
 **Ends when:** no wrong tick in the test set, and the owner has checked the plans of at least 20 real apps.
 
-## Phase 4: uninstall and put back (now)
+## Phase 4: uninstall and put back (built)
 
 Approved by the owner on 2026-12-25.
 
@@ -67,9 +67,14 @@ Approved by the owner on 2026-12-25.
 
 **Ends when:** all hand tests in [09](09-TESTING.md) pass in virtual machines, everything that was moved was put back once, and the safety code has had its own review.
 
-## Phase 5: leftovers and cleanup
+## Phase 5: leftovers and cleanup (now)
 
-- LEF-01, LEF-02, SET-04, CLN-01 to CLN-04
+Started on 2026-12-25. The owner had no Windows computer at hand and asked to go on with the next work. They did not approve Phase 5 by its name.
+
+- [x] LEF-01, LEF-02, SET-04, CLN-01 to CLN-04, `phu leftovers`, `phu cleanup`
+- [x] The questions of the safety review are answered in [05](05-SAFETY-MODEL.md)
+- [ ] The owner has seen the Leftovers and Cleanup screens
+- [ ] The hand tests, and the comparison on two real computers
 
 **Ends when:** on two real computers no folder of an installed app is listed.
 

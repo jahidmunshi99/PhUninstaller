@@ -174,7 +174,7 @@ docs/05-SAFETY-MODEL.md
 - A malicious program that already runs as the user can remove the user's files without PhUninstaller. The design only makes sure that PhUninstaller does not give it administrator rights.
 - When the user empties the Recycle Bin or the Trash, those items cannot be put back.
 - Between the last check and the move there is a very short time in which another program could replace a parent folder. The helper looks at the file id again after its move and moves a wrong item back.
-- Services, scheduled tasks and `App Paths` are not looked at.
+- Scheduled tasks and `App Paths` are not looked at. A folder that only a scheduled task uses can appear as "Unknown owner" in Expert mode.
 
 ## Safety review of Phase 4
 
@@ -191,3 +191,18 @@ The questions of the `phu-safety-review` skill, answered on 2026-12-25.
 | What if the power fails? | Before `intent`: nothing happened. After it: at the next start every `intent` without an end is compared with the disk, and History shows what was moved |
 | Can it be put back? | Files, folders and registry keys yes. What the app's own uninstaller deletes and Store apps no, and the review says so before the click |
 | Administrator rights? | Three fixed operations, with the hash checked first |
+
+## Safety review of Phase 5
+
+Leftovers and Cleanup use the same plan, journal, rules and moves as Phase 4. What is new, answered on 2026-12-25:
+
+| Question | Answer |
+|---|---|
+| Which rules are touched? | None. For S-10 the folders of all installed apps count, because no app is being removed |
+| Is anything ticked by the engine? | No. The user ticks items in the scan, and the plan holds only those. It is then shown for review |
+| Can anything send a path? | `plan_choose` takes ids of the newest scan. An id of an older scan is refused |
+| What if an owner appears after the review? | The whole scan runs again right before the move. An item that is not found again stays and is reported as changed, and a cache of an app that was opened stays as in use |
+| What if the app list or the running programs are unknown? | Leftovers shows an error and no items. A wrong "nobody owns this" would be worse |
+| Unknown owner? | Only in Expert mode, and the engine refuses a plan with such an item and any other |
+| What if a drive is not connected? | A missing program there is no sign that its app is gone |
+| Can it be put back? | Yes, from History like everything else. The space comes back only when the bin is emptied, and the screens say so |

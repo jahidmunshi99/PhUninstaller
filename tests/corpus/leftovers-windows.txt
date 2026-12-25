@@ -47,6 +47,8 @@ C:\Users\Sam\AppData\Local\D3DSCache => none
 C:\Users\Sam\AppData\Roaming\Microsoft => none
 C:\Program Files\Common Files => none
 C:\Program Files\Windows Defender => none
+# Something of an installed app is in it.
+C:\ProgramData\Lion Group\Willow => none
 # Nothing says whose they are.
 C:\ProgramData\Zebra Files => unknown
 C:\Program Files\Zebra => unknown

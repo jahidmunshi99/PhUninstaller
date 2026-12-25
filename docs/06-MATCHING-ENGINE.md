@@ -71,26 +71,49 @@ This is the part with the highest risk, because the owner is no longer there to 
 
 Drop the item when any of these is true:
 
-- An installed app matches it with any evidence, even weak.
-- It is the publisher's folder of an installed app, or contains anything that an installed app matches.
-- A running process, service, scheduled task or startup entry uses a file inside it.
-- It contains a program that something still points to, such as a shortcut.
+- An installed app matches it with any evidence, even weak. One exception: a file with exact evidence for a removed app stays a leftover when an installed app only has the same publisher.
+- It is the publisher's folder of an installed app, or something directly in it matches an installed app. A publisher's folder is opened, and only what is in it is looked at.
+- Without a removed app that it is named after: its name contains the name, first word or publisher of an installed app, or the other way round.
+- A running process, a service, or an entry in a `Run` key uses a file inside it.
+- It contains a program that a shortcut in the Start menu or a launch agent starts. On macOS this also keeps every file whose identifier starts like that of such an agent.
 - It is on the list of known system and shared folders.
-- The app list is incomplete because a scan failed. Then the whole screen shows an error and no results.
+- It contains `com.apple.` in its name, on macOS.
+- The app list is incomplete because a scan failed, or the running programs are unknown. Then the whole screen shows an error and no results.
 
 ### Step 2: is there evidence of a removed owner?
 
 | Id | Evidence | Shown as |
 |---|---|---|
 | G-01 | PhUninstaller's own history says the app was removed | Removed by you on a date |
-| G-02 | An `Uninstall` entry whose program and folder no longer exist | Broken uninstall entry |
-| G-03 | A service, task, startup entry or shortcut that points to a missing program | Points to a missing program |
-| G-04 | A macOS file with a full identifier and no app with that id, or its prefix, on the computer | No app with this id |
-| G-05 | A macOS installer receipt whose files are gone | Receipt without files |
+| G-02 | An `Uninstall` entry whose program and folder no longer exist, on a drive that is connected | Broken uninstall entry. The entry itself stays |
+| G-03 | A shortcut in the Start menu or a launch agent that starts a missing program, on a drive that is connected | Points to a missing program |
+| G-04 | A macOS file with a full identifier of at least three parts and no app with that id, or its prefix, on the computer | No app with this id |
+| G-05 | A macOS installer receipt whose files are gone | Not built. A receipt is only a list of files |
 
 Items with G-evidence appear on the Leftovers screen, **unticked**. Everything else is "Unknown owner": only in Expert mode, one at a time, never with "Select all".
 
-On macOS, apps can live outside `/Applications`. Before G-04 is used, Spotlight is asked for the identifier. If Spotlight is off, the screen says that results are less certain.
+On macOS, apps can live outside `/Applications`. Before G-04 is used, Spotlight is asked for all apps. If Spotlight is off, the screen says that results are less certain.
+
+Not looked at: scheduled tasks, and programs that are used without being started by one of the above, such as a portable program on a USB stick. Their folders can appear as "Unknown owner" in Expert mode.
+
+The scan runs again right before the move. What is not found again stays.
+
+## Cleanup
+
+Here the owner does not matter, because an app makes these files again. Nothing is ticked.
+
+| Group | Windows | macOS |
+|---|---|---|
+| App caches | `Cache`, `Code Cache` and `GPUCache` of browsers and of apps built like one, known by their file `Local State` | `~/Library/Caches`, without `com.apple.*` and other folders of macOS |
+| Logs | | `~/Library/Logs` |
+| Crash reports | `AppData\Local\CrashDumps` and the reports of Windows Error Reporting | `~/Library/Logs/DiagnosticReports` |
+| Temporary files | `AppData\Local\Temp`, only what was neither made nor changed in the last 7 days, at most 1,000 at once | |
+| Developer files | npm, Cargo, Gradle, NuGet, pip | the same, and Xcode's `DerivedData` |
+
+- The caches of an open app are not listed, and the app is named.
+- A cache with a folder `LocalHistory` in its first levels is not listed. Some programs for writing code keep the only copy of old versions there.
+- Never offered: the Maven repository and NuGet's global packages, which can hold things that were built only here, and everything that needs administrator rights.
+- A running build is not noticed. The screen says that builds should be closed first.
 
 ## Reasons shown to the user
 
@@ -102,8 +125,6 @@ Every item has a sentence that can be checked by looking at it:
 - `Also used by Google Chrome`
 
 ## Test set
-
-Services, scheduled tasks and shortcuts on the desktop are not looked at yet. Start menu shortcuts and launch agents are.
 
 `tests/corpus/` holds made-up computers as text files: installed apps, folders, and for each folder the expected answer. No real person's scan is ever added.
 

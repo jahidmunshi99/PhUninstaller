@@ -52,7 +52,7 @@ Facts marked **check** come from reading or general knowledge and must be tried 
 
 `AppData\Roaming`, `AppData\Local`, `AppData\LocalLow`, `AppData\Local\Programs`, `ProgramData`, `Program Files`, `Program Files (x86)`, Start menu, desktop shortcuts to the app, services, scheduled tasks, `HKCU\Software`, `HKLM\SOFTWARE`, `App Paths`.
 
-Built in Phase 3: all of these except desktop shortcuts, services, scheduled tasks and `App Paths`. This did not change in Phase 4.
+Built in Phase 3: all of these except desktop shortcuts, services, scheduled tasks and `App Paths`. This did not change since. Desktop, services and tasks are also not offered by the Leftovers screen, but the programs of services, drivers and `Run` keys are read, so that their folders are kept.
 
 Services and scheduled tasks are only listed in 1.0. Removing them needs its own design and the owner's approval.
 
@@ -68,14 +68,14 @@ The keys exist for the current user and for all users. The first byte of the val
 
 ### Recycle Bin
 
-Use the Shell's `ITransferSource::RecycleItem`. According to the `trash` library's changelog, `IFileOperation::DeleteItem` can delete permanently when an item cannot be recycled. Still to **check** by hand: a file larger than the bin allows, a USB stick, a path over 260 characters. Network drives are refused before (S-06).
+Use the Shell's `ITransferSource::RecycleItem`. According to the `trash` library's changelog, `IFileOperation::DeleteItem` can delete permanently when an item cannot be recycled. Still to **check** by hand: a file larger than the bin allows, a USB stick, a path over 260 characters. Network drives are refused before (S-06). Its size comes from `SHQueryRecycleBinW` and counts all drives.
 
 ## macOS
 
 ### App list
 
 - Look in `/Applications`, `~/Applications` and two levels of subfolders. Do not go inside an `.app`.
-- From Phase 5 on, also ask Spotlight for app bundles elsewhere, so that their files are not taken for leftovers. The list does not show such apps yet.
+- For the Leftovers screen Spotlight (`mdfind`) is also asked for app bundles elsewhere, so that their files are not taken for leftovers. An empty answer means that Spotlight is off, and the screen says so. The app list does not show such apps.
 - Read `Contents/Info.plist`. Hide apps with `com.apple.` identifiers and apps in `/System`. Apple's own apps from the Mac App Store, such as Pages, can be removed and are shown.
 - An app from the Mac App Store has `Contents/_MASReceipt/receipt`.
 - The bundle does not name a publisher. The name comes from the signature (`codesign -dvv`), and the day of the installation from Spotlight (`mdls`, `kMDItemDateAdded`). Without them both are unknown.
@@ -101,7 +101,7 @@ In `/Library`: `Application Support`, `Caches`, `Preferences`, `Logs`, `LaunchAg
 
 ### Trash
 
-`trashItemAtURL:resultingItemURL:` gives the new place. Always store it. Never search the Trash by name. An item is put back only if it still has the file id from the journal.
+`trashItemAtURL:resultingItemURL:` gives the new place. Always store it. Never search the Trash by name. An item is put back only if it still has the file id from the journal. For the size only `~/.Trash` is measured, and it is unknown without Full Disk Access.
 
 ### Administrator rights
 

@@ -79,8 +79,8 @@
 
 | Id | Feature | Platform | Phase | Status |
 |---|---|---|---|---|
-| LEF-01 | Find leftovers of apps that are gone, grouped by the app | W M | 5 | planned |
-| LEF-02 | Show folders with an unknown owner in Expert mode only | W M | 5 | planned |
+| LEF-01 | Find leftovers of apps that are gone, grouped by the app | W M | 5 | built |
+| LEF-02 | Show folders with an unknown owner in Expert mode only | W M | 5 | built |
 
 **Acceptance checks**
 
@@ -92,10 +92,10 @@
 
 | Id | Feature | Platform | Phase | Status |
 |---|---|---|---|---|
-| CLN-01 | App caches, logs, crash reports | W M | 5 | planned |
-| CLN-02 | Temporary files older than 7 days and not in use | W | 5 | planned |
-| CLN-03 | Developer output: Xcode, npm, Cargo, Gradle, NuGet, pip | W M | 5 | planned |
-| CLN-04 | Show the size of the Recycle Bin or the Trash, without emptying it | W M | 5 | planned |
+| CLN-01 | App caches, logs, crash reports | W M | 5 | built |
+| CLN-02 | Temporary files older than 7 days and not in use | W | 5 | built |
+| CLN-03 | Developer output: Xcode, npm, Cargo, Gradle, NuGet, pip | W M | 5 | built |
+| CLN-04 | Show the size of the Recycle Bin or the Trash, without emptying it | W M | 5 | built |
 
 **Acceptance checks**
 
@@ -139,10 +139,10 @@
 | SET-01 | Theme: system, light, dark | W M | 1 | built |
 | SET-02 | Update check for PhUninstaller, off until the user turns it on | W M | 7 | planned |
 | SET-03 | Full Disk Access: what is hidden and how to allow it | M | 2 | built |
-| SET-04 | Expert mode: show folders with an unknown owner, see LEF-02 | W M | 5 | planned |
+| SET-04 | Expert mode: show folders with an unknown owner, see LEF-02 | W M | 5 | built |
 | CLI-01 | `phu list`, `phu info`, `phu plan`, all read-only, with `--json` | W M | 2 and 3 | built |
 | CLI-02 | `phu remove`, a dry run unless `--yes` is given | W M | 4 | built |
 | CLI-03 | `phu history`, `phu restore` | W M | 4 | built |
-| CLI-04 | `phu startup`, `phu leftovers`, `phu cleanup` | W M | 5 and 6 | planned |
+| CLI-04 | `phu startup`, `phu leftovers`, `phu cleanup` | W M | 5 and 6 | `leftovers` and `cleanup` built |
 
 A misspelled or ambiguous app name in the command line is refused with a list of matches. It never picks one.
