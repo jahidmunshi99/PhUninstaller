@@ -73,6 +73,7 @@ Because of list B, shortcuts on the desktop are not offered. They would need suc
 - A publisher's key with several products is never removed as a whole.
 - A key is copied to a file first, with every value and its type. The file is read back and compared before the key is deleted. If anything differs, the key stays.
 - Keys are read and written in the 64-bit view, so a 32-bit key keeps its place below `WOW6432Node`.
+- First every part of a key is opened with the right to delete it. If one part is locked, the whole key stays as it was. Chrome's key is an example: Windows keeps a part of its own in it, which administrators cannot delete either.
 - Permissions of a key are not part of the copy. A key that is put back gets those of its parent.
 
 ## How things are removed
