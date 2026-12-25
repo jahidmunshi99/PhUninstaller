@@ -8,7 +8,23 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - shell: bash
+      - run: cargo build --locked --release -p phu-cli -p phu-helper
+      - shell: pwsh
         run: |
-          cargo build --locked --release -p phu-cli -p phu-helper
-          .github/scripts/real-removal.sh target/release/phu
+          $places = "HKLM:/SOFTWARE/Microsoft/Windows/CurrentVersion/Uninstall/*", "HKLM:/SOFTWARE/WOW6432Node/Microsoft/Windows/CurrentVersion/Uninstall/*"
+          foreach ($pair in @('R for Windows*', '/VERYSILENT /NORESTART'), @('Mozilla Firefox*', '/S')) {
+            $key = Get-ItemProperty $places | Where-Object DisplayName -like $pair[0]
+            $text = "$($key.UninstallString) $($pair[1])"
+            Set-ItemProperty $key.PSPath UninstallString $text
+            "== $($key.DisplayName): $text"
+            $before = (Get-Process).Id
+            $time = Get-Date
+            $run = Start-Process target/release/phu -ArgumentList "remove `"$($key.DisplayName)`" --yes" -PassThru -NoNewWindow
+            $null = $run.WaitForExit(90000)
+            "ended: $($run.HasExited) code $($run.ExitCode) after $((Get-Date) - $time)"
+            Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -notin $before } | Select-Object ProcessId, ParentProcessId, Name, CommandLine | Format-List
+            Get-Process | Where-Object MainWindowTitle | Select-Object Id, Name, MainWindowTitle | Format-Table
+            Get-ItemProperty $places | Where-Object DisplayName -like $pair[0] | Select-Object DisplayName
+            $run | Stop-Process -ErrorAction Ignore
+          }
+          exit 0
