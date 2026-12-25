@@ -21,8 +21,6 @@
   "planned": {
     "title": "Not built yet",
     "phase": "It is planned for Phase {{phase}}.",
-    "startup": "This screen will switch off programs that start with the computer, and switch them back on.",
-    "extensions": "This screen will show browser extensions and old installers in Downloads.",
     "updates": "This screen will show which apps have a newer version."
   },
   "settings": {
@@ -176,7 +174,12 @@
       "missingProgram": "Starts {{value}}, which does not exist",
       "unusedIdentifier": "No app on this Mac is called {{value}}",
       "noOwner": "No installed app seems to use it",
-      "cleanup": "Made again when it is needed"
+      "cleanup": "Made again when it is needed",
+      "addOn": "You chose it",
+      "addOn_installers": "An installer in your Downloads folder",
+      "addOn_screenSavers": "A screen saver that was added to this Mac",
+      "addOn_settingsPanes": "A pane that was added to System Settings",
+      "addOn_plugIns": "A plug-in that was added to this Mac"
     },
     "selected_one": "{{count}} item selected, {{size}}",
     "selected_other": "{{count}} items selected, {{size}}",
@@ -354,14 +357,22 @@
       "logs": "Logs",
       "crashReports": "Crash reports",
       "temporaryFiles": "Temporary files",
-      "developer": "Developer files"
+      "developer": "Developer files",
+      "installers": "Installers in Downloads",
+      "screenSavers": "Screen savers",
+      "settingsPanes": "Panes of System Settings",
+      "plugIns": "Plug-ins"
     },
     "afterwards": {
       "appCaches": "The apps make them again. The next start can take a little longer.",
       "logs": "Notes that apps wrote about their work. You need them only to look into a problem.",
       "crashReports": "Notes about crashes. Keep them if you want to report one.",
       "temporaryFiles": "Nothing in them changed for more than a week.",
-      "developer": "Downloads and build output. They are downloaded or built again, which can take a while. Close running builds first."
+      "developer": "Downloads and build output. They are downloaded or built again, which can take a while. Close running builds first.",
+      "installers": "An app that is installed already does not need its installer. Look closely: a program that runs without being installed looks the same.",
+      "screenSavers": "The screen saver is no longer offered. Look closely if you use one of these.",
+      "settingsPanes": "The pane disappears from System Settings. The app it belongs to may still need it.",
+      "plugIns": "Sound plug-ins, input methods, previews and the like. Apps that use one no longer find it."
     }
   },
   "about": {
@@ -412,6 +423,103 @@
         "failed": "The files were not moved"
       },
       "history": "Cleanup"
+    },
+    "extensions": {
+      "name": "Installers and plug-ins",
+      "review": {
+        "title": "Move these items?",
+        "back": "Back to Extensions",
+        "items": "These items are moved",
+        "items_macos": "These items are moved"
+      },
+      "result": {
+        "done": "The items were moved",
+        "clean": "The items were already gone",
+        "partly_one": "{{count}} item was left in place",
+        "partly_other": "{{count}} items were left in place"
+      },
+      "working": {
+        "start": "Starting to move the items",
+        "items": "Moving the items",
+        "failed": "The items were not moved"
+      },
+      "history": "Installers and plug-ins"
     }
+  },
+  "extensions": {
+    "idle": "Find installers, plug-ins and browser extensions",
+    "idleText": "PhUninstaller looks for installers in your Downloads folder and lists the extensions of your browsers. This only reads. You choose what to move afterwards.",
+    "idleText_macos": "PhUninstaller looks for installers in your Downloads folder, for plug-ins that apps added to this Mac, and lists the extensions of your browsers. macOS may ask if it can look into Downloads. This only reads. You choose what to move afterwards.",
+    "look": "Look for extensions",
+    "looking": "Looking for extensions",
+    "lookingText": "This only reads. Nothing on your computer changes.",
+    "failed": "Extensions could not be looked for",
+    "problem": {
+      "PLAN_EXPIRED": "This list is older than 15 minutes, and things may have changed since then. Look again. Nothing was moved."
+    },
+    "empty": "Nothing was found",
+    "emptyText": "There are no installers in Downloads, no plug-ins, and no extensions in Chrome, Edge, Brave or Firefox.",
+    "browser": {
+      "title": "{{browser}}, {{profile}}",
+      "count_one": "{{count}} extension",
+      "count_other": "{{count}} extensions",
+      "how": "Remove an extension in {{browser}} itself, because the browser would bring back or repair one that only lost its files. Open this address there:",
+      "copy": "Copy address",
+      "copied": "Copied",
+      "off": "Switched off",
+      "names": {
+        "chrome": "Chrome",
+        "edge": "Edge",
+        "brave": "Brave",
+        "firefox": "Firefox"
+      }
+    }
+  },
+  "startup": {
+    "count_one": "{{count}} item",
+    "count_other": "{{count}} items",
+    "note": "{{items}}, {{on}} switched on",
+    "reading": "Reading what starts by itself",
+    "readingText": "This only reads. Nothing on your computer changes.",
+    "failed": "The list could not be read",
+    "empty": "Nothing starts by itself",
+    "emptyText": "No app is set up to start when you sign in.",
+    "again": "Read again",
+    "settings": "Open settings",
+    "notOpened": "The settings did not open. Look for Startup apps there.",
+    "notOpened_macos": "System Settings did not open. You find the page under General, Login Items & Extensions.",
+    "about": "A switch only decides if a program starts by itself. The program stays installed. Services and scheduled tasks are not listed here.",
+    "about_macos": "A switch only decides if a program starts by itself, from the next sign-in or start on. The program stays installed. macOS does not tell other apps about login items, so you find those in System Settings.",
+    "groups": {
+      "currentUser": "Only for you",
+      "allUsers": "For all users"
+    },
+    "switch": "Start {{name}} by itself",
+    "of": "Belongs to {{app}}",
+    "source": {
+      "registry": "Starts when you sign in",
+      "folder": "In the startup folder",
+      "store": "From the Microsoft Store",
+      "agent": "Starts when you sign in",
+      "daemon": "Starts with the computer, before anybody signs in"
+    },
+    "onDemand": "Starts when something needs it",
+    "missing": "This program does not exist any more",
+    "onlyYou": "The switch counts only for you",
+    "admin": "Switching needs administrator rights",
+    "state": {
+      "on": "On",
+      "off": "Off",
+      "unknown": "Unknown",
+      "switching": "Switching"
+    },
+    "fixed": {
+      "store": "Windows lets only its own settings switch apps from the Store.",
+      "policy": "Your organization or an administrator decides this.",
+      "noName": "It has no proper name, so it cannot be switched safely.",
+      "noState": "The system did not say if it is on, so it is not switched here."
+    },
+    "unreadable": "Could not be read: {{place}}",
+    "left": "{{name}} was not switched. {{why}}"
   }
 }

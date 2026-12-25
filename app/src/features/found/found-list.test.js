@@ -8,7 +8,8 @@ const looking = { ...NOT_LOOKED, phase: /** @type {const} */ ('looking') };
 test('the rows of the engine become groups, sizes and what else there is to say', () => {
   const list = addFound(looking, [{ type: 'partial', rows }]);
   expect(list.phase).toBe('measuring');
-  expect(list.groups).toHaveLength(6);
+  expect(list.groups).toHaveLength(7);
+  expect(list.browsers).toHaveLength(1);
   expect(list.summary?.openApps).toEqual(['Tidal Chat']);
   expect(list.bin).toEqual({ kind: 'known', bytes: 2048 });
   const done = addFound(list, [{ type: 'done', outcome: 'cancelled' }]);

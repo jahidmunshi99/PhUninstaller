@@ -6,6 +6,7 @@ import { AppTile } from '../../components/AppTile.jsx';
 import { Button } from '../../components/Button.jsx';
 import { Checkbox } from '../../components/Checkbox.jsx';
 import { addSizes, formatSize } from '../../lib/format.js';
+import { reasonText } from '../../lib/reason.js';
 import { usePlatform } from '../../lib/platform.js';
 
 /**
@@ -246,7 +247,7 @@ function ItemRow({ item, isTicked, onChange }) {
         <p className="font-medium break-words">{item.name}</p>
         <p className="text-caption text-secondary font-mono break-all select-text">{item.place}</p>
         <p className="text-small text-secondary mt-0.5">
-          {t(`review.reason.${item.reason.code}`, item.reason)}
+          {reasonText(t, item.reason)}
           {item.sharedWith.length > 0 &&
             ` · ${t('review.sharedWith', { apps: item.sharedWith.join(', ') })}`}
           {item.needsAdmin && ` · ${t('review.admin')}`}

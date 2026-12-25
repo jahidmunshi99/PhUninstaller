@@ -147,13 +147,9 @@
   },
   {
     "type": "summary",
-    "openApps": [
-      "Tidal Chat"
-    ],
+    "openApps": ["Tidal Chat"],
     "isCertain": false,
-    "unreadable": [
-      "C:\\ProgramData"
-    ]
+    "unreadable": ["C:\\ProgramData"]
   },
   {
     "type": "bin",

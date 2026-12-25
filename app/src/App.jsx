@@ -10,6 +10,7 @@ import { useAppList } from './features/apps/useAppList.js';
 import { FoundScreen } from './features/found/FoundScreen.jsx';
 import { useFound } from './features/found/useFound.js';
 import { features } from './features/index.js';
+import { StartupPage } from './features/startup/StartupScreen.jsx';
 import { PlannedScreen } from './features/planned/PlannedScreen.jsx';
 import { HistoryPage } from './features/history/HistoryPage.jsx';
 import { RemovalScreen } from './features/review/RemovalScreen.jsx';
@@ -29,7 +30,7 @@ import { applyTheme } from './lib/theme.js';
 /** @typedef {import('./lib/ipc.js').EngineProblem} EngineProblem */
 
 /** The screens that are there. The others say when they come. */
-const BUILT = ['apps', 'leftovers', 'cleanup', 'history'];
+const BUILT = ['apps', 'leftovers', 'cleanup', 'startup', 'extensions', 'history'];
 
 /** @type {Settings} */
 const DEFAULTS = { theme: 'system', isExpert: false };
@@ -58,8 +59,10 @@ export function App() {
   const { list, refresh, stop } = useAppList(info !== null);
   const leftovers = useFound('leftovers');
   const cleanup = useFound('cleanup');
+  const extensions = useFound('extensions');
   const { forget: forgetLeftovers } = leftovers;
   const { forget: forgetCleanup } = cleanup;
+  const { forget: forgetExtensions } = extensions;
   // Expert mode changes what is listed.
   useEffect(forgetLeftovers, [forgetLeftovers, settings.isExpert]);
 
@@ -72,8 +75,9 @@ export function App() {
       refresh();
       forgetLeftovers();
       forgetCleanup();
+      forgetExtensions();
     },
-    [refresh, forgetLeftovers, forgetCleanup],
+    [refresh, forgetLeftovers, forgetCleanup, forgetExtensions],
   );
 
   const start = useCallback(() => {
@@ -105,12 +109,12 @@ export function App() {
   const feature = features.find(({ id }) => id === screen);
   /** @type {import('./components/Sidebar.jsx').ScreenId | null} */
   const removalScreen = removed && (removed.about === 'app' ? 'apps' : removed.about);
-  const found = { leftovers, cleanup };
+  const found = { leftovers, cleanup, extensions };
 
   /**
    * Lets the engine make a plan of the choice, and opens its review.
    *
-   * @param {'leftovers' | 'cleanup'} about Which scan it is.
+   * @param {keyof typeof found} about Which scan it is.
    * @returns {void}
    */
   const review = (about) => {
@@ -166,20 +170,22 @@ export function App() {
             />
           )}
           {screen === 'history' && <HistoryPage onChange={refresh} />}
-          {(screen === 'leftovers' || screen === 'cleanup') && screen !== removalScreen && (
-            <FoundScreen
-              key={screen}
-              feature={screen}
-              list={found[screen].list}
-              ticked={found[screen].ticked}
-              problem={choosing.problem}
-              isBusy={isWorking || choosing.isBusy}
-              onLook={found[screen].look}
-              onStop={found[screen].stop}
-              onTick={found[screen].onTick}
-              onReview={() => review(screen)}
-            />
-          )}
+          {screen === 'startup' && <StartupPage isBusy={isWorking} />}
+          {(screen === 'leftovers' || screen === 'cleanup' || screen === 'extensions') &&
+            screen !== removalScreen && (
+              <FoundScreen
+                key={screen}
+                feature={screen}
+                list={found[screen].list}
+                ticked={found[screen].ticked}
+                problem={choosing.problem}
+                isBusy={isWorking || choosing.isBusy}
+                onLook={found[screen].look}
+                onStop={found[screen].stop}
+                onTick={found[screen].onTick}
+                onReview={() => review(screen)}
+              />
+            )}
           {feature && !BUILT.includes(feature.id) && <PlannedScreen feature={feature} />}
           {!feature && (
             <SettingsScreen

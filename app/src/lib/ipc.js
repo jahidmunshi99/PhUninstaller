@@ -14,6 +14,7 @@ import {
   planSchema,
   returnedSchema,
   settingsSchema,
+  switchedSchema,
   systemAccessSchema,
 } from './schemas.js';
 
@@ -109,7 +110,7 @@ export const createPlan = (appId) => call('plan_create', planSchema, { appId });
 /**
  * Makes a plan of the items that the user chose in the newest scan. It removes nothing.
  *
- * @param {'leftovers' | 'cleanup'} feature The scan.
+ * @param {'leftovers' | 'cleanup' | 'extensions'} feature The scan.
  * @param {string[]} itemIds The items.
  * @returns {Promise<import('./schemas.js').Plan>} The plan.
  */
@@ -195,6 +196,15 @@ export const getAppDetails = (appId) => call('apps_details', appDetailsSchema, {
 export const showAppFolder = (appId) => call('apps_show_folder', v.null(), { appId });
 
 /**
+ * Switches something that starts by itself.
+ *
+ * @param {string} itemId The item of the newest list.
+ * @param {boolean} isOn If it starts from now on.
+ * @returns {Promise<import('./schemas.js').Switched>} What the system says after that.
+ */
+export const setStartup = (itemId, isOn) => call('startup_set', switchedSchema, { itemId, isOn });
+
+/**
  * Asks which permissions PhUninstaller has.
  *
  * @returns {Promise<import('./schemas.js').SystemAccess>} The answer.
@@ -204,7 +214,7 @@ export const getSystemAccess = () => call('system_access', systemAccessSchema);
 /**
  * Opens a page of the system's settings.
  *
- * @param {'fullDiskAccess'} page The page.
+ * @param {'fullDiskAccess' | 'startup'} page The page.
  * @returns {Promise<null>} Nothing. Fails if it did not open.
  */
 export const openSystemPage = (page) => call('system_open', v.null(), { page });

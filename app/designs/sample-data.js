@@ -286,6 +286,7 @@ function macosPlan(appName) {
 /** @type {import('../src/features/found/found-list.js').FoundList} */
 const READY = {
   phase: 'ready',
+  browsers: [],
   groups: [],
   sizes: {},
   checked: 0,
@@ -331,10 +332,10 @@ function foundList(groups, more) {
 }
 
 /**
- * What the two scans find.
+ * What the three scans find.
  *
  * @param {'windows' | 'macos'} platform The system.
- * @returns {Record<'leftovers' | 'cleanup', import('../src/features/found/found-list.js').FoundList>}
+ * @returns {Record<'leftovers' | 'cleanup' | 'extensions', import('../src/features/found/found-list.js').FoundList>}
  *   The lists.
  */
 export function sampleFound(platform) {
@@ -346,6 +347,28 @@ export function sampleFound(platform) {
    * @returns {{ code: 'cleanup', value: string }} The reason.
    */
   const clear = (value) => ({ code: 'cleanup', value });
+  /**
+   * What was added to the computer.
+   *
+   * @param {string} value What it is.
+   * @returns {{ code: 'addOn', value: string }} The reason.
+   */
+  const added = (value) => ({ code: 'addOn', value });
+  const browsers = /** @type {import('../src/lib/schemas.js').BrowserProfile[]} */ ([
+    {
+      browser: 'chrome',
+      profile: 'Sam',
+      extensions: [
+        { name: 'Pebble Notes', version: '3.4.1', isOn: null },
+        { name: 'Quiet Reader', version: '1.12.0', isOn: null },
+      ],
+    },
+    {
+      browser: 'firefox',
+      profile: 'default-release',
+      extensions: [{ name: 'Tab Shelf', version: '2.0.3', isOn: false }],
+    },
+  ]);
   if (platform === 'macos') {
     const library = '/Users/sam/Library';
     return {
@@ -380,6 +403,45 @@ export function sampleFound(platform) {
           ],
         ],
         { summary: { openApps: [], isCertain: false, unreadable: [] } },
+      ),
+      extensions: foundList(
+        [
+          [
+            { code: 'cleanup', category: 'installers' },
+            [
+              [
+                'Maple-Editor-5.2.dmg',
+                '/Users/sam/Downloads/Maple-Editor-5.2.dmg',
+                312,
+                added('installers'),
+              ],
+            ],
+          ],
+          [
+            { code: 'cleanup', category: 'screenSavers' },
+            [
+              [
+                'Slow Clouds.saver',
+                `${library}/Screen Savers/Slow Clouds.saver`,
+                24,
+                added('screenSavers'),
+              ],
+            ],
+          ],
+          [
+            { code: 'cleanup', category: 'plugIns' },
+            [
+              [
+                'Warm Tape.component',
+                '/Library/Audio/Plug-Ins/Components/Warm Tape.component',
+                61,
+                added('plugIns'),
+                true,
+              ],
+            ],
+          ],
+        ],
+        { browsers },
       ),
       cleanup: foundList(
         [
@@ -463,6 +525,28 @@ export function sampleFound(platform) {
       ],
       {},
     ),
+    extensions: foundList(
+      [
+        [
+          { code: 'cleanup', category: 'installers' },
+          [
+            [
+              'MapleEditorSetup-5.2.exe',
+              'C:\\Users\\Sam\\Downloads\\MapleEditorSetup-5.2.exe',
+              312,
+              added('installers'),
+            ],
+            [
+              'tidewater-player.msi',
+              'C:\\Users\\Sam\\Downloads\\tidewater-player.msi',
+              96,
+              added('installers'),
+            ],
+          ],
+        ],
+      ],
+      { browsers },
+    ),
     cleanup: foundList(
       [
         [
@@ -498,4 +582,71 @@ export function sampleFound(platform) {
       { bin: mb(412), summary: { openApps: ['Relay Messenger'], isCertain: true, unreadable: [] } },
     ),
   };
+}
+
+/**
+ * What starts by itself.
+ *
+ * @param {'windows' | 'macos'} platform The system.
+ * @returns {import('../src/features/startup/useStartup.js').StartupList} The list.
+ */
+export function sampleStartup(platform) {
+  /**
+   * One item.
+   *
+   * @param {string} name Its name.
+   * @param {string | null} command What it runs.
+   * @param {Partial<import('../src/lib/schemas.js').StartupItem>} more What is special about it.
+   * @returns {import('../src/lib/schemas.js').StartupItem} The item.
+   */
+  const item = (name, command, more) => ({
+    id: name,
+    name,
+    app: null,
+    command,
+    source: platform === 'macos' ? 'agent' : 'registry',
+    scope: 'currentUser',
+    state: 'on',
+    isAtStart: true,
+    isMissing: false,
+    needsAdmin: false,
+    fixed: null,
+    ...more,
+  });
+  const items =
+    platform === 'macos'
+      ? [
+          item('com.relay.messenger.helper', '/Applications/Relay Messenger.app/Contents/helper', {
+            app: 'Relay Messenger',
+          }),
+          item('com.lantern.mail.agent', '/Applications/Lantern Mail.app/Contents/agent', {
+            state: 'off',
+            isMissing: true,
+          }),
+          item('com.granite.backup.menu', '/Applications/Granite Backup.app/Contents/menu', {
+            app: 'Granite Backup',
+            scope: 'allUsers',
+          }),
+          item('com.granite.backup.service', '/Library/Granite/backupd --quiet', {
+            source: 'daemon',
+            scope: 'allUsers',
+            isAtStart: false,
+            needsAdmin: true,
+          }),
+        ]
+      : [
+          item('Relay Messenger', '"C:\\Program Files\\Relay\\relay.exe" --hidden', {}),
+          item('Maple Editor.lnk', 'C:\\Program Files\\Maple\\maple.exe', {
+            source: 'folder',
+            state: 'off',
+            isMissing: true,
+          }),
+          item('Harbor Phone', null, { source: 'store', fixed: 'store' }),
+          item('GraniteTray', '"C:\\Program Files\\Granite\\tray.exe"', {
+            app: 'Granite Backup',
+            scope: 'allUsers',
+            needsAdmin: true,
+          }),
+        ];
+  return { phase: 'ready', items, unreadable: [], problem: null };
 }

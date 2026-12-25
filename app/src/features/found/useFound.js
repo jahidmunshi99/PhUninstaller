@@ -18,7 +18,7 @@ import { addFound, NOT_LOOKED, tick } from './found-list.js';
 /**
  * Nothing is scanned before the user asks for it.
  *
- * @param {'leftovers' | 'cleanup'} feature What to look for.
+ * @param {'leftovers' | 'cleanup' | 'extensions'} feature What to look for.
  * @returns {FoundState} The state.
  */
 export function useFound(feature) {

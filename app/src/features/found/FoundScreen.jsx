@@ -1,4 +1,4 @@
-/** @file The Leftovers and Cleanup screens: look, choose, and go on to the review. */
+/** @file The Leftovers, Cleanup and Extensions screens: look, choose, and go on to the review. */
 import {
   BrushCleaning,
   ChevronRight,
@@ -6,6 +6,7 @@ import {
   CircleCheck,
   FolderSearch,
   LoaderCircle,
+  Puzzle,
   RotateCw,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -16,18 +17,20 @@ import { Notice } from '../../components/Notice.jsx';
 import { ScreenHeader } from '../../components/ScreenHeader.jsx';
 import { addSizes, formatDay, formatMoment, formatSize } from '../../lib/format.js';
 import { usePlatform } from '../../lib/platform.js';
+import { BrowserList } from './BrowserList.jsx';
+import { reasonText } from '../../lib/reason.js';
 import { sizeIn } from './found-list.js';
 
 /** @typedef {import('./found-list.js').FoundGroup} FoundGroup */
 /** @typedef {import('./found-list.js').FoundList} FoundList */
 
-const ICONS = { leftovers: FolderSearch, cleanup: BrushCleaning };
+const ICONS = { leftovers: FolderSearch, cleanup: BrushCleaning, extensions: Puzzle };
 
 /**
  * Shows what a scan found. Nothing is ticked at the start, and nothing is moved from here.
  *
  * @param {object} props What to show and do.
- * @param {'leftovers' | 'cleanup'} props.feature Which of the two screens it is.
+ * @param {'leftovers' | 'cleanup' | 'extensions'} props.feature Which of the screens it is.
  * @param {FoundList} props.list What was found.
  * @param {ReadonlySet<string>} props.ticked The chosen items.
  * @param {string | null} [props.problem] The code of why there is no review.
@@ -51,7 +54,7 @@ export function FoundScreen({
 }) {
   const { t } = useTranslation();
   const platform = usePlatform();
-  const { phase, groups, summary } = list;
+  const { phase, groups, browsers, summary } = list;
   const title = t(`nav.${feature}`);
 
   if (phase === 'idle' || phase === 'looking' || phase === 'failed' || !summary) {
@@ -80,7 +83,7 @@ export function FoundScreen({
             <p role="status">
               {state === 'looking' && list.checked > 0
                 ? t('found.checked', { count: list.checked })
-                : t(`${feature}.${state}Text`)}
+                : t(`${feature}.${state}Text`, { context: platform })}
             </p>
           )}
         </Notice>
@@ -119,7 +122,7 @@ export function FoundScreen({
         )}
       </ScreenHeader>
       <Holes summary={summary} />
-      {items.length === 0 ? (
+      {items.length === 0 && browsers.length === 0 ? (
         <Notice icon={CircleCheck} title={t(`${feature}.empty`)}>
           <p>{t(`${feature}.emptyText`)}</p>
           {feature === 'cleanup' && <Bin list={list} />}
@@ -133,10 +136,11 @@ export function FoundScreen({
               list={list}
               ticked={ticked}
               size={sizeOf(group.items)}
-              startsOpen={feature === 'leftovers'}
+              startsOpen={feature !== 'cleanup'}
               onTick={onTick}
             />
           ))}
+          <BrowserList browsers={browsers} />
           {feature === 'cleanup' && (
             <div className="text-secondary px-6 pt-4">
               <Bin list={list} />
@@ -293,7 +297,7 @@ function Item({ item, size, isTicked, hasReason, onChange }) {
   const { t } = useTranslation();
   const platform = usePlatform();
   const facts = [
-    hasReason && t(`review.reason.${item.reason.code}`, item.reason),
+    hasReason && reasonText(t, item.reason),
     item.needsAdmin && t('review.admin'),
   ].filter(Boolean);
   return (

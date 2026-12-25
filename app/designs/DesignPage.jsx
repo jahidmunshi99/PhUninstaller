@@ -1,5 +1,5 @@
 /**
- * @file The clickable designs of Phases 1 and 5. They show the real components of the app with made-up
+ * @file The clickable designs of Phases 1, 5 and 6. They show the real components of the app with made-up
  * apps, so that the owner can try them before the engine behind them exists.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -12,10 +12,11 @@ import { features } from '../src/features/index.js';
 import { PlannedScreen } from '../src/features/planned/PlannedScreen.jsx';
 import { ResultScreen } from '../src/features/review/ResultScreen.jsx';
 import { ReviewScreen } from '../src/features/review/ReviewScreen.jsx';
+import { StartupScreen } from '../src/features/startup/StartupScreen.jsx';
 import { SettingsScreen } from '../src/features/settings/SettingsScreen.jsx';
 import { PlatformProvider } from '../src/lib/platform.js';
 import { applyTheme } from '../src/lib/theme.js';
-import { sampleData, sampleFound } from './sample-data.js';
+import { sampleData, sampleFound, sampleStartup } from './sample-data.js';
 
 const WIDTH = 1100;
 const HEIGHT = 720;
@@ -50,8 +51,7 @@ export function DesignPage() {
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <p className="mr-auto max-w-xl">
           <strong className="font-semibold">Screen designs of PhUninstaller.</strong> New in Phase
-          5: Leftovers, Cleanup and Expert mode in the settings. The apps are made up and nothing is
-          removed.
+          6: Startup and Extensions. The apps are made up and nothing is removed.
         </p>
         <Choice
           label="System"
@@ -117,7 +117,11 @@ function Choice({ label, value, options, onChange }) {
  * @returns {import('react').ReactElement} The window.
  */
 function Window({ platform, theme, onTheme }) {
-  const [data] = useState(() => ({ ...sampleData(platform), found: sampleFound(platform) }));
+  const [data] = useState(() => ({
+    ...sampleData(platform),
+    found: sampleFound(platform),
+    startup: sampleStartup(platform),
+  }));
   const [screen, setScreen] = useState(
     /** @type {import('../src/components/Sidebar.jsx').ScreenId | 'review' | 'result'} */ ('apps'),
   );
@@ -131,12 +135,13 @@ function Window({ platform, theme, onTheme }) {
   const [results, setResults] = useState(
     /** @type {import('../src/features/review/ResultScreen.jsx').ResultItem[]} */ ([]),
   );
+  const [startup, setStartup] = useState(data.startup);
   const [entries, setEntries] = useState(data.history);
 
   /**
    * What a scan found, as far as the settings show it.
    *
-   * @param {'leftovers' | 'cleanup'} feature Which scan.
+   * @param {keyof typeof data.found} feature Which scan.
    * @returns {import('../src/features/found/found-list.js').FoundList} The list.
    */
   const listOf = (feature) => {
@@ -291,7 +296,22 @@ function Window({ platform, theme, onTheme }) {
             }}
           />
         )}
-        {(screen === 'leftovers' || screen === 'cleanup') && (
+        {screen === 'startup' && (
+          <StartupScreen
+            list={startup}
+            onRead={() => {}}
+            onSettings={() => Promise.resolve()}
+            onSwitch={({ id }, isOn) =>
+              setStartup({
+                ...startup,
+                items: startup.items.map((item) =>
+                  item.id === id ? { ...item, state: isOn ? 'on' : 'off' } : item,
+                ),
+              })
+            }
+          />
+        )}
+        {(screen === 'leftovers' || screen === 'cleanup' || screen === 'extensions') && (
           <FoundScreen
             key={screen}
             feature={screen}
@@ -313,7 +333,7 @@ function Window({ platform, theme, onTheme }) {
             }}
           />
         )}
-        {planned && planned.phase > 5 && <PlannedScreen feature={planned} />}
+        {planned && planned.phase > 6 && <PlannedScreen feature={planned} />}
       </main>
     </div>
   );

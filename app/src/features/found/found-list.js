@@ -9,6 +9,8 @@ import { foundRowSchema } from '../../lib/schemas.js';
  * @typedef {object} FoundList
  * @property {'idle' | 'looking' | 'measuring' | 'ready' | 'stopped' | 'failed'} phase How far it is.
  * @property {FoundGroup[]} groups The groups with their items.
+ * @property {import('../../lib/schemas.js').BrowserProfile[]} browsers The browsers and their
+ *   extensions, which are only shown.
  * @property {Record<string, Size>} sizes The sizes that are known, by the ids of the items.
  * @property {number} checked How many places were looked at.
  * @property {{ openApps: string[], isCertain: boolean, unreadable: string[] } | null} summary What
@@ -22,6 +24,7 @@ import { foundRowSchema } from '../../lib/schemas.js';
 export const NOT_LOOKED = {
   phase: 'idle',
   groups: [],
+  browsers: [],
   sizes: {},
   checked: 0,
   summary: null,
@@ -62,6 +65,10 @@ function add(list, event) {
   return rows.output.reduce((before, row) => {
     if (row.type === 'group') {
       return { ...before, groups: [...before.groups, { kind: row.kind, items: row.items }] };
+    }
+    if (row.type === 'browser') {
+      const { browser, profile, extensions } = row;
+      return { ...before, browsers: [...before.browsers, { browser, profile, extensions }] };
     }
     if (row.type === 'size') return { ...before, sizes: { ...before.sizes, [row.id]: row.size } };
     if (row.type === 'bin') return { ...before, bin: row.size };

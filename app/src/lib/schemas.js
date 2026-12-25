@@ -143,6 +143,7 @@ const reasonSchema = v.variant('code', [
       'missingProgram',
       'unusedIdentifier',
       'cleanup',
+      'addOn',
     ]),
     value: v.string(),
   }),
@@ -173,7 +174,7 @@ const itemSchema = v.object({
   needsAdmin: v.boolean(),
 });
 
-const aboutSchema = v.picklist(['app', 'leftovers', 'cleanup']);
+const aboutSchema = v.picklist(['app', 'leftovers', 'cleanup', 'extensions']);
 
 export const planSchema = v.object({
   id: v.string(),
@@ -199,11 +200,21 @@ const groupKindSchema = v.variant('code', [
   v.object({ code: v.literal('unknown') }),
   v.object({
     code: v.literal('cleanup'),
-    category: v.picklist(['appCaches', 'logs', 'crashReports', 'temporaryFiles', 'developer']),
+    category: v.picklist([
+      'appCaches',
+      'logs',
+      'crashReports',
+      'temporaryFiles',
+      'developer',
+      'installers',
+      'screenSavers',
+      'settingsPanes',
+      'plugIns',
+    ]),
   }),
 ]);
 
-/** What a scan for leftovers or cleanup sends. */
+/** What a scan for leftovers, cleanup or extensions sends. */
 export const foundRowSchema = v.variant('type', [
   v.object({ type: v.literal('group'), kind: groupKindSchema, items: v.array(itemSchema) }),
   v.object({
@@ -211,6 +222,18 @@ export const foundRowSchema = v.variant('type', [
     openApps: v.array(v.string()),
     isCertain: v.boolean(),
     unreadable: v.array(v.string()),
+  }),
+  v.object({
+    type: v.literal('browser'),
+    browser: v.picklist(['chrome', 'edge', 'brave', 'firefox']),
+    profile: v.string(),
+    extensions: v.array(
+      v.object({
+        name: v.string(),
+        version: v.nullable(v.string()),
+        isOn: v.nullable(v.boolean()),
+      }),
+    ),
   }),
   v.object({ type: v.literal('bin'), size: sizeSchema }),
   v.object({ type: v.literal('size'), id: v.string(), size: sizeSchema }),
@@ -232,6 +255,31 @@ export const whySchema = v.picklist([
   'stopped',
   'failed',
 ]);
+
+const startupStateSchema = v.picklist(['on', 'off', 'unknown']);
+
+export const startupRowSchema = v.variant('type', [
+  v.object({
+    type: v.literal('item'),
+    id: v.string(),
+    name: v.string(),
+    app: v.nullable(v.string()),
+    command: v.nullable(v.string()),
+    source: v.picklist(['registry', 'folder', 'store', 'agent', 'daemon']),
+    scope: v.picklist(['currentUser', 'allUsers']),
+    state: startupStateSchema,
+    isAtStart: v.boolean(),
+    isMissing: v.boolean(),
+    needsAdmin: v.boolean(),
+    fixed: v.nullable(v.picklist(['store', 'policy', 'noName', 'noState'])),
+  }),
+  v.object({ type: v.literal('summary'), unreadable: v.array(v.string()) }),
+]);
+
+export const switchedSchema = v.object({
+  state: startupStateSchema,
+  left: v.nullable(whySchema),
+});
 
 export const removalRowSchema = v.variant('type', [
   v.object({ type: v.literal('step'), step: v.picklist(['uninstaller', 'items', 'admin']) }),
@@ -288,6 +336,9 @@ export const itemSizeSchema = v.object({ id: v.string(), size: sizeSchema });
 /** @typedef {v.InferOutput<typeof planSchema>} Plan */
 /** @typedef {v.InferOutput<typeof aboutSchema>} About */
 /** @typedef {{ kind: v.InferOutput<typeof groupKindSchema>, items: v.InferOutput<typeof itemSchema>[] }} FoundGroup */
+/** @typedef {Omit<Extract<v.InferOutput<typeof foundRowSchema>, { type: 'browser' }>, 'type'>} BrowserProfile */
+/** @typedef {Omit<Extract<v.InferOutput<typeof startupRowSchema>, { type: 'item' }>, 'type'>} StartupItem */
+/** @typedef {v.InferOutput<typeof switchedSchema>} Switched */
 /** @typedef {v.InferOutput<typeof whySchema>} Why */
 /** @typedef {Omit<Extract<v.InferOutput<typeof removalRowSchema>, { type: 'item' }>, 'type'>} ItemResult */
 /** @typedef {v.InferOutput<typeof historySchema>} History */

@@ -1,6 +1,6 @@
 /** @file Tests for the window without a real engine. */
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import info from '../../tests/ipc/app-info.json';
@@ -8,6 +8,7 @@ import plan from '../../tests/ipc/plan.json';
 import history from '../../tests/ipc/history.json';
 import rows from '../../tests/ipc/app-rows.json';
 import foundRows from '../../tests/ipc/found-rows.json';
+import startupRows from '../../tests/ipc/startup-rows.json';
 import removalRows from '../../tests/ipc/removal-rows.json';
 import { App } from './App.jsx';
 import en from './locales/en.json';
@@ -22,9 +23,9 @@ test('the side bar has the features of the engine in the same order', () => {
 test('a feature that is not built says when it comes', async () => {
   mockIPC((command) => (command === 'app_info' ? info : { theme: 'system', isExpert: false }));
   render(<App />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Startup' }));
-  expect(screen.getByText(en.planned.startup)).toBeVisible();
-  expect(screen.getByText('It is planned for Phase 6.')).toBeVisible();
+  await userEvent.click(await screen.findByRole('button', { name: 'Updates' }));
+  expect(screen.getByText(en.planned.updates)).toBeVisible();
+  expect(screen.getByText('It is planned for Phase 7.')).toBeVisible();
 });
 
 test('the engine only gets the settings it knows', async () => {
@@ -390,4 +391,69 @@ test('a choice that is too old says so and keeps the list', async () => {
   expect(screen.getByText(/Tidal Chat is open/)).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Review selection' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(en.cleanup.problem.PLAN_EXPIRED);
+});
+
+/**
+ * An engine that sends rows for one feature, and nothing for the others.
+ *
+ * @param {string} wanted The feature.
+ * @param {unknown[]} rows Its rows.
+ * @returns {(input: any) => string} The answer to `job_start`.
+ */
+const sends =
+  (wanted, rows) =>
+  ({ feature, events }) => {
+    if (feature === wanted) events.onmessage({ type: 'partial', rows });
+    events.onmessage({ type: 'done', outcome: 'finished' });
+    return 'scan';
+  };
+
+test('the switch of a startup item shows what the system says', async () => {
+  /** @type {any[]} */
+  const answers = [
+    { state: 'off', left: null },
+    { state: 'off', left: 'declined' },
+  ];
+  /** @type {unknown[]} */
+  const calls = [];
+  mockEngine({
+    job_start: sends('startup', startupRows),
+    startup_set: (input) => {
+      calls.push(input);
+      return answers.shift() ?? Promise.reject({ code: 'BUSY', detail: '' });
+    },
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Startup' }));
+  const chat = await screen.findByRole('switch', { name: 'Start Tidal Chat by itself' });
+  expect(chat).toBeChecked();
+  // Windows lets no other program switch apps from the Store.
+  expect(screen.getAllByRole('switch')).toHaveLength(1);
+  expect(screen.getByText(/C:\\ProgramData\\Startup/)).toBeVisible();
+
+  await userEvent.click(chat);
+  await waitFor(() => expect(chat).not.toBeChecked());
+  const itemId = '00000000-0000-0000-0000-000000000001';
+  expect(calls).toEqual([{ itemId, isOn: false }]);
+  await userEvent.click(chat);
+  expect(await screen.findByText(/Tidal Chat was not switched/)).toHaveTextContent(en.why.declined);
+  expect(chat).not.toBeChecked();
+  await userEvent.click(chat);
+  expect(await screen.findByText(new RegExp(en.problem.BUSY))).toBeVisible();
+});
+
+test('extensions of browsers are shown without a choice', async () => {
+  // This one also stands in for the clipboard.
+  const user = userEvent.setup();
+  mockEngine({ job_start: sends('extensions', leftoverRows) });
+  render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Extensions' }));
+  await user.click(screen.getByRole('button', { name: en.extensions.look }));
+  expect(
+    await screen.findByRole('checkbox', { name: 'Everything of Installers in Downloads' }),
+  ).not.toBeChecked();
+  expect(screen.getByText(/:\/\/extensions|about:addons/)).toBeVisible();
+  const address = screen.getByRole('button', { name: en.extensions.browser.copy });
+  await user.click(address);
+  expect(screen.getByText(en.extensions.browser.copied)).toBeVisible();
 });
