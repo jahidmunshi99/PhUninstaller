@@ -5,6 +5,8 @@ on:
   pull_request:
   push:
     branches: [main, 'feat/**', 'fix/**']
+  # The release workflow runs the same checks and takes the files that passed them.
+  workflow_call:
 
 permissions:
   contents: read
@@ -131,6 +133,21 @@ jobs:
             const n = all.filter((c) => c.artifacts.some((x) => x.app && (x.target || x.app.some((y) => y.target))));
             console.log(n.length, JSON.stringify(n.slice(0, 3).map((c) => c.artifacts.filter((x) => x.app))));'
           rm cask.json
+      - name: Look at the answers of the sources
+        if: runner.os == 'macOS'
+        run: |
+          curl -s 'https://itunes.apple.com/lookup?entity=macSoftware&country=bd&bundleId=com.apple.dt.Xcode,com.apple.iWork.Pages,net.whatsapp.WhatsApp' | node -e '
+            const a = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            console.log(a.resultCount, a.results.map((r) => [r.kind, r.bundleId, r.version, r.minimumOsVersion, r.trackViewUrl]));'
+          curl -s --compressed https://formulae.brew.sh/api/cask.json > cask.json
+          ls -l cask.json
+          node -e '
+            const all = JSON.parse(require("fs").readFileSync("cask.json", "utf8"));
+            console.log(all.length, Object.keys(all[0]));
+            for (const t of ["firefox", "docker-desktop", "visual-studio-code"]) console.log(JSON.stringify(all.find((c) => c.token === t), null, 1));
+            const n = all.filter((c) => c.artifacts.some((x) => x.app && (x.target || x.app.some((y) => y.target))));
+            console.log(n.length, JSON.stringify(n.slice(0, 3).map((c) => c.artifacts.filter((x) => x.app))));'
+          rm cask.json
       - run: pnpm bundle --bundles ${{ matrix.bundle }} -- --locked
         working-directory: app
       - name: Check the signature
@@ -140,6 +157,7 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dvvv "$app" 2>&1 | grep -E 'flags=.*adhoc.*runtime'
           codesign --verify --strict --verbose=2 "$app/Contents/MacOS/phu-helper"
+          ls -l "$app/Contents/Resources/THIRD-PARTY-LICENSES.txt"
       - name: Install it for all users
         if: runner.os == 'Windows'
         shell: pwsh
@@ -148,6 +166,7 @@ jobs:
           $run = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
           if ($run.ExitCode -ne 0) { throw "The installer ended with $($run.ExitCode)" }
           Get-Item "$env:ProgramFiles/PhUninstaller/phuninstaller.exe"
+          Get-Item "$env:ProgramFiles/PhUninstaller/THIRD-PARTY-LICENSES.txt"
           $helper = Get-Item "$env:ProgramFiles/PhUninstaller/phu-helper.exe"
           # It must also start where the Visual C++ files are not installed.
           if (Select-String 'VCRUNTIME140' $helper -Quiet) { throw 'The helper needs VCRUNTIME140' }
@@ -199,14 +218,19 @@ jobs:
       - name: Pack the build
         run: |
           mkdir out
+          title="PhUninstaller TEST BUILD"
           name="PhUninstaller-TEST-BUILD-ONLY-${{ matrix.file }}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            title="PhUninstaller"
+            name="PhUninstaller-${GITHUB_REF_NAME#v}-${{ matrix.file }}"
+          fi
           if [ "$RUNNER_OS" = Windows ]; then
             cp target/release/bundle/nsis/*-setup.exe "out/$name.exe"
           else
             mkdir dmg
             ditto "target/release/bundle/macos/PhUninstaller.app" "dmg/PhUninstaller.app"
             ln -s /Applications dmg/Applications
-            hdiutil create -volname "PhUninstaller TEST BUILD" -srcfolder dmg -format UDZO "out/$name.dmg"
+            hdiutil create -volname "$title" -srcfolder dmg -format UDZO "out/$name.dmg"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
