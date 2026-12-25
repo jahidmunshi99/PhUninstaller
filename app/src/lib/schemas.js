@@ -27,6 +27,7 @@ export const appInfoSchema = v.object({
 export const settingsSchema = v.object({
   theme: v.picklist(['system', 'light', 'dark']),
   isExpert: v.boolean(),
+  checksForUpdates: v.boolean(),
 });
 
 export const errorSchema = v.object({
@@ -47,6 +48,7 @@ export const errorSchema = v.object({
     'BUSY',
     'JOURNAL_FAILED',
     'REMOVAL_NOT_FOUND',
+    'UPDATE_CHECK_FAILED',
     'SETTINGS_UNREADABLE',
     'SETTINGS_NOT_SAVED',
     'INTERNAL',
@@ -276,6 +278,31 @@ export const startupRowSchema = v.variant('type', [
   v.object({ type: v.literal('summary'), unreadable: v.array(v.string()) }),
 ]);
 
+const updateSourceSchema = v.picklist(['ownFeed', 'appStore', 'homebrew', 'winGet']);
+
+export const updateRowSchema = v.variant('type', [
+  v.object({
+    type: v.literal('update'),
+    id: v.string(),
+    name: v.string(),
+    installed: v.nullable(v.string()),
+    newest: v.string(),
+    source: updateSourceSchema,
+    hasPage: v.boolean(),
+  }),
+  v.object({
+    type: v.literal('summary'),
+    current: v.number(),
+    notChecked: v.array(v.string()),
+    failed: v.array(updateSourceSchema),
+  }),
+]);
+
+export const ownUpdateSchema = v.object({
+  newest: v.nullable(v.string()),
+  isNewer: v.boolean(),
+});
+
 export const switchedSchema = v.object({
   state: startupStateSchema,
   left: v.nullable(whySchema),
@@ -339,6 +366,9 @@ export const itemSizeSchema = v.object({ id: v.string(), size: sizeSchema });
 /** @typedef {Omit<Extract<v.InferOutput<typeof foundRowSchema>, { type: 'browser' }>, 'type'>} BrowserProfile */
 /** @typedef {Omit<Extract<v.InferOutput<typeof startupRowSchema>, { type: 'item' }>, 'type'>} StartupItem */
 /** @typedef {v.InferOutput<typeof switchedSchema>} Switched */
+/** @typedef {Omit<Extract<v.InferOutput<typeof updateRowSchema>, { type: 'update' }>, 'type'>} AppUpdate */
+/** @typedef {Omit<Extract<v.InferOutput<typeof updateRowSchema>, { type: 'summary' }>, 'type'>} UpdateSummary */
+/** @typedef {v.InferOutput<typeof ownUpdateSchema>} OwnUpdate */
 /** @typedef {v.InferOutput<typeof whySchema>} Why */
 /** @typedef {Omit<Extract<v.InferOutput<typeof removalRowSchema>, { type: 'item' }>, 'type'>} ItemResult */
 /** @typedef {v.InferOutput<typeof historySchema>} History */

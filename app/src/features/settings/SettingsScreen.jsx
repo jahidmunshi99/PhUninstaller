@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Label, Radio, RadioGroup } from 'react-aria-components';
 import { Checkbox } from '../../components/Checkbox.jsx';
 import { ScreenHeader } from '../../components/ScreenHeader.jsx';
+import { OwnUpdate } from './OwnUpdate.jsx';
 import { FullDiskAccess } from './FullDiskAccess.jsx';
 
 const THEMES = /** @type {const} */ (['system', 'light', 'dark']);
@@ -14,10 +15,12 @@ const THEMES = /** @type {const} */ (['system', 'light', 'dark']);
  * @param {import('../../lib/schemas.js').Settings} props.settings The settings now.
  * @param {string} props.version Version of the app.
  * @param {import('../../lib/ipc.js').EngineProblem | null} props.problem Why reading or saving failed.
+ * @param {import('./OwnUpdate.jsx').OwnCheck} props.ownCheck What is known about newer versions.
+ * @param {() => void} props.onOwnLook Asks for a newer version.
  * @param {(settings: import('../../lib/schemas.js').Settings) => void} props.onChange Saves a change.
  * @returns {import('react').ReactElement} The screen.
  */
-export function SettingsScreen({ settings, version, problem, onChange }) {
+export function SettingsScreen({ settings, version, problem, ownCheck, onOwnLook, onChange }) {
   const { t } = useTranslation();
   return (
     <>
@@ -57,6 +60,12 @@ export function SettingsScreen({ settings, version, problem, onChange }) {
           </Checkbox>
           <p className="text-secondary">{t('settings.expert.text')}</p>
         </section>
+        <OwnUpdate
+          isAllowed={settings.checksForUpdates}
+          check={ownCheck}
+          onChange={(checksForUpdates) => onChange({ ...settings, checksForUpdates })}
+          onLook={onOwnLook}
+        />
         <FullDiskAccess />
         <section className="flex flex-col gap-1">
           <h2 className="text-strong font-semibold">{t('settings.about')}</h2>

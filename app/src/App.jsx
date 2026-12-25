@@ -9,9 +9,10 @@ import { AppsScreen } from './features/apps/AppsScreen.jsx';
 import { useAppList } from './features/apps/useAppList.js';
 import { FoundScreen } from './features/found/FoundScreen.jsx';
 import { useFound } from './features/found/useFound.js';
-import { features } from './features/index.js';
 import { StartupPage } from './features/startup/StartupScreen.jsx';
-import { PlannedScreen } from './features/planned/PlannedScreen.jsx';
+import { NewVersion, useOwnUpdate } from './features/settings/OwnUpdate.jsx';
+import { UpdatesScreen } from './features/updates/UpdatesScreen.jsx';
+import { useUpdates } from './features/updates/useUpdates.js';
 import { HistoryPage } from './features/history/HistoryPage.jsx';
 import { RemovalScreen } from './features/review/RemovalScreen.jsx';
 import { SettingsScreen } from './features/settings/SettingsScreen.jsx';
@@ -22,6 +23,7 @@ import {
   getSettings,
   saveSettings,
   showAppFolder,
+  openUpdatePage,
 } from './lib/ipc.js';
 import { PlatformProvider } from './lib/platform.js';
 import { applyTheme } from './lib/theme.js';
@@ -29,11 +31,8 @@ import { applyTheme } from './lib/theme.js';
 /** @typedef {import('./lib/schemas.js').Settings} Settings */
 /** @typedef {import('./lib/ipc.js').EngineProblem} EngineProblem */
 
-/** The screens that are there. The others say when they come. */
-const BUILT = ['apps', 'leftovers', 'cleanup', 'startup', 'extensions', 'history'];
-
 /** @type {Settings} */
-const DEFAULTS = { theme: 'system', isExpert: false };
+const DEFAULTS = { theme: 'system', isExpert: false, checksForUpdates: false };
 
 /**
  * The whole app.
@@ -60,9 +59,13 @@ export function App() {
   const leftovers = useFound('leftovers');
   const cleanup = useFound('cleanup');
   const extensions = useFound('extensions');
+  const updates = useUpdates();
+  const ownUpdate = useOwnUpdate(settings.checksForUpdates);
+  const [isLater, setLater] = useState(false);
   const { forget: forgetLeftovers } = leftovers;
   const { forget: forgetCleanup } = cleanup;
   const { forget: forgetExtensions } = extensions;
+  const { forget: forgetUpdates } = updates;
   // Expert mode changes what is listed.
   useEffect(forgetLeftovers, [forgetLeftovers, settings.isExpert]);
 
@@ -76,8 +79,9 @@ export function App() {
       forgetLeftovers();
       forgetCleanup();
       forgetExtensions();
+      forgetUpdates();
     },
-    [refresh, forgetLeftovers, forgetCleanup, forgetExtensions],
+    [refresh, forgetLeftovers, forgetCleanup, forgetExtensions, forgetUpdates],
   );
 
   const start = useCallback(() => {
@@ -106,10 +110,10 @@ export function App() {
   }
   if (!info) return null;
 
-  const feature = features.find(({ id }) => id === screen);
   /** @type {import('./components/Sidebar.jsx').ScreenId | null} */
   const removalScreen = removed && (removed.about === 'app' ? 'apps' : removed.about);
   const found = { leftovers, cleanup, extensions };
+  const newVersion = ownUpdate.check.found?.isNewer && ownUpdate.check.found.newest;
 
   /**
    * Lets the engine make a plan of the choice, and opens its review.
@@ -141,6 +145,9 @@ export function App() {
           }}
         />
         <main className="flex min-w-0 flex-1 flex-col">
+          {newVersion && !isLater && screen !== 'settings' && (
+            <NewVersion version={newVersion} onLater={() => setLater(true)} />
+          )}
           {removed && (
             <div
               key={removed.plan?.id ?? removed.appId}
@@ -186,12 +193,21 @@ export function App() {
                 onReview={() => review(screen)}
               />
             )}
-          {feature && !BUILT.includes(feature.id) && <PlannedScreen feature={feature} />}
-          {!feature && (
+          {screen === 'updates' && (
+            <UpdatesScreen
+              list={updates.list}
+              onLook={updates.look}
+              onStop={updates.stop}
+              onOpen={openUpdatePage}
+            />
+          )}
+          {screen === 'settings' && (
             <SettingsScreen
               settings={settings}
               version={info.version}
               problem={problem}
+              ownCheck={ownUpdate.check}
+              onOwnLook={ownUpdate.look}
               onChange={change}
             />
           )}

@@ -7,6 +7,8 @@ import appRows from '../../../tests/ipc/app-rows.json';
 import error from '../../../tests/ipc/error.json';
 import jobEvents from '../../../tests/ipc/job-events.json';
 import foundRows from '../../../tests/ipc/found-rows.json';
+import ownUpdate from '../../../tests/ipc/own-update.json';
+import updateRows from '../../../tests/ipc/update-rows.json';
 import startupRows from '../../../tests/ipc/startup-rows.json';
 import history from '../../../tests/ipc/history.json';
 import plan from '../../../tests/ipc/plan.json';
@@ -18,7 +20,9 @@ import {
   appInfoSchema,
   errorSchema,
   foundRowSchema,
+  ownUpdateSchema,
   startupRowSchema,
+  updateRowSchema,
   historySchema,
   jobEventSchema,
   planSchema,
@@ -35,6 +39,8 @@ test('the examples of the engine are accepted unchanged', () => {
   expect(v.parse(planSchema, plan)).toEqual(plan);
   expect(v.parse(v.array(removalRowSchema), removalRows)).toEqual(removalRows);
   expect(v.parse(v.array(foundRowSchema), foundRows)).toEqual(foundRows);
+  expect(v.parse(v.array(updateRowSchema), updateRows)).toEqual(updateRows);
+  expect(v.parse(ownUpdateSchema, ownUpdate)).toEqual(ownUpdate);
   expect(v.parse(v.array(startupRowSchema), startupRows)).toEqual(startupRows);
   expect(v.parse(historySchema, history)).toEqual(history);
   expect(v.parse(settingsSchema, settings)).toEqual(settings);

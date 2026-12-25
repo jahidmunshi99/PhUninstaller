@@ -650,3 +650,31 @@ export function sampleStartup(platform) {
         ];
   return { phase: 'ready', items, unreadable: [], problem: null };
 }
+
+/**
+ * Newer versions of the made-up apps.
+ *
+ * @param {'windows' | 'macos'} platform The system.
+ * @returns {import('../src/features/updates/useUpdates.js').UpdateList} The list.
+ */
+export function sampleUpdates(platform) {
+  /** @type {import('../src/lib/schemas.js').AppUpdate['source'][]} */
+  const sources = platform === 'macos' ? ['ownFeed', 'appStore', 'homebrew'] : [];
+  return {
+    phase: 'ready',
+    updates: [
+      ['Harbor Notes', '4.2.1', '4.3.0'],
+      ['Copperline Studio', '12.0.3', '12.1.0'],
+      ['Fern Weather', '2.0', '2.1'],
+    ].map(([name = '', installed = '', newest = ''], index) => ({
+      id: name,
+      name,
+      installed,
+      newest,
+      source: sources[index] ?? 'winGet',
+      hasPage: true,
+    })),
+    summary: { current: 18, notChecked: ['Granite Backup', 'Kettle Timer'], failed: [] },
+    problem: null,
+  };
+}

@@ -14,6 +14,7 @@ const foundRows = JSON.parse(readFileSync('../tests/ipc/found-rows.json', 'utf8'
       : row,
 );
 const startupRows = JSON.parse(readFileSync('../tests/ipc/startup-rows.json', 'utf8'));
+const updateRows = JSON.parse(readFileSync('../tests/ipc/update-rows.json', 'utf8'));
 const info = JSON.parse(readFileSync('../tests/ipc/app-info.json', 'utf8'));
 
 /**
@@ -25,8 +26,8 @@ const info = JSON.parse(readFileSync('../tests/ipc/app-info.json', 'utf8'));
  */
 async function open(page, failing = [], count = 20) {
   await page.addInitScript(
-    ([answer, appDetails, removal, broken, length, happened, past, found, startup]) => {
-      let settings = { theme: 'system', isExpert: false };
+    ([answer, appDetails, removal, broken, length, happened, past, found, startup, updates]) => {
+      let settings = { theme: 'system', isExpert: false, checksForUpdates: false };
       /** @type {((message: unknown) => void)[]} */
       const callbacks = [];
       /** @type {Record<string, (input: any) => unknown>} */
@@ -37,8 +38,9 @@ async function open(page, failing = [], count = 20) {
         job_start: ({ feature, events }) => {
           if (feature !== 'apps') {
             const last = { type: 'done', outcome: 'finished' };
-            [{ type: 'partial', rows: feature === 'startup' ? startup : found }, last].forEach(
-              (message, index) => callbacks[events.id]?.({ index, message }),
+            const rows = { startup, updates }[/** @type {string} */ (feature)] ?? found;
+            [{ type: 'partial', rows }, last].forEach((message, index) =>
+              callbacks[events.id]?.({ index, message }),
             );
             return 'scan';
           }
@@ -89,6 +91,7 @@ async function open(page, failing = [], count = 20) {
           return 'removal';
         },
         startup_set: ({ isOn }) => ({ state: isOn ? 'on' : 'off', left: null }),
+        own_update: () => ({ newest: '1.0.0', isNewer: true }),
         history_list: () => past,
         job_cancel: () => null,
         system_access: () => ({ fullDiskAccess: 'missing' }),
@@ -119,6 +122,7 @@ async function open(page, failing = [], count = 20) {
       history,
       foundRows,
       startupRows,
+      updateRows,
     ]),
   );
   await page.goto('http://localhost:4173');
@@ -251,5 +255,20 @@ test('startup items can be switched with the keyboard in the smallest window', a
   await page.keyboard.press('Space');
   await expect(chat).not.toBeChecked();
   await expect(chat).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test('newer versions can be read by everyone in the smallest window', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 560 });
+  await open(page);
+  await page.getByRole('button', { name: 'Updates' }).click();
+  await page.getByRole('button', { name: 'Look for newer versions' }).click();
+  await expect(page.getByRole('button', { name: 'Open page of Harbor Notes' })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByText('Look for a new version when').click();
+  await expect(page.getByText('Version 1.0.0 is out.')).toBeVisible();
+  await page.getByRole('button', { name: 'Applications' }).click();
+  await expect(page.getByText('Version 1.0.0 is out.')).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });

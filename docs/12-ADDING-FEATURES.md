@@ -36,7 +36,7 @@ A finder without a chosen app, such as `features/cleanup.rs`, returns groups of 
 In the interface, a feature adds one entry to `app/src/features/index.js`:
 
 ```js
-{ id: 'cleanup', icon: BrushCleaning, phase: 5 },
+{ id: 'cleanup', icon: BrushCleaning },
 ```
 
 ## Steps for a new feature

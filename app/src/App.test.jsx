@@ -9,6 +9,8 @@ import history from '../../tests/ipc/history.json';
 import rows from '../../tests/ipc/app-rows.json';
 import foundRows from '../../tests/ipc/found-rows.json';
 import startupRows from '../../tests/ipc/startup-rows.json';
+import ownUpdate from '../../tests/ipc/own-update.json';
+import updateRows from '../../tests/ipc/update-rows.json';
 import removalRows from '../../tests/ipc/removal-rows.json';
 import { App } from './App.jsx';
 import en from './locales/en.json';
@@ -20,26 +22,18 @@ test('the side bar has the features of the engine in the same order', () => {
   expect(features.map(({ id }) => id)).toEqual(info.features.map(({ id }) => id));
 });
 
-test('a feature that is not built says when it comes', async () => {
-  mockIPC((command) => (command === 'app_info' ? info : { theme: 'system', isExpert: false }));
-  render(<App />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Updates' }));
-  expect(screen.getByText(en.planned.updates)).toBeVisible();
-  expect(screen.getByText('It is planned for Phase 7.')).toBeVisible();
-});
-
 test('the engine only gets the settings it knows', async () => {
   /** @type {unknown[]} */
   const calls = [];
   mockIPC((command, input) => {
     if (command === 'app_info') return info;
     if (command === 'settings_set') calls.push(input);
-    return { theme: calls.length > 0 ? 'dark' : 'system', isExpert: true };
+    return { theme: calls.length > 0 ? 'dark' : 'system', isExpert: true, checksForUpdates: false };
   });
   render(<App />);
   await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
   await userEvent.click(screen.getByRole('radio', { name: 'Dark' }));
-  expect(calls).toEqual([{ settings: { theme: 'dark', isExpert: true } }]);
+  expect(calls).toEqual([{ settings: { theme: 'dark', isExpert: true, checksForUpdates: false } }]);
   expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
 });
 
@@ -59,7 +53,8 @@ const mockEngine = (more) =>
   mockIPC((command, input) => {
     if (more[command]) return more[command](input);
     if (command === 'app_info') return info;
-    if (command === 'settings_get') return { theme: 'system', isExpert: false };
+    if (command === 'settings_get')
+      return { theme: 'system', isExpert: false, checksForUpdates: false };
     return null;
   });
 
@@ -456,4 +451,69 @@ test('extensions of browsers are shown without a choice', async () => {
   const address = screen.getByRole('button', { name: en.extensions.browser.copy });
   await user.click(address);
   expect(screen.getByText(en.extensions.browser.copied)).toBeVisible();
+});
+
+test('newer versions are looked for on demand, and only a known page can be opened', async () => {
+  /** @type {string[]} */
+  const scans = [];
+  /** @type {unknown[]} */
+  const opened = [];
+  mockEngine({
+    job_start: (input) => {
+      scans.push(input.feature);
+      return sends('updates', updateRows)(input);
+    },
+    update_open: (input) => {
+      opened.push(input);
+      return opened.length > 1 ? Promise.reject({ code: 'OPEN_FAILED', detail: '' }) : null;
+    },
+    own_update: () => {
+      throw new Error('This was not allowed');
+    },
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Updates' }));
+  expect(scans).not.toContain('updates');
+  expect(screen.getByText(/WinGet, a part of Windows/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: en.updates.look }));
+  expect(await screen.findByText('4.1 to 4.2')).toBeVisible();
+  expect(screen.getByText('1 newer version, 12 apps up to date, 1 not checked')).toBeVisible();
+  expect(screen.getByText('Tidal Chat')).toBeVisible();
+  expect(screen.getByText(en.updates.noAnswer.homebrew)).toBeVisible();
+  const open = screen.getByRole('button', { name: 'Open page of Harbor Notes' });
+  await userEvent.click(open);
+  expect(opened).toEqual([{ appId: 'example' }]);
+  expect(screen.queryByRole('alert')).toBeNull();
+  await userEvent.click(open);
+  expect(await screen.findByRole('alert')).toHaveTextContent('did not open');
+});
+
+test('a stopped check says nothing about any app', async () => {
+  mockEngine({ job_start: sends('updates', updateRows.slice(0, 1)) });
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Updates' }));
+  await userEvent.click(screen.getByRole('button', { name: en.updates.look }));
+  expect(await screen.findByRole('button', { name: en.updates.look })).toBeVisible();
+  expect(screen.queryByText('Harbor Notes')).toBeNull();
+});
+
+test('a new version of PhUninstaller is only looked for at the start if that is allowed', async () => {
+  let asked = 0;
+  mockEngine({
+    settings_get: () => ({ theme: 'system', isExpert: false, checksForUpdates: true }),
+    own_update: () => {
+      asked += 1;
+      return asked === 1 ? ownUpdate : Promise.reject({ code: 'UPDATE_CHECK_FAILED', detail: '' });
+    },
+  });
+  render(<App />);
+  expect(await screen.findByText('Version 1.0.0 is out.')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: en.settings.updates.later }));
+  expect(screen.queryByText('Version 1.0.0 is out.')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  expect(screen.getByRole('checkbox', { name: en.settings.updates.label })).toBeChecked();
+  await userEvent.click(screen.getByRole('button', { name: en.settings.updates.now }));
+  expect(await screen.findByText(en.problem.UPDATE_CHECK_FAILED)).toBeVisible();
+  expect(screen.queryByText(en.settings.updates.current)).toBeNull();
+  expect(asked).toBe(2);
 });

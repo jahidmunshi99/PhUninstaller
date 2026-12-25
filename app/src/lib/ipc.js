@@ -13,6 +13,7 @@ import {
   jobIdSchema,
   planSchema,
   returnedSchema,
+  ownUpdateSchema,
   settingsSchema,
   switchedSchema,
   systemAccessSchema,
@@ -218,3 +219,25 @@ export const getSystemAccess = () => call('system_access', systemAccessSchema);
  * @returns {Promise<null>} Nothing. Fails if it did not open.
  */
 export const openSystemPage = (page) => call('system_open', v.null(), { page });
+
+/**
+ * Opens the page of an app in the browser.
+ *
+ * @param {string} appId An app from the newest check for updates.
+ * @returns {Promise<null>} Nothing. Fails if it did not open.
+ */
+export const openUpdatePage = (appId) => call('update_open', v.null(), { appId });
+
+/**
+ * Asks GitHub for the newest version of PhUninstaller.
+ *
+ * @returns {Promise<import('./schemas.js').OwnUpdate>} The version. Fails without an answer.
+ */
+export const getOwnUpdate = () => call('own_update', ownUpdateSchema);
+
+/**
+ * Opens the page with the releases of PhUninstaller.
+ *
+ * @returns {Promise<null>} Nothing. Fails if it did not open.
+ */
+export const openOwnPage = () => call('own_update_open', v.null());

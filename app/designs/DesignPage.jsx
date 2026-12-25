@@ -1,5 +1,5 @@
 /**
- * @file The clickable designs of Phases 1, 5 and 6. They show the real components of the app with made-up
+ * @file The clickable designs of Phases 1 and 5 to 7. They show the real components of the app with made-up
  * apps, so that the owner can try them before the engine behind them exists.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -8,15 +8,16 @@ import { AppsScreen } from '../src/features/apps/AppsScreen.jsx';
 import { HistoryScreen } from '../src/features/history/HistoryScreen.jsx';
 import { NOT_LOOKED, tick } from '../src/features/found/found-list.js';
 import { FoundScreen } from '../src/features/found/FoundScreen.jsx';
-import { features } from '../src/features/index.js';
-import { PlannedScreen } from '../src/features/planned/PlannedScreen.jsx';
 import { ResultScreen } from '../src/features/review/ResultScreen.jsx';
 import { ReviewScreen } from '../src/features/review/ReviewScreen.jsx';
 import { StartupScreen } from '../src/features/startup/StartupScreen.jsx';
 import { SettingsScreen } from '../src/features/settings/SettingsScreen.jsx';
+import { NOT_ASKED } from '../src/features/settings/OwnUpdate.jsx';
+import { UpdatesScreen } from '../src/features/updates/UpdatesScreen.jsx';
+import { NOT_ASKED as NO_UPDATES } from '../src/features/updates/useUpdates.js';
 import { PlatformProvider } from '../src/lib/platform.js';
 import { applyTheme } from '../src/lib/theme.js';
-import { sampleData, sampleFound, sampleStartup } from './sample-data.js';
+import { sampleData, sampleFound, sampleStartup, sampleUpdates } from './sample-data.js';
 
 const WIDTH = 1100;
 const HEIGHT = 720;
@@ -51,7 +52,7 @@ export function DesignPage() {
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <p className="mr-auto max-w-xl">
           <strong className="font-semibold">Screen designs of PhUninstaller.</strong> New in Phase
-          6: Startup and Extensions. The apps are made up and nothing is removed.
+          7: Updates. The apps are made up and nothing is removed.
         </p>
         <Choice
           label="System"
@@ -121,12 +122,14 @@ function Window({ platform, theme, onTheme }) {
     ...sampleData(platform),
     found: sampleFound(platform),
     startup: sampleStartup(platform),
+    updates: sampleUpdates(platform),
   }));
   const [screen, setScreen] = useState(
     /** @type {import('../src/components/Sidebar.jsx').ScreenId | 'review' | 'result'} */ ('apps'),
   );
   const [appName, setAppName] = useState('');
   const [title, setTitle] = useState('');
+  const [hasUpdates, setHasUpdates] = useState(false);
   const [isExpert, setExpert] = useState(false);
   const [looked, setLooked] = useState(/** @type {string[]} */ ([]));
   const [ticked, setTicked] = useState(/** @type {ReadonlySet<string>} */ (new Set()));
@@ -230,7 +233,6 @@ function Window({ platform, theme, onTheme }) {
       ),
     );
 
-  const planned = features.find((feature) => feature.id === screen);
   return (
     <div className="flex min-h-0 flex-1">
       <Sidebar
@@ -287,7 +289,9 @@ function Window({ platform, theme, onTheme }) {
         )}
         {screen === 'settings' && (
           <SettingsScreen
-            settings={{ theme, isExpert }}
+            settings={{ theme, isExpert, checksForUpdates: false }}
+            ownCheck={NOT_ASKED}
+            onOwnLook={() => {}}
             version="0.1.0"
             problem={null}
             onChange={(settings) => {
@@ -333,7 +337,14 @@ function Window({ platform, theme, onTheme }) {
             }}
           />
         )}
-        {planned && planned.phase > 6 && <PlannedScreen feature={planned} />}
+        {screen === 'updates' && (
+          <UpdatesScreen
+            list={hasUpdates ? data.updates : NO_UPDATES}
+            onLook={() => setHasUpdates(true)}
+            onStop={() => {}}
+            onOpen={() => Promise.resolve()}
+          />
+        )}
       </main>
     </div>
   );
