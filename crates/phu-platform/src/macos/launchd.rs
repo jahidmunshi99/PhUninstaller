@@ -136,7 +136,7 @@ fn item(
         },
         name,
         command: (!words.is_empty()).then(|| words.join(" ")),
-        program: program.map(PathBuf::from).filter(|it| it.is_absolute()),
+        program: program.map(PathBuf::from).filter(|it| it.has_root()),
         scope,
         state,
         is_at_start: is_true("RunAtLoad") || is_kept_alive,
