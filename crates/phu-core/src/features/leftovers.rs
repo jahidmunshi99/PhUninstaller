@@ -175,10 +175,9 @@ pub fn find(
     search.learn_from_starters();
     for place in &surroundings.places {
         // Receipts are only a list of files that an installer brought.
-        let is_receipt = surroundings
-            .protection
-            .exceptions
-            .contains(&place.target.to_string());
+        let folder = place.target.to_string();
+        let exceptions = &surroundings.protection.exceptions;
+        let is_receipt = exceptions.iter().any(|it| it.folder == folder);
         if !is_receipt && !search.place(&place.target, place.kind) {
             break;
         }

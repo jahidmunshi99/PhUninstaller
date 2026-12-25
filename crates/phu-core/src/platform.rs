@@ -8,7 +8,9 @@ use std::time::Duration;
 use serde::Serialize;
 
 use crate::error::EngineError;
+use crate::features::extensions::Browsers;
 use crate::features::found::Category;
+use crate::features::startup::StartupFound;
 use crate::matching::rules::PlaceKind;
 use crate::model::app::{App, Extras, RunState, Signature};
 use crate::model::size::Size;
@@ -90,6 +92,13 @@ pub enum Reach {
     Inside,
     /// The same, if nothing in it changed for this long.
     OlderThan(Duration),
+    /// What is directly in it and has one of these endings.
+    Named {
+        /// The endings in small letters, without a dot.
+        endings: &'static [&'static str],
+        /// If folders do not count.
+        only_files: bool,
+    },
 }
 
 /// Something in a place.
@@ -146,6 +155,8 @@ pub enum FullDiskAccess {
 pub enum SettingsPage {
     /// The list of apps with Full Disk Access, on macOS.
     FullDiskAccess,
+    /// The programs that start by themselves.
+    Startup,
 }
 
 /// The operating system. Everything here only reads, or opens a window for the user.
@@ -236,6 +247,15 @@ pub trait Platform: Send + Sync {
 
     /// The places with files that can be cleared.
     fn cleanup_places(&self) -> Vec<CleanupPlace>;
+
+    /// The places with old installers and with plug-ins.
+    fn extension_places(&self) -> Vec<CleanupPlace>;
+
+    /// The extensions of all browsers that PhUninstaller knows.
+    fn browser_extensions(&self) -> Browsers;
+
+    /// Everything that starts with the computer or when the user signs in, with its state.
+    fn startup_items(&self) -> StartupFound;
 
     /// How long ago anything in a file or folder changed. `None` if that is unknown.
     fn age(&self, path: &Path) -> Option<Duration>;

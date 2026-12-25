@@ -2,7 +2,7 @@
 
 use super::Refusal;
 use super::text::{Style, comparable, is_inside, is_within};
-use crate::model::target::FileId;
+use crate::model::target::{FileId, Form};
 
 /// The folders of one computer that need protection. `phu-platform` asks the system for them.
 #[derive(Debug, Clone)]
@@ -13,14 +13,23 @@ pub struct Protection {
     pub folders: Vec<String>,
     /// List B: these folders and everything inside.
     pub trees: Vec<String>,
-    /// Exceptions to list B: what is directly in one of these folders is allowed.
-    pub exceptions: Vec<String>,
+    /// Exceptions to list B.
+    pub exceptions: Vec<Exception>,
     /// The folder with the profiles of all users.
     pub profiles: String,
     /// The profile of this user.
     pub home: String,
     /// Folders of PhUninstaller itself.
     pub own: Vec<String>,
+}
+
+/// A folder of list B in which something is allowed: what is directly in it.
+#[derive(Debug, Clone)]
+pub struct Exception {
+    /// The folder.
+    pub folder: String,
+    /// Only plain files with one of these endings, in small letters. Empty for everything.
+    pub endings: &'static [&'static str],
 }
 
 /// What only the system can tell about a path.
@@ -48,9 +57,11 @@ pub fn check(
     facts: &Facts,
     other_apps: &[String],
 ) -> Result<(), Refusal> {
-    check_text(path, protection, other_apps)?;
+    // Something that is put back does not exist yet, and has no form.
+    let is_file = facts.id.is_none_or(|id| id.form == Form::File);
+    check_text(path, protection, is_file, other_apps)?;
     let real = facts.real.as_deref().ok_or(Refusal::PlaceUnknown)?;
-    check_text(real, protection, other_apps)?;
+    check_text(real, protection, is_file, other_apps)?;
     if facts.is_remote {
         return Err(Refusal::Network);
     }
@@ -60,7 +71,12 @@ pub fn check(
     Ok(())
 }
 
-fn check_text(path: &str, protection: &Protection, other_apps: &[String]) -> Result<(), Refusal> {
+fn check_text(
+    path: &str,
+    protection: &Protection,
+    is_file: bool,
+    other_apps: &[String],
+) -> Result<(), Refusal> {
     let style = protection.style;
     let parts = parts(path, style)?;
     if parts.len() < 2 {
@@ -76,9 +92,14 @@ fn check_text(path: &str, protection: &Protection, other_apps: &[String]) -> Res
     if protection.folders.iter().any(holds) || protection.trees.iter().any(holds) {
         return Err(Refusal::ProtectedFolder);
     }
-    let is_exception = protection.exceptions.iter().any(|folder| {
-        let folder = comparable(folder, style);
-        is_inside(&path, &folder, style) && !path[folder.len() + 1..].contains(style.separator())
+    let is_exception = protection.exceptions.iter().any(|it| {
+        let folder = comparable(&it.folder, style);
+        if !is_inside(&path, &folder, style) {
+            return false;
+        }
+        let name = &path[folder.len() + 1..];
+        let is_allowed = it.endings.is_empty() || (is_file && has_ending(name, it.endings));
+        is_allowed && !name.contains(style.separator())
     });
     if !is_exception && protection.trees.iter().any(is_in) {
         return Err(Refusal::ProtectedTree);
@@ -90,6 +111,13 @@ fn check_text(path: &str, protection: &Protection, other_apps: &[String]) -> Res
         return Err(Refusal::ContainsApp);
     }
     Ok(())
+}
+
+/// Tells if a name ends with a dot and one of the endings, and has something before it.
+pub fn has_ending(name: &str, endings: &[&str]) -> bool {
+    name.rsplit_once('.').is_some_and(|(start, end)| {
+        !start.is_empty() && endings.iter().any(|it| end.eq_ignore_ascii_case(it))
+    })
 }
 
 /// The folders of a path, after the drive or the root.
@@ -181,7 +209,16 @@ mod tests {
             trees: ["/System", "/private/var", "/Users/sam/Documents"]
                 .map(Into::into)
                 .into(),
-            exceptions: vec!["/private/var/db/receipts".into()],
+            exceptions: vec![
+                Exception {
+                    folder: "/private/var/db/receipts".into(),
+                    endings: &[],
+                },
+                Exception {
+                    folder: "/Users/sam/Documents".into(),
+                    endings: &["dmg"],
+                },
+            ],
             profiles: "/Users".into(),
             home: "/Users/sam".into(),
             own: Vec::new(),
@@ -274,6 +311,46 @@ mod tests {
             assert_eq!(verdict(refused, &mac()), Err(why), "{refused}");
             assert_eq!(verdict(allowed, &mac()), Ok(()), "{allowed}");
         }
+    }
+
+    #[test]
+    fn an_exception_for_installers_allows_nothing_else() {
+        let of_form = |path: &str, form| {
+            let facts = Facts {
+                real: Some(path.into()),
+                id: Some(FileId {
+                    drive: 1,
+                    number: 1,
+                    form,
+                }),
+                ..Facts::default()
+            };
+            check(path, &mac(), &facts, &[])
+        };
+        let refused = Err(Refusal::ProtectedTree);
+        let file = |name: &str| of_form(&format!("/Users/sam/Documents/{name}"), Form::File);
+        assert_eq!(file("Maple 2.dmg"), Ok(()));
+        assert_eq!(file("Maple.DMG"), Ok(()));
+        for name in [
+            "letter.pdf",
+            "dmg",
+            ".dmg",
+            "a.dmg.pdf",
+            "a.dmg/x",
+            "in/a.dmg",
+        ] {
+            assert_eq!(file(name), refused, "{name}");
+        }
+        for form in [Form::Folder, Form::Other] {
+            assert_eq!(of_form("/Users/sam/Documents/Maple.dmg", form), refused);
+        }
+        // The link above it leads to another folder of the user.
+        let facts = Facts {
+            real: Some("/Users/sam/Documents/in/Maple.dmg".into()),
+            ..Facts::default()
+        };
+        let path = "/Users/sam/Documents/Maple.dmg";
+        assert_eq!(check(path, &mac(), &facts, &[]), refused);
     }
 
     #[test]

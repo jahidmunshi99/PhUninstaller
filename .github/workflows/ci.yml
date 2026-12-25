@@ -171,6 +171,11 @@ jobs:
         run: |
           cargo build --locked --release -p phu-cli -p phu-helper
           .github/scripts/real-removal.sh target/release/phu
+      - name: Compare the startup switches with Task Manager
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: .github/scripts/task-manager.ps1 target/release/phu.exe
       - name: Pack the build
         run: |
           mkdir out

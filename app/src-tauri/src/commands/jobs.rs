@@ -30,13 +30,17 @@ pub fn job_start(
             let apps = Arc::clone(&apps);
             jobs.start(sender(events), move |job| apps.scan(job))
         }
-        FeatureId::Leftovers | FeatureId::Cleanup => {
+        FeatureId::Leftovers | FeatureId::Cleanup | FeatureId::Extensions => {
             let finder = Arc::clone(removals.finder());
             // Settings that cannot be read are no yes.
             let is_expert = settings.load().is_ok_and(|it| it.is_expert);
             jobs.start(sender(events), move |job| {
                 finder.scan(feature, is_expert, job)
             })
+        }
+        FeatureId::Startup => {
+            let removals = Arc::clone(&removals);
+            jobs.start(sender(events), move |job| removals.list_startup(job))
         }
         _ => Err(EngineError::new(
             ErrorCode::FeatureUnavailable,

@@ -1,6 +1,7 @@
 //! Microsoft Store apps and other packages.
 //! <https://learn.microsoft.com/en-us/uwp/api/windows.management.deployment.packagemanager>
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Once;
 
@@ -58,6 +59,32 @@ pub fn packages() -> std::result::Result<AppsFound, EngineError> {
         }
     }
     Ok(found)
+}
+
+/// The names of all packages of the user, by their family names. Those of Windows are in it too.
+///
+/// # Errors
+///
+/// `AppsUnreadable` if Windows does not list them.
+pub fn shown_names() -> std::result::Result<HashMap<String, String>, EngineError> {
+    join_apartment();
+    let packages = PackageManager::new()
+        .and_then(|manager| manager.FindPackagesByUserSecurityId(&HSTRING::new()))
+        .map_err(|error| EngineError::new(ErrorCode::AppsUnreadable, error.to_string()))?;
+    let name = |package: Package| -> Result<(String, String)> {
+        let family = package.Id()?.FamilyName()?.to_string_lossy();
+        let shown = package
+            .DisplayName()
+            .map(|name| name.to_string_lossy())
+            .ok()
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| family.clone());
+        Ok((family, shown))
+    };
+    Ok(packages
+        .into_iter()
+        .filter_map(|it| name(it).ok())
+        .collect())
 }
 
 /// Reads one package, and if it is hidden: parts of Windows and parts of other packages.

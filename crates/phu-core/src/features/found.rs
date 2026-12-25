@@ -27,6 +27,14 @@ pub enum Category {
     TemporaryFiles,
     /// Downloads and build output of developer tools.
     Developer,
+    /// Files in Downloads that installed an app, or that nobody opened.
+    Installers,
+    /// Screen savers of macOS.
+    ScreenSavers,
+    /// Panes that apps added to the settings of macOS.
+    SettingsPanes,
+    /// Other parts that apps added to macOS or to each other.
+    PlugIns,
 }
 
 /// Why the items of a group are listed.
@@ -57,7 +65,7 @@ pub enum GroupKind {
     },
     /// Nothing says whose it is. Only in Expert mode, and only one at a time.
     Unknown,
-    /// Something that can be cleared, whoever it belongs to.
+    /// Something that can be cleared or taken out, whoever it belongs to.
     Cleanup {
         /// What it is.
         category: Category,

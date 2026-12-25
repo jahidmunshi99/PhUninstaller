@@ -1,5 +1,6 @@
 //! Windows 11.
 
+pub mod approval;
 #[cfg(windows)]
 pub mod changes;
 pub mod entry;
@@ -13,6 +14,8 @@ pub mod shortcut;
 #[cfg(windows)]
 mod signature;
 #[cfg(windows)]
+pub mod startup;
+#[cfg(windows)]
 mod store;
 #[cfg(windows)]
 pub mod uninstaller;
@@ -22,6 +25,7 @@ pub use system::Windows;
 
 #[cfg(windows)]
 mod system {
+    use std::ffi::OsStr;
     use std::io;
     use std::os::windows::process::CommandExt;
     use std::path::{Path, PathBuf};
@@ -29,6 +33,8 @@ mod system {
     use std::time::Duration;
 
     use phu_core::error::{EngineError, ErrorCode};
+    use phu_core::features::extensions::Browsers;
+    use phu_core::features::startup::StartupFound;
     use phu_core::matching::rules::PlaceKind;
     use phu_core::model::app::Scope;
     use phu_core::model::app::{App, AppSource, Extras, RunState, Signature};
@@ -43,8 +49,8 @@ mod system {
 
     use super::places::{self, Folders};
     use super::shared::SharedFolders;
-    use super::{entry, icon, registry, shortcut, signature, store};
-    use crate::{cleanup, own_folders, running, tree};
+    use super::{entry, icon, registry, shortcut, signature, startup, store};
+    use crate::{browsers, cleanup, own_folders, running, tree};
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -266,6 +272,24 @@ mod system {
                 .unwrap_or_default()
         }
 
+        fn extension_places(&self) -> Vec<CleanupPlace> {
+            let downloads = self.folders.as_ref().and_then(|it| it.downloads.as_deref());
+            downloads
+                .map(|folder| vec![cleanup::installers(Path::new(folder))])
+                .unwrap_or_default()
+        }
+
+        fn browser_extensions(&self) -> Browsers {
+            self.folders
+                .as_ref()
+                .map(|it| browsers::of_windows(Path::new(&it.local), Path::new(&it.roaming)))
+                .unwrap_or_default()
+        }
+
+        fn startup_items(&self) -> StartupFound {
+            startup::items()
+        }
+
         fn age(&self, path: &Path) -> Option<Duration> {
             tree::age(path)
         }
@@ -275,31 +299,40 @@ mod system {
         }
 
         fn show_in_file_manager(&self, path: &Path) -> Result<(), EngineError> {
-            let failed = |detail: &str| EngineError::new(ErrorCode::OpenFailed, detail);
             // Only folders: Explorer would start a program.
             if !path.is_dir() {
-                return Err(failed("not a folder"));
+                return Err(EngineError::new(ErrorCode::OpenFailed, "not a folder"));
             }
-            let windows = std::env::var_os("SystemRoot").ok_or_else(|| failed("no SystemRoot"))?;
-            // Explorer always ends with code 1, so only the start can be checked.
-            Command::new(Path::new(&windows).join("explorer.exe"))
-                .arg(path)
-                .creation_flags(CREATE_NO_WINDOW)
-                .spawn()
-                .map(drop)
-                .map_err(|error| failed(&error.to_string()))
+            explorer(path.as_os_str())
         }
 
         fn full_disk_access(&self) -> FullDiskAccess {
             FullDiskAccess::NotNeeded
         }
 
-        fn open_settings(&self, _page: SettingsPage) -> Result<(), EngineError> {
-            Err(EngineError::new(
-                ErrorCode::OpenFailed,
-                "Windows has no such page",
-            ))
+        fn open_settings(&self, page: SettingsPage) -> Result<(), EngineError> {
+            match page {
+                // <https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings-app>
+                SettingsPage::Startup => explorer("ms-settings:startupapps".as_ref()),
+                SettingsPage::FullDiskAccess => Err(EngineError::new(
+                    ErrorCode::OpenFailed,
+                    "Windows has no such page",
+                )),
+            }
         }
+    }
+
+    /// Lets Explorer open a folder that was checked, or a page of the settings.
+    fn explorer(what: &OsStr) -> Result<(), EngineError> {
+        let failed = |detail: &str| EngineError::new(ErrorCode::OpenFailed, detail);
+        let windows = std::env::var_os("SystemRoot").ok_or_else(|| failed("no SystemRoot"))?;
+        // Explorer always ends with code 1, so only the start can be checked.
+        Command::new(Path::new(&windows).join("explorer.exe"))
+            .arg(what)
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map(drop)
+            .map_err(|error| failed(&error.to_string()))
     }
 
     /// The bins of all drives together.

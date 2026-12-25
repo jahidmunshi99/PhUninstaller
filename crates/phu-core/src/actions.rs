@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::error::EngineError;
+use crate::features::startup::StartupPlace;
 use crate::model::app::App;
 use crate::model::target::{FileId, RegistryKey};
 
@@ -111,6 +112,13 @@ pub trait Actions: Send + Sync {
         is_cancelled: &dyn Fn() -> bool,
         is_gone: &dyn Fn() -> bool,
     ) -> Result<UninstallEnd, EngineError>;
+
+    /// Switches a startup item off or on, in the way of the system. The item itself stays.
+    ///
+    /// # Errors
+    ///
+    /// If the system refused it.
+    fn switch_startup(&self, place: &StartupPlace, is_on: bool) -> io::Result<()>;
 
     /// The folder that only the helper can write to. `None` if this system has none.
     fn admin_folder(&self) -> Option<PathBuf>;

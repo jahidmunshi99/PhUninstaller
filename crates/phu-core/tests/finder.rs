@@ -1,4 +1,4 @@
-//! Leftovers and Cleanup from the scan to the history, on a made-up computer.
+//! Leftovers, Cleanup and Extensions from the scan to the history, on a made-up computer.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use std::path::Path;
@@ -9,6 +9,7 @@ use phu_core::error::{EngineError, ErrorCode};
 use phu_core::execute::Removals;
 use phu_core::features::FeatureId;
 use phu_core::features::apps::Apps;
+use phu_core::features::extensions::{Browser, BrowserProfile};
 use phu_core::features::found::Category;
 use phu_core::jobs::{JobContext, JobEvent};
 use phu_core::model::app::Scope;
@@ -334,4 +335,58 @@ fn a_program_that_starts_after_the_review_keeps_its_cache() {
             (CHAT_CACHE.to_owned(), Some("inUse".to_owned())),
         ]
     );
+}
+
+const DOWNLOADS: &str = r"C:\Users\Sam\Downloads";
+
+fn with_downloads(platform: &mut FakePlatform) {
+    let names = [
+        "Maple Setup.EXE",
+        "letter.pdf",
+        "Tools.exe\\inner",
+        "Old\\setup.msi",
+    ];
+    platform.files = names.map(|name| format!(r"{DOWNLOADS}\{name}")).into();
+    platform.extension_places = vec![CleanupPlace {
+        category: Category::Installers,
+        folder: DOWNLOADS.into(),
+        reach: Reach::Named {
+            endings: &["exe", "msi"],
+            only_files: true,
+        },
+        name: None,
+        except: &[],
+    }];
+    platform.browsers.profiles = vec![BrowserProfile {
+        browser: Browser::Firefox,
+        profile: "Work".into(),
+        extensions: Vec::new(),
+    }];
+}
+
+#[test]
+fn only_installers_directly_in_downloads_are_listed_and_come_back() {
+    let computer = computer(with_downloads);
+    let setup = format!(r"{DOWNLOADS}\Maple Setup.EXE");
+    let places = computer.places(FeatureId::Extensions, false);
+    assert_eq!(names(&places), [&*setup]);
+    let rows = computer.scan(FeatureId::Extensions, false).unwrap();
+    assert!(rows.iter().any(|row| row["type"] == "browser"));
+
+    let plan = computer.choose(FeatureId::Extensions, false, &[&setup]);
+    assert_eq!(plan.about, About::Extensions);
+    assert_eq!(computer.execute(&plan), [(setup.clone(), None)]);
+    assert!(!computer.platform.is_there(&setup));
+    assert!(
+        computer
+            .platform
+            .is_there(&format!(r"{DOWNLOADS}\letter.pdf"))
+    );
+
+    let entry = computer.removals.history().unwrap().entries.remove(0);
+    assert_eq!(entry.about, About::Extensions);
+    let items = [entry.items[0].id.clone()];
+    let returned = computer.removals.put_back(&entry.id, &items).unwrap();
+    assert_eq!(returned[0].left, None);
+    assert!(computer.platform.is_there(&setup));
 }

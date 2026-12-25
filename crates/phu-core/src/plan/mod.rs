@@ -51,6 +51,8 @@ pub enum About {
     Leftovers,
     /// Caches and the like.
     Cleanup,
+    /// Old installers and plug-ins.
+    Extensions,
 }
 
 /// Everything that belongs to an app, or that the user chose in a scan.

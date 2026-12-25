@@ -106,10 +106,54 @@
     ]
   },
   {
+    "type": "group",
+    "kind": {
+      "code": "cleanup",
+      "category": "installers"
+    },
+    "items": [
+      {
+        "id": "00000000-0000-0000-0000-000000000000",
+        "name": "Maple Setup.exe",
+        "place": "C:\\Users\\Sam\\Downloads\\Maple Setup.exe",
+        "kind": "file",
+        "reason": {
+          "code": "addOn",
+          "value": "installers"
+        },
+        "confidence": "weak",
+        "sharedWith": [],
+        "isTicked": false,
+        "needsAdmin": false
+      }
+    ]
+  },
+  {
+    "type": "browser",
+    "browser": "firefox",
+    "profile": "Work",
+    "extensions": [
+      {
+        "name": "Maple Tabs",
+        "version": "2.1",
+        "isOn": false
+      },
+      {
+        "name": "Harbor Notes",
+        "version": null,
+        "isOn": null
+      }
+    ]
+  },
+  {
     "type": "summary",
-    "openApps": ["Tidal Chat"],
+    "openApps": [
+      "Tidal Chat"
+    ],
     "isCertain": false,
-    "unreadable": ["C:\\ProgramData"]
+    "unreadable": [
+      "C:\\ProgramData"
+    ]
   },
   {
     "type": "bin",

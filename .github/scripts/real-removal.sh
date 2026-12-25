@@ -44,7 +44,7 @@ there_and_back() {
   "$phu" history
 }
 
-# Takes one place of a scan and puts it back. $1 is "leftovers" or "cleanup".
+# Takes one place of a scan and puts it back. $1 is "leftovers", "cleanup" or "extensions".
 take_and_return() {
   local scan="$1" file="$2" place="$2"
   if [ "$RUNNER_OS" = Windows ]; then place="$(cygpath -w "$2")"; fi
@@ -62,6 +62,17 @@ take_and_return() {
 look_around() {
   time "$phu" leftovers --expert
   time "$phu" cleanup
+  time "$phu" extensions
+  time "$phu" startup
+}
+
+# Tells what the list says about one startup item: on or off.
+startup_state() {
+  "$phu" startup --json | NAME="$1" node -e '
+    const rows = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    const found = rows.filter((row) => row.name === process.env.NAME);
+    if (found.length !== 1) throw new Error(`${found.length} items`);
+    console.log(found[0].state);'
 }
 
 if [ "$RUNNER_OS" = Windows ]; then
@@ -98,6 +109,11 @@ if [ "$RUNNER_OS" = Windows ]; then
   look_around
   take_and_return leftovers "$data"
   take_and_return cleanup "$dumps/phu-test.dmp"
+  downloads="$(cygpath "$USERPROFILE")/Downloads"
+  mkdir -p "$downloads"
+  echo test | tee "$downloads/phu-test-setup.exe" > "$downloads/phu-test.txt"
+  take_and_return extensions "$downloads/phu-test-setup.exe"
+  if "$phu" extensions | grep phu-test.txt; then echo 'A document is listed'; exit 1; fi
 else
   # The machine has nobody who could type a password.
   sudo security authorizationdb write system.privilege.admin allow
@@ -121,4 +137,42 @@ else
   take_and_return leftovers "$data"
   take_and_return leftovers "$settings"
   take_and_return cleanup "$cache"
+  mkdir -p "$HOME/Downloads"
+  echo test > "$HOME/Downloads/phu-test.dmg"
+  take_and_return extensions "$HOME/Downloads/phu-test.dmg"
+  sudo mkdir -p '/Library/Screen Savers/phu-test.saver/Contents'
+  take_and_return extensions '/Library/Screen Savers/phu-test.saver'
+
+  # launchd itself must refuse to start what was switched off.
+  agent="$HOME/Library/LaunchAgents/com.example.phu-agent.plist"
+  daemon='/Library/LaunchDaemons/com.example.phu-daemon.plist'
+  job() {
+    cat << END
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>Label</key><string>$1</string>
+<key>ProgramArguments</key><array><string>/bin/sleep</string><string>600</string></array>
+<key>RunAtLoad</key><true/>
+</dict></plist>
+END
+  }
+  mkdir -p "$(dirname "$agent")"
+  job com.example.phu-agent > "$agent"
+  job com.example.phu-daemon | sudo tee "$daemon" > /dev/null
+  switch_and_start() {
+    local name="$1" domain="$2" file="$3"
+    echo "== $name: off, then on"
+    test "$(startup_state "$name")" = on
+    "$phu" startup --off "$name"
+    test "$(startup_state "$name")" = off
+    launchctl print-disabled "$domain" | grep "$name"
+    if sudo launchctl bootstrap "$domain" "$file"; then echo 'It started'; exit 1; fi
+    "$phu" startup --on "$name"
+    test "$(startup_state "$name")" = on
+    sudo launchctl bootstrap "$domain" "$file"
+    sudo launchctl bootout "$domain/$name"
+    test -e "$file"
+  }
+  switch_and_start com.example.phu-agent "gui/$(id -u)" "$agent"
+  switch_and_start com.example.phu-daemon system "$daemon"
 fi

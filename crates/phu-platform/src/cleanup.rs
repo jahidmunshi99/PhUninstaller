@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use phu_core::features::found::Category;
 use phu_core::platform::{CleanupPlace, Reach};
+use phu_core::safety::paths::Exception;
 
 use crate::windows::places::Folders;
 
@@ -47,6 +48,87 @@ const TOOLS: &[Tool] = &[
     (&[".cargo", "registry", "src"], "Cargo, unpacked"),
     (&[".gradle", "caches"], "Gradle"),
 ];
+
+/// The endings of installers. A new one needs the owner's approval, see the safety model.
+const INSTALLERS: &[&str] = &[
+    "exe", "msi", "msix", "dmg", "pkg", "iso", "deb", "rpm", "appimage",
+];
+
+/// A place for plug-ins: what is in it, where it is below `Library`, and the endings.
+type PlugIn = (Category, &'static str, &'static [&'static str]);
+
+/// The places where apps add something to macOS, below `/Library` and the one of the user.
+/// <https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/MacOSXDirectories/MacOSXDirectories.html>
+pub const PLUG_INS: &[PlugIn] = &[
+    (Category::ScreenSavers, "Screen Savers", &["saver", "qtz"]),
+    (Category::SettingsPanes, "PreferencePanes", &["prefpane"]),
+    (
+        Category::PlugIns,
+        "Audio/Plug-Ins/Components",
+        &["component"],
+    ),
+    (
+        Category::PlugIns,
+        "Audio/Plug-Ins/HAL",
+        &["driver", "plugin"],
+    ),
+    (Category::PlugIns, "Audio/Plug-Ins/VST", &["vst"]),
+    (Category::PlugIns, "Audio/Plug-Ins/VST3", &["vst3"]),
+    (Category::PlugIns, "ColorPickers", &["colorpicker"]),
+    (Category::PlugIns, "Input Methods", &["app"]),
+    (
+        Category::PlugIns,
+        "Internet Plug-Ins",
+        &["plugin", "webplugin"],
+    ),
+    (Category::PlugIns, "QuickLook", &["qlgenerator"]),
+    (Category::PlugIns, "Services", &["service", "workflow"]),
+    (Category::PlugIns, "Spotlight", &["mdimporter"]),
+];
+
+/// The installers in the folder for downloads.
+pub fn installers(downloads: &Path) -> CleanupPlace {
+    CleanupPlace {
+        category: Category::Installers,
+        folder: downloads.into(),
+        reach: Reach::Named {
+            endings: INSTALLERS,
+            only_files: true,
+        },
+        name: None,
+        except: &[],
+    }
+}
+
+/// Lets the safety rules allow them.
+pub fn installers_in(downloads: &str) -> Exception {
+    Exception {
+        folder: downloads.into(),
+        endings: INSTALLERS,
+    }
+}
+
+/// The installers and plug-ins of a Mac.
+pub fn extensions_of_mac(home: &Path) -> Vec<CleanupPlace> {
+    let mut places = vec![installers(&home.join("Downloads"))];
+    for library in [home.join("Library"), "/Library".into()] {
+        places.extend(
+            PLUG_INS
+                .iter()
+                .map(|(category, path, endings)| CleanupPlace {
+                    category: *category,
+                    folder: library.join(path),
+                    reach: Reach::Named {
+                        endings,
+                        only_files: false,
+                    },
+                    name: None,
+                    except: &[],
+                }),
+        );
+    }
+    places
+}
 
 fn itself(category: Category, folder: PathBuf, name: &str) -> CleanupPlace {
     CleanupPlace {
@@ -227,13 +309,15 @@ mod tests {
     fn no_place_is_somebody_elses_folder() {
         use phu_core::safety::paths::{Facts, check};
         // What is offered must pass the safety rules, or the user could never clear it.
-        let mac = of_mac(Path::new("/Users/sam"));
+        let mut mac = of_mac(Path::new("/Users/sam"));
+        mac.extend(extensions_of_mac(Path::new("/Users/sam")));
         let around = crate::macos::places::surroundings("/Users/sam", Vec::new());
         for place in mac {
             // Windows joins the made-up folders of a Mac with its own sign.
             let folder = place.folder.to_str().unwrap().replace('\\', "/");
             let path = match place.reach {
                 Reach::Itself => folder,
+                Reach::Named { endings, .. } => format!("{folder}/x.{}", endings[0]),
                 _ => format!("{folder}/x"),
             };
             let facts = Facts {

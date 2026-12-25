@@ -1,5 +1,6 @@
 //! Where Windows apps leave files, and what is protected.
 
+use crate::cleanup::installers_in;
 use phu_core::matching::rules::PlaceKind;
 use phu_core::model::target::{Hive, RegistryKey, Target};
 use phu_core::platform::{LeftoverPlace, Surroundings};
@@ -29,6 +30,8 @@ pub struct Folders {
     pub windows: String,
     /// Documents, pictures and other folders with the user's own files, also OneDrive.
     pub personal: Vec<String>,
+    /// The folder for downloads, if Windows names one.
+    pub downloads: Option<String>,
 }
 
 /// Folders in the data folders that hold data of Windows or of many apps.
@@ -201,7 +204,11 @@ pub fn surroundings(folders: &Folders, own: Vec<String>) -> Surroundings {
             style: Style::Windows,
             folders: protected,
             trees,
-            exceptions: Vec::new(),
+            exceptions: folders
+                .downloads
+                .iter()
+                .map(|it| installers_in(it))
+                .collect(),
             profiles: folders.profiles.clone(),
             home: folders.profile.clone(),
             own,
@@ -270,6 +277,7 @@ impl Folders {
             ],
             windows: known_folder(&FOLDERID_Windows)?,
             personal,
+            downloads: known_folder(&FOLDERID_Downloads),
             profile,
         })
     }
@@ -294,6 +302,7 @@ impl Folders {
             personal: ["Desktop", "Documents", "Downloads", "OneDrive"]
                 .map(|name| format!(r"{profile}\{name}"))
                 .into(),
+            downloads: Some(format!(r"{profile}\Downloads")),
         }
     }
 }

@@ -10,6 +10,8 @@ use std::time::Duration;
 use phu_core::actions::{Actions, HelperEnd, KeyCopy, UninstallEnd, ValueCopy};
 use phu_core::elevated;
 use phu_core::error::{EngineError, ErrorCode};
+use phu_core::features::extensions::Browsers;
+use phu_core::features::startup::{StartupEntry, StartupFound, StartupPlace};
 use phu_core::matching::rules::PlaceKind;
 use phu_core::model::app::{App, AppId, AppSource, Extras, Location, RunState, Scope, Signature};
 use phu_core::model::size::Size;
@@ -72,6 +74,14 @@ pub struct FakePlatform {
     pub broken_apps: HashSet<String>,
     /// Places with things to clear.
     pub cleanup: Vec<CleanupPlace>,
+    /// Places with installers and plug-ins.
+    pub extension_places: Vec<CleanupPlace>,
+    /// The extensions of its browsers.
+    pub browsers: Browsers,
+    /// What starts by itself.
+    pub startup: Vec<StartupEntry>,
+    /// If the system says that it switched something and did not do it.
+    pub ignores_switches: bool,
     /// How many days ago something changed.
     pub days: HashMap<String, u64>,
     /// What was changed since the start.
@@ -93,6 +103,10 @@ pub struct Changes {
     pub installed: Vec<App>,
     /// Programs that were started later.
     pub started: Vec<String>,
+    /// Startup items that were switched, the last one at the end.
+    pub switched: Vec<(StartupPlace, bool)>,
+    /// Startup items that another program took away.
+    pub not_started: Vec<StartupPlace>,
 }
 
 /// A made-up app.
@@ -134,6 +148,11 @@ impl FakePlatform {
             let file = comparable(file, style);
             (file == place || is_inside(&file, &place, style)) && !is_gone(&changes, &file, style)
         })
+    }
+
+    /// Nothing is in it, and it has no sign of a folder.
+    fn is_file(&self, text: &str) -> bool {
+        self.files.iter().any(|file| file == text)
     }
 
     fn style(&self) -> Style {
@@ -318,7 +337,11 @@ impl Platform for FakePlatform {
             FileId {
                 drive: 1,
                 number: number.finish(),
-                form: Form::Folder,
+                form: if self.is_file(original) {
+                    Form::File
+                } else {
+                    Form::Folder
+                },
             }
         });
         Facts {
@@ -362,6 +385,30 @@ impl Platform for FakePlatform {
 
     fn cleanup_places(&self) -> Vec<CleanupPlace> {
         self.cleanup.clone()
+    }
+
+    fn extension_places(&self) -> Vec<CleanupPlace> {
+        self.extension_places.clone()
+    }
+
+    fn browser_extensions(&self) -> Browsers {
+        self.browsers.clone()
+    }
+
+    fn startup_items(&self) -> StartupFound {
+        let changes = self.changes();
+        let mut entries = self.startup.clone();
+        entries.retain(|entry| !changes.not_started.contains(&entry.place));
+        for entry in &mut entries {
+            let last = changes.switched.iter().rfind(|it| it.0 == entry.place);
+            if let Some((_, is_on)) = last {
+                entry.state = (*is_on).into();
+            }
+        }
+        StartupFound {
+            entries,
+            unreadable: Vec::new(),
+        }
     }
 
     fn age(&self, path: &Path) -> Option<Duration> {
@@ -483,6 +530,13 @@ impl Actions for FakePlatform {
         changes.uninstalled.insert(app.id.clone());
         changes.deleted.extend(self.uninstaller_removes.clone());
         Ok(UninstallEnd::Ended)
+    }
+
+    fn switch_startup(&self, place: &StartupPlace, is_on: bool) -> io::Result<()> {
+        if !self.ignores_switches {
+            self.changes().switched.push((place.clone(), is_on));
+        }
+        Ok(())
     }
 
     fn admin_folder(&self) -> Option<PathBuf> {

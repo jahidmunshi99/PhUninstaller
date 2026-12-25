@@ -1,0 +1,31 @@
+[
+  {
+    "type": "item",
+    "id": "00000000-0000-0000-0000-000000000001",
+    "name": "Tidal Chat",
+    "app": "Tidal Chat",
+    "command": "\"C:\\Program Files\\Tidal Chat\\chat.exe\" --quiet",
+    "source": "registry",
+    "scope": "allUsers",
+    "state": "on",
+    "isAtStart": true,
+    "isMissing": false,
+    "needsAdmin": true,
+    "fixed": null
+  },
+  {
+    "type": "item",
+    "id": "00000000-0000-0000-0000-000000000002",
+    "name": "Harbor Phone",
+    "app": null,
+    "command": null,
+    "source": "store",
+    "scope": "currentUser",
+    "state": "off",
+    "isAtStart": true,
+    "isMissing": false,
+    "needsAdmin": false,
+    "fixed": "store"
+  },
+  { "type": "summary", "unreadable": ["C:\\ProgramData\\Startup"] }
+]

@@ -18,6 +18,7 @@
     "allow-quarantine-purge",
     "allow-settings-get",
     "allow-settings-set",
+    "allow-startup-set",
     "allow-system-access",
     "allow-system-open"
   ]

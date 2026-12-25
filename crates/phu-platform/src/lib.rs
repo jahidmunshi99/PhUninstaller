@@ -1,6 +1,8 @@
 //! What differs between Windows, macOS and Linux. It reports what the system says and decides
 //! nothing. See `docs/07-PLATFORMS.md`.
 
+#[allow(dead_code, reason = "every system uses its own half")]
+mod browsers;
 mod changes;
 #[allow(dead_code, reason = "every system uses its own half")]
 mod cleanup;

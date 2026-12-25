@@ -5,6 +5,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use phu_core::error::{EngineError, ErrorCode};
+use phu_core::features::extensions::Browsers;
+use phu_core::features::startup::StartupFound;
 use phu_core::matching::rules::PlaceKind;
 use phu_core::model::app::{App, Extras, RunState, Signature};
 use phu_core::model::size::Size;
@@ -97,6 +99,18 @@ impl Platform for Other {
 
     fn cleanup_places(&self) -> Vec<CleanupPlace> {
         Vec::new()
+    }
+
+    fn extension_places(&self) -> Vec<CleanupPlace> {
+        Vec::new()
+    }
+
+    fn browser_extensions(&self) -> Browsers {
+        Browsers::default()
+    }
+
+    fn startup_items(&self) -> StartupFound {
+        StartupFound::default()
     }
 
     fn age(&self, _path: &Path) -> Option<Duration> {

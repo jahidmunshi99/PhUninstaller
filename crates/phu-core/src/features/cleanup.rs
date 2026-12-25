@@ -8,6 +8,7 @@ use crate::matching::names::{Names, plain};
 use crate::matching::rules::{Candidate, Confidence, Evidence, PlaceKind, claim};
 use crate::model::target::Target;
 use crate::platform::{CleanupPlace, FoundEntry, Platform, Reach};
+use crate::safety::paths::has_ending;
 use crate::safety::text::{Style, comparable, is_inside};
 
 /// So many single files are shown for one place. The rest waits for the next time.
@@ -95,7 +96,11 @@ pub fn find(
     Ok(found)
 }
 
-fn entries(platform: &dyn Platform, place: &CleanupPlace, found: &mut Found) -> Vec<FoundEntry> {
+pub(super) fn entries(
+    platform: &dyn Platform,
+    place: &CleanupPlace,
+    found: &mut Found,
+) -> Vec<FoundEntry> {
     let target = Target::File(place.folder.clone());
     let name = |fallback: String| place.name.clone().unwrap_or(fallback);
     if place.reach == Reach::Itself {
@@ -131,6 +136,14 @@ fn entries(platform: &dyn Platform, place: &CleanupPlace, found: &mut Found) -> 
             Target::File(path) => platform.age(path).is_some_and(|it| it > age),
             Target::RegistryKey(_) => false,
         });
+    }
+    if let Reach::Named {
+        endings,
+        only_files,
+    } = place.reach
+    {
+        entries
+            .retain(|entry| has_ending(&entry.name, endings) && !(only_files && entry.is_folder));
     }
     entries.truncate(MOST);
     entries

@@ -2,9 +2,11 @@
 
 pub mod apps;
 pub mod cleanup;
+pub mod extensions;
 pub mod finder;
 pub mod found;
 pub mod leftovers;
+pub mod startup;
 
 use serde::{Deserialize, Serialize};
 
@@ -65,8 +67,14 @@ pub const FEATURES: [Feature; 7] = [
         id: FeatureId::Cleanup,
         stage: Stage::Preview,
     },
-    planned(FeatureId::Startup),
-    planned(FeatureId::Extensions),
+    Feature {
+        id: FeatureId::Startup,
+        stage: Stage::Preview,
+    },
+    Feature {
+        id: FeatureId::Extensions,
+        stage: Stage::Preview,
+    },
     planned(FeatureId::Updates),
     Feature {
         id: FeatureId::History,

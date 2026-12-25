@@ -5,8 +5,8 @@
     { "id": "apps", "stage": "preview" },
     { "id": "leftovers", "stage": "preview" },
     { "id": "cleanup", "stage": "preview" },
-    { "id": "startup", "stage": "off" },
-    { "id": "extensions", "stage": "off" },
+    { "id": "startup", "stage": "preview" },
+    { "id": "extensions", "stage": "preview" },
     { "id": "updates", "stage": "off" },
     { "id": "history", "stage": "preview" }
   ]

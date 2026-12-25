@@ -16,6 +16,7 @@ fn main() {
         "quarantine_purge",
         "settings_get",
         "settings_set",
+        "startup_set",
         "system_access",
         "system_open",
     ]);

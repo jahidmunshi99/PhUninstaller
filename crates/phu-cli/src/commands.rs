@@ -72,6 +72,24 @@ enum Command {
         #[command(flatten)]
         choice: Choice,
     },
+    /// List old installers in Downloads, plug-ins, and the extensions of browsers. Without --take and
+    /// --yes nothing is removed
+    Extensions {
+        #[command(flatten)]
+        choice: Choice,
+    },
+    /// List what starts by itself, or switch one item. Nothing is deleted
+    Startup {
+        /// Write JSON
+        #[arg(long, conflicts_with_all = ["on", "off"])]
+        json: bool,
+        /// Switch the item with this whole name on
+        #[arg(long, value_name = "NAME", conflicts_with = "off")]
+        on: Option<String>,
+        /// Switch the item with this whole name off
+        #[arg(long, value_name = "NAME")]
+        off: Option<String>,
+    },
     /// List what was removed
     History {
         /// Write JSON
@@ -147,6 +165,18 @@ pub fn run(
         Command::Cleanup { choice } => {
             let feature = FeatureId::Cleanup;
             return find(removals, feature, false, choice, out, messages);
+        }
+        Command::Extensions { choice } => {
+            let feature = FeatureId::Extensions;
+            return find(removals, feature, false, choice, out, messages);
+        }
+        Command::Startup { json, on, off } => {
+            let wanted = match (on, off) {
+                (Some(name), _) => Some((name, true)),
+                (None, Some(name)) => Some((name, false)),
+                (None, None) => None,
+            };
+            return startup(&removals, *json, wanted, out, messages);
         }
         _ => {}
     }
@@ -301,7 +331,9 @@ pub fn run(
         Command::History { .. }
         | Command::Restore { .. }
         | Command::Leftovers { .. }
-        | Command::Cleanup { .. } => Ok(ExitCode::SUCCESS),
+        | Command::Cleanup { .. }
+        | Command::Extensions { .. }
+        | Command::Startup { .. } => Ok(ExitCode::SUCCESS),
     }
 }
 
@@ -369,6 +401,16 @@ fn find(
                     )?;
                 }
             }
+            Some("browser") => {
+                let text = |name: &str| row[name].as_str().unwrap_or("?");
+                writeln!(out, "{}  {}", text("browser"), text("profile"))?;
+                for it in row["extensions"].as_array().into_iter().flatten() {
+                    let name = it["name"].as_str().unwrap_or("?");
+                    let version = it["version"].as_str().unwrap_or("-");
+                    let end = if it["isOn"] == false { "  off" } else { "" };
+                    writeln!(out, "    {name}  {version}{end}")?;
+                }
+            }
             Some("bin") => {
                 let size = serde_json::from_value(row["size"].clone()).unwrap_or(Size::Unknown);
                 writeln!(out, "In the bin of the system: {}", size_text(size))?;
@@ -392,6 +434,73 @@ fn find(
         Ok(plan) => remove(removals, &plan, false, out, messages),
         Err(error) => {
             writeln!(messages, "phu: {:?}. {}", error.code, error.detail)?;
+            Ok(ExitCode::FAILURE)
+        }
+    }
+}
+
+/// Lists what starts by itself, or switches one item.
+fn startup(
+    removals: &Removals,
+    as_json: bool,
+    wanted: Option<(&String, bool)>,
+    out: &mut dyn Write,
+    messages: &mut dyn Write,
+) -> io::Result<ExitCode> {
+    let (result, rows) = collect(|job| removals.list_startup(job));
+    if let Err(error) = result {
+        writeln!(messages, "phu: {:?}. {}", error.code, error.detail)?;
+        return Ok(ExitCode::FAILURE);
+    }
+    if as_json {
+        writeln!(out, "{:#}", json!(rows))?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    for row in &rows {
+        for place in row["unreadable"].as_array().into_iter().flatten() {
+            let place = place.as_str().unwrap_or("?");
+            writeln!(messages, "phu: {place} could not be read")?;
+        }
+    }
+    let items: Vec<&Value> = rows.iter().filter(|row| row["type"] == "item").collect();
+    let Some((name, is_on)) = wanted else {
+        for item in &items {
+            let text = |name: &str| item[name].as_str().unwrap_or("-");
+            let missing = if item["isMissing"] == true {
+                "  (missing)"
+            } else {
+                ""
+            };
+            let state = text("state");
+            let (name, source, scope) = (text("name"), text("source"), text("scope"));
+            let command = text("command");
+            writeln!(
+                out,
+                "{state:<8}{name}  ({source}, {scope})  {command}{missing}"
+            )?;
+        }
+        writeln!(out, "{} items", items.len())?;
+        return Ok(ExitCode::SUCCESS);
+    };
+    let named: Vec<_> = items.iter().filter(|it| it["name"] == **name).collect();
+    let [item] = named[..] else {
+        writeln!(messages, "phu: {} items are called {name}", named.len())?;
+        return Ok(ExitCode::from(2));
+    };
+    let id: ItemId = serde_json::from_value(item["id"].clone())?;
+    let switched = match removals.switch_startup(&id, is_on) {
+        Ok(switched) => json!(switched),
+        Err(error) => {
+            writeln!(messages, "phu: {:?}. {}", error.code, error.detail)?;
+            return Ok(ExitCode::FAILURE);
+        }
+    };
+    let state = switched["state"].as_str().unwrap_or("unknown");
+    writeln!(out, "{state:<8}{name}")?;
+    match switched["left"].as_str() {
+        None => Ok(ExitCode::SUCCESS),
+        Some(why) => {
+            writeln!(messages, "phu: it was not switched ({why})")?;
             Ok(ExitCode::FAILURE)
         }
     }
@@ -481,6 +590,7 @@ fn show_history(
             (About::Leftovers, "") => "leftovers of several apps".into(),
             (About::Leftovers, name) => format!("leftovers of {name}"),
             (About::Cleanup, _) => "cleanup".into(),
+            (About::Extensions, _) => "installers and plug-ins".into(),
         };
         writeln!(out, "{}  {}  {title}", entry.id, entry.date)?;
         for item in &entry.items {
@@ -755,6 +865,44 @@ mod tests {
         assert!(out.contains(&format!("moved  {place}\n")));
         assert!(!computer.is_there(place) && computer.is_there(known));
         assert!(phu(&["history"]).1.contains("leftovers of Harbor Notes"));
+    }
+
+    #[test]
+    fn a_startup_item_is_switched_by_its_whole_name() {
+        use phu_core::features::startup::{StartupEntry, StartupPlace, StartupState};
+        use phu_core::model::target::Hive;
+        let folder = tempfile::tempdir().unwrap();
+        let entry = |hive, name: &str| StartupEntry {
+            place: StartupPlace::RunKey {
+                hive,
+                is_32_bit: false,
+                name: name.into(),
+            },
+            name: name.into(),
+            command: Some("notes.exe".into()),
+            program: None,
+            scope: Scope::CurrentUser,
+            state: StartupState::On,
+            is_at_start: true,
+            fixed: None,
+        };
+        let computer = Arc::new(FakePlatform {
+            startup: vec![
+                entry(Hive::CurrentUser, "Notes"),
+                entry(Hive::CurrentUser, "Twice"),
+                entry(Hive::AllUsers, "Twice"),
+            ],
+            ..platform()
+        });
+        let phu = |arguments: &[&str]| phu_at(&computer, folder.path(), arguments);
+        let line = "Notes  (registry, currentUser)  notes.exe";
+        assert!(phu(&["startup"]).1.starts_with(&format!("on      {line}")));
+        assert_eq!(phu(&["startup", "--off", "Notes"]).1, "off     Notes\n");
+        assert!(phu(&["startup"]).1.starts_with(&format!("off     {line}")));
+        assert_eq!(phu(&["startup", "--on", "Notes"]).0, ExitCode::SUCCESS);
+        for name in ["Twice", "notes"] {
+            assert_eq!(phu(&["startup", "--off", name]).0, ExitCode::from(2));
+        }
     }
 
     #[test]

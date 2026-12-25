@@ -1,5 +1,5 @@
 //! What the helper with administrator rights does. The list is short and fixed: move to the
-//! quarantine, put back from it, delete from it. The helper believes nothing that the request says
+//! quarantine, put back from it, delete from it, switch a startup item. The helper believes nothing that the request says
 //! about safety; it runs the rules again itself. See `docs/05-SAFETY-MODEL.md`.
 
 use std::collections::BTreeMap;
@@ -14,6 +14,7 @@ use uuid::Uuid;
 use crate::actions::{Actions, KeyCopy};
 use crate::execute::{Why, check_return};
 use crate::features::apps::Everything;
+use crate::features::startup::StartupPlace;
 use crate::journal::write_whole;
 use crate::matching::names::Names;
 use crate::model::target::{FileId, Hive, Target};
@@ -67,6 +68,17 @@ pub enum Operation {
     Purge {
         /// Their ids.
         items: Vec<Uuid>,
+    },
+    /// Switch a startup item for all users.
+    SwitchStartup {
+        /// Its id.
+        item: Uuid,
+        /// Where it is. The helper looks for it in the list of the system.
+        place: StartupPlace,
+        /// What it started when the user saw it.
+        command: Option<String>,
+        /// If it is switched on.
+        is_on: bool,
     },
 }
 
@@ -150,6 +162,12 @@ pub fn run(
             .into_iter()
             .map(|item| (item, helper.purge(item).err()))
             .collect(),
+        Operation::SwitchStartup {
+            item,
+            place,
+            command,
+            is_on,
+        } => [(item, helper.switch(&place, command.as_ref(), is_on).err())].into(),
     };
     // An empty folder says nothing and is only in the way.
     let _ = fs::remove_dir(&helper.shelf);
@@ -290,6 +308,27 @@ impl Helper<'_> {
         }
         let _ = fs::remove_dir_all(&folder);
         Ok(())
+    }
+
+    /// Switches only what the system itself lists, and only what needs these rights.
+    fn switch(
+        &self,
+        place: &StartupPlace,
+        command: Option<&String>,
+        is_on: bool,
+    ) -> Result<(), Why> {
+        let entries = self.platform.startup_items().entries;
+        let entry = entries
+            .into_iter()
+            .find(|entry| entry.place == *place)
+            .ok_or(Why::Gone)?;
+        if entry.fixed.is_some() || !place.needs_admin() {
+            return Err(Why::Protected);
+        }
+        if entry.command.as_ref() != command {
+            return Err(Why::Changed);
+        }
+        self.actions.switch_startup(place, is_on).map_err(Why::from)
     }
 
     /// The only place in PhUninstaller that deletes files for good. It can only reach the

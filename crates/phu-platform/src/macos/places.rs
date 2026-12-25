@@ -3,8 +3,10 @@
 use phu_core::matching::rules::PlaceKind;
 use phu_core::model::target::Target;
 use phu_core::platform::{LeftoverPlace, Surroundings};
-use phu_core::safety::paths::Protection;
+use phu_core::safety::paths::{Exception, Protection};
 use phu_core::safety::text::Style;
+
+use crate::cleanup::{PLUG_INS, installers_in};
 
 /// The receipts of installer packages. The one exception, see the safety model.
 const RECEIPTS: &str = "/private/var/db/receipts";
@@ -125,6 +127,10 @@ pub fn surroundings(home: &str, own: Vec<String>) -> Surroundings {
         .filter(|path| path != RECEIPTS)
         .collect();
     folders.extend(["/Applications".into(), "/Applications/Utilities".into()]);
+    // The places for plug-ins stay, like all other places.
+    for (_, path, _) in PLUG_INS {
+        folders.extend([format!("/Library/{path}"), format!("{library}/{path}")]);
+    }
     folders.extend([home.into(), format!("{home}/Applications")]);
 
     let mut trees: Vec<String> = [
@@ -161,7 +167,13 @@ pub fn surroundings(home: &str, own: Vec<String>) -> Surroundings {
             style: Style::Unix,
             folders,
             trees,
-            exceptions: vec![RECEIPTS.into()],
+            exceptions: vec![
+                Exception {
+                    folder: RECEIPTS.into(),
+                    endings: &[],
+                },
+                installers_in(&format!("{home}/Downloads")),
+            ],
             profiles: "/Users".into(),
             home: home.into(),
             own,

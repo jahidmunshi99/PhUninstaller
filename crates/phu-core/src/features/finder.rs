@@ -7,6 +7,7 @@ use std::time::Instant;
 use serde::Serialize;
 
 use super::FeatureId;
+use super::extensions::{self, BrowserProfile};
 use super::found::{Found, Group, GroupKind, KeptFound};
 use super::{cleanup, leftovers};
 use crate::error::{EngineError, ErrorCode};
@@ -36,6 +37,8 @@ pub enum FoundRow {
         /// Places that could not be read, as text.
         unreadable: Vec<String>,
     },
+    /// The extensions of one profile of a browser.
+    Browser(BrowserProfile),
     /// The size of the bin of the system.
     Bin {
         /// Its size.
@@ -102,12 +105,20 @@ impl Finder {
         for group in &found.groups {
             send(job, &FoundRow::Group(group.clone()));
         }
+        let mut unreadable = found.unreadable.clone();
+        if about == About::Extensions {
+            let browsers = self.platform.browser_extensions();
+            unreadable.extend(browsers.unreadable);
+            for profile in browsers.profiles {
+                send(job, &FoundRow::Browser(profile));
+            }
+        }
         send(
             job,
             &FoundRow::Summary {
                 open_apps: found.open_apps.clone(),
                 is_certain: found.is_certain,
-                unreadable: found.unreadable.clone(),
+                unreadable,
             },
         );
         for item in found.items() {
@@ -138,6 +149,9 @@ impl Finder {
     ) -> Result<Found, EngineError> {
         if about == About::Cleanup {
             return cleanup::find(self.platform.as_ref(), all, checked);
+        }
+        if about == About::Extensions {
+            return extensions::find(self.platform.as_ref(), all, checked);
         }
         let removed: Vec<_> = self
             .journals
@@ -239,6 +253,7 @@ fn about(feature: FeatureId) -> Result<About, EngineError> {
     match feature {
         FeatureId::Leftovers => Ok(About::Leftovers),
         FeatureId::Cleanup => Ok(About::Cleanup),
+        FeatureId::Extensions => Ok(About::Extensions),
         _ => Err(EngineError::new(
             ErrorCode::FeatureUnavailable,
             format!("{feature:?} finds nothing"),
@@ -256,6 +271,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+    use crate::features::extensions::{Browser, BrowserExtension};
     use crate::features::found::Category;
     use crate::matching::rules::Evidence;
     use crate::plan::ItemKind;
@@ -332,6 +348,33 @@ mod tests {
                     false
                 )]
             ),
+            group(
+                GroupKind::Cleanup {
+                    category: Category::Installers
+                },
+                vec![item(
+                    "Maple Setup.exe",
+                    r"C:\Users\Sam\Downloads\Maple Setup.exe",
+                    Evidence::AddOn(Category::Installers),
+                    false
+                )]
+            ),
+            FoundRow::Browser(BrowserProfile {
+                browser: Browser::Firefox,
+                profile: name("Work"),
+                extensions: vec![
+                    BrowserExtension {
+                        name: name("Maple Tabs"),
+                        version: Some(name("2.1")),
+                        is_on: Some(false),
+                    },
+                    BrowserExtension {
+                        name: name("Harbor Notes"),
+                        version: None,
+                        is_on: None,
+                    },
+                ],
+            }),
             FoundRow::Summary {
                 open_apps: vec![name("Tidal Chat")],
                 is_certain: false,

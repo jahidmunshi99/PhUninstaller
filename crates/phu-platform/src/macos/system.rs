@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use phu_core::error::{EngineError, ErrorCode};
+use phu_core::features::extensions::Browsers;
+use phu_core::features::startup::{StartupFound, StartupPlace};
 use phu_core::matching::rules::PlaceKind;
 use phu_core::measure::measure;
 use phu_core::model::app::{App, Extras, RunState, Scope, Signature};
@@ -19,9 +21,9 @@ use phu_core::platform::{
 };
 use phu_core::safety::paths::Facts;
 
-use super::{answers, bundle, places};
+use super::{answers, bundle, launchd, places};
 use crate::process::{Output, run};
-use crate::{cleanup, own_folders, running, tree};
+use crate::{browsers, cleanup, own_folders, running, tree};
 
 /// Finds apps and panes of the settings on all drives that are connected.
 const APPS_QUERY: &str = "kMDItemContentType == 'com.apple.application-bundle' || kMDItemContentType == 'com.apple.systempreference.prefpane'";
@@ -229,6 +231,39 @@ impl Platform for Macos {
             .unwrap_or_default()
     }
 
+    fn extension_places(&self) -> Vec<CleanupPlace> {
+        self.home
+            .as_deref()
+            .map(cleanup::extensions_of_mac)
+            .unwrap_or_default()
+    }
+
+    fn browser_extensions(&self) -> Browsers {
+        self.home
+            .as_deref()
+            .map(browsers::of_mac)
+            .unwrap_or_default()
+    }
+
+    fn startup_items(&self) -> StartupFound {
+        let of_user = switches(&user_domain());
+        let of_system = switches("system");
+        let mut found = StartupFound::default();
+        if let Some(home) = &self.home {
+            let folder = home.join("Library/LaunchAgents");
+            let scope = Scope::CurrentUser;
+            launchd::items_in(&folder, scope, false, of_user.as_ref(), &mut found);
+        }
+        for (folder, is_daemon, known) in [
+            ("/Library/LaunchAgents", false, of_user.as_ref()),
+            ("/Library/LaunchDaemons", true, of_system.as_ref()),
+        ] {
+            let folder = Path::new(folder);
+            launchd::items_in(folder, Scope::AllUsers, is_daemon, known, &mut found);
+        }
+        found
+    }
+
     fn age(&self, path: &Path) -> Option<Duration> {
         tree::age(path)
     }
@@ -266,8 +301,53 @@ impl Platform for Macos {
             SettingsPage::FullDiskAccess => {
                 "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles"
             }
+            SettingsPage::Startup => {
+                "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"
+            }
         };
         open(&[OsStr::new(address)])
+    }
+}
+
+/// The part of `launchd` that belongs to the user who is signed in.
+fn user_domain() -> String {
+    format!("gui/{}", rustix::process::getuid().as_raw())
+}
+
+/// Asks `launchd` what was switched. `None` if it does not say.
+fn switches(domain: &str) -> Option<launchd::Switches> {
+    let answer = run("/bin/launchctl", ["print-disabled", domain], LIMIT)
+        .inspect_err(|error| tracing::warn!(%error, "launchd did not answer"))
+        .ok()?;
+    let known = launchd::switches(&answer.stdout);
+    if known.is_none() {
+        tracing::warn!(domain, answer.stderr, "launchd did not list its switches");
+    }
+    known
+}
+
+/// Switches an agent for this user, or a daemon for the computer. A program that is running goes
+/// on until its user signs out or the computer starts again.
+///
+/// # Errors
+///
+/// `Unsupported` for an item of another system, and the error of `launchctl`.
+pub fn switch_startup(place: &StartupPlace, is_on: bool) -> io::Result<()> {
+    let (domain, label) = match place {
+        StartupPlace::Agent { label, .. } => (user_domain(), label),
+        StartupPlace::Daemon { label, .. } => ("system".into(), label),
+        _ => return Err(io::ErrorKind::Unsupported.into()),
+    };
+    let word = if is_on { "enable" } else { "disable" };
+    let answer = run(
+        "/bin/launchctl",
+        [word, &format!("{domain}/{label}")],
+        LIMIT,
+    )?;
+    if answer.status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other(answer.stderr))
     }
 }
 

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use phu_core::actions::{Actions, HelperEnd, KeyCopy, UninstallEnd};
 use phu_core::error::{EngineError, ErrorCode};
+use phu_core::features::startup::StartupPlace;
 use phu_core::model::app::App;
 use phu_core::model::target::{FileId, RegistryKey};
 
@@ -78,6 +79,13 @@ impl Actions for Changes {
             Err(io::Error::from(io::ErrorKind::Unsupported))
         };
         result.map_err(|error| EngineError::new(ErrorCode::UninstallerFailed, error.to_string()))
+    }
+
+    fn switch_startup(&self, place: &StartupPlace, is_on: bool) -> io::Result<()> {
+        #[cfg(windows)]
+        return crate::windows::startup::switch(place, is_on);
+        #[cfg(not(windows))]
+        crate::macos::system::switch_startup(place, is_on)
     }
 
     fn admin_folder(&self) -> Option<PathBuf> {
@@ -235,6 +243,10 @@ impl Actions for Changes {
         _is_gone: &dyn Fn() -> bool,
     ) -> Result<UninstallEnd, EngineError> {
         Err(EngineError::new(ErrorCode::UninstallerFailed, ALLOW))
+    }
+
+    fn switch_startup(&self, _place: &StartupPlace, _is_on: bool) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
     }
 
     fn admin_folder(&self) -> Option<PathBuf> {

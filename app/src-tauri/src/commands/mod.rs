@@ -7,4 +7,5 @@ pub mod jobs;
 pub mod plans;
 pub mod removals;
 pub mod settings;
+pub mod startup;
 pub mod system;

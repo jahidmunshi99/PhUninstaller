@@ -4,10 +4,11 @@
 //! Whatever is in doubt stays where it is, with a reason. Nothing is deleted instead of moved.
 
 mod history;
+mod startup;
 
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -24,6 +25,7 @@ use crate::elevated::{self, Operation, Request, Wanted, read_answer};
 use crate::error::{EngineError, ErrorCode};
 use crate::features::finder::Finder;
 use crate::features::leftovers::RemovedApp;
+use crate::features::startup::StartupEntry;
 use crate::jobs::JobContext;
 use crate::journal::{Intent, Journal, Journals, Line, Method, write_whole};
 use crate::model::app::{App, RunState};
@@ -144,6 +146,8 @@ pub struct Removals {
     plans: Arc<Plans>,
     journals: Journals,
     finder: Arc<Finder>,
+    /// The newest list of what starts by itself.
+    startup: Mutex<Vec<(ItemId, StartupEntry)>>,
     /// The folder with the copies of registry keys and the requests for the helper.
     data: PathBuf,
     wait: Duration,
@@ -165,6 +169,7 @@ impl Removals {
             plans,
             journals,
             finder: Arc::new(finder),
+            startup: Mutex::default(),
             data: data.into(),
             wait: LOOK_AGAIN,
         }

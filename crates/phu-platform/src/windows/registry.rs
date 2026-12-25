@@ -178,7 +178,7 @@ fn read(name: String, key: &RegKey) -> Entry {
 }
 
 /// Replaces `%ProgramFiles%` and the like. An unknown name stays as it is.
-fn expand(text: &str) -> String {
+pub fn expand(text: &str) -> String {
     let mut parts = text.split('%');
     let mut result = parts.next().unwrap_or_default().to_owned();
     let mut rest: Vec<&str> = parts.collect();

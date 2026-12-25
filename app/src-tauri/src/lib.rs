@@ -128,6 +128,7 @@ fn with_commands<R: tauri::Runtime>(
             commands::removals::quarantine_purge,
             commands::settings::settings_get,
             commands::settings::settings_set,
+            commands::startup::startup_set,
             commands::system::system_access,
             commands::system::system_open,
         ])

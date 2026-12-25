@@ -99,6 +99,8 @@ pub enum Evidence {
     NoOwner,
     /// It is made again when it is needed.
     Cleanup(Category),
+    /// It is an installer or a plug-in, and only the user knows if it is still needed.
+    AddOn(Category),
 }
 
 impl Evidence {
@@ -119,7 +121,7 @@ impl Evidence {
             | Self::MissingProgram(_)
             | Self::UnusedIdentifier(_) => Confidence::Likely,
             // These say nothing about an owner.
-            Self::NoOwner | Self::Cleanup(_) => Confidence::Weak,
+            Self::NoOwner | Self::Cleanup(_) | Self::AddOn(_) => Confidence::Weak,
             Self::ProgramName(_) | Self::ContainsName | Self::ShortName => Confidence::Weak,
         }
     }
