@@ -50,17 +50,18 @@ if [ "$RUNNER_OS" = Windows ]; then
   "$programs/Google/Chrome/Application/chrome.exe" --version || true
 
   # Both uninstallers copy themselves, start the copy and end at once.
+  # The slash is added in PowerShell, because Git Bash would make a path of it.
   silent() {
     WANTED="$1" SILENT="$2" pwsh -NoProfile -Command '
       $places = "HKLM:/SOFTWARE/Microsoft/Windows/CurrentVersion/Uninstall/*",
         "HKLM:/SOFTWARE/WOW6432Node/Microsoft/Windows/CurrentVersion/Uninstall/*"
       $keys = @(Get-ItemProperty $places | Where-Object DisplayName -like $env:WANTED)
       if ($keys.Count -ne 1) { throw "Not one entry for $env:WANTED" }
-      $text = "$($keys[0].UninstallString) $env:SILENT"
+      $text = "$($keys[0].UninstallString) /$env:SILENT"
       Set-ItemProperty $keys[0].PSPath UninstallString $text
       $keys[0].DisplayName' | tr -d '\r'
   }
-  for app in 'Mozilla Firefox*|/S' 'R for Windows*|/VERYSILENT /NORESTART'; do
+  for app in 'Mozilla Firefox*|S' 'R for Windows*|VERYSILENT'; do
     name="$(silent "${app%%|*}" "${app#*|}")"
     echo "== $name: its own uninstaller, then the leftovers"
     "$phu" remove "$name" --yes
