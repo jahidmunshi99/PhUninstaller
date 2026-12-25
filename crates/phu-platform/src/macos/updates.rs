@@ -52,21 +52,32 @@ pub fn look(apps: &[App], world: &World) -> UpdatesFound {
             }
         }
     }
-    let known = ask_feeds(&others, world);
+    let mut known = ask_feeds(&others, world);
+    // Most feeds name no page, but Homebrew may know it.
     let rest: Vec<_> = others
         .into_iter()
-        .filter(|app| !known.iter().any(|it| it.app == app.id))
+        .filter(|app| {
+            let own = known.iter().find(|it| it.app == app.id);
+            own.is_none_or(|it| it.is_newer && it.page.is_none())
+        })
         .collect();
-    found.checked.extend(known);
     if !rest.is_empty() && !(world.is_cancelled)() {
         match (world.fetch)(CASKS).and_then(|list| in_casks(&rest, &list)) {
-            Ok(checked) => found.checked.extend(checked),
+            Ok(checked) => {
+                for it in checked {
+                    match known.iter_mut().find(|own| own.app == it.app) {
+                        Some(own) => own.page = it.page,
+                        None => known.push(it),
+                    }
+                }
+            }
             Err(error) => {
                 tracing::warn!(%error, "Homebrew did not answer");
                 found.failed.push(UpdateSource::Homebrew);
             }
         }
     }
+    found.checked.extend(known);
     found
 }
 
@@ -377,9 +388,12 @@ mod tests {
         }
         let feed = r#"<rss><channel><item><sparkle:version>120</sparkle:version>
             <sparkle:shortVersionString>1.2</sparkle:shortVersionString></item></channel></rss>"#;
-        let list = r#"[{"token":"b","version":"1.0","artifacts":[{"app":["B.app"]}]}]"#;
+        let list = r#"[{"token":"b","version":"1.0","artifacts":[{"app":["B.app"]}]},
+            {"token":"a","version":"9","homepage":"https://example.com","artifacts":[{"app":["A.app"]}]}]"#;
         let found = check(&apps, &[("https://example.com/A", feed), (CASKS, list)]);
         assert_eq!(text(&found, &apps), ["A > 1.2 OwnFeed", "B = 1.0 Homebrew"]);
+        let own = found.checked.iter().find(|it| it.app == apps[0].id);
+        assert_eq!(own.unwrap().page.as_deref(), Some("https://example.com"));
     }
 
     #[test]
@@ -454,12 +468,12 @@ mod tests {
                 "1.0",
             ),
             app(folder.path(), "Docker", "com.docker.docker", "1.0"),
-            from_store("Pages", "com.apple.iWork.Pages"),
+            from_store("Telegram", "ru.keepcoder.Telegram"),
             from_store("Xcode", "com.apple.dt.Xcode"),
         ];
         let world = World {
             fetch: &crate::web::fetch,
-            system: "26.0",
+            system: "99",
             country: "us",
             is_cancelled: &|| false,
         };

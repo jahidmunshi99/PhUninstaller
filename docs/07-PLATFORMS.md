@@ -125,7 +125,7 @@ Asked in this order, and the first that knows the app decides:
 
 1. `SUFeedURL` in `Info.plist`: the feed of Sparkle, which many apps use for their own updates. `sparkle:version` is compared with `CFBundleVersion`. Versions for a newer macOS and test channels are left out.
 2. App Store, for apps with a receipt: `itunes.apple.com/lookup` in the country of the system.
-3. Homebrew's list of apps (`cask.json`). An app must have the same bundle name as exactly one entry, and ids that the entry names must not contradict it. Entries with versions that cannot be compared are left out.
+3. Homebrew's list of apps (`cask.json`). An app must have the same bundle name as exactly one entry, and ids that the entry names must not contradict it. Entries with versions that cannot be compared are left out. If a feed names no page, the one from here is used.
 
 ### Plug-ins
 
