@@ -250,6 +250,7 @@ function ItemRow({ item, isTicked, onChange }) {
           {reasonText(t, item.reason)}
           {item.sharedWith.length > 0 &&
             ` · ${t('review.sharedWith', { apps: item.sharedWith.join(', ') })}`}
+          {item.holdsData && ` · ${t('review.holdsData')}`}
           {item.needsAdmin && ` · ${t('review.admin')}`}
         </p>
       </div>

@@ -130,7 +130,12 @@ export function sampleData(platform) {
  * @returns {import('../src/features/review/ReviewScreen.jsx').PlanView} Its plan.
  */
 function windowsPlan(appName) {
-  const base = { kind: /** @type {const} */ ('file'), needsAdmin: false, sharedWith: [] };
+  const base = {
+    kind: /** @type {const} */ ('file'),
+    needsAdmin: false,
+    sharedWith: [],
+    holdsData: false,
+  };
   return {
     id: 'plan',
     appId: 'app',
@@ -224,6 +229,7 @@ function macosPlan(appName) {
     kind: /** @type {const} */ ('file'),
     needsAdmin: false,
     sharedWith: [],
+    holdsData: false,
     confidence: /** @type {const} */ ('exact'),
     isTicked: true,
   };
@@ -321,6 +327,7 @@ function foundList(groups, more) {
           reason,
           confidence: 'exact',
           sharedWith: [],
+          holdsData: false,
           isTicked: false,
           needsAdmin,
         };

@@ -104,6 +104,8 @@ pub struct Item {
     pub confidence: Confidence,
     /// Other apps with equally good evidence.
     pub shared_with: Vec<String>,
+    /// If things that the user made may be in it, such as a database. Then it is not ticked.
+    pub holds_data: bool,
     /// If the plan suggests to remove it.
     pub is_ticked: bool,
     /// If removing it needs administrator rights.

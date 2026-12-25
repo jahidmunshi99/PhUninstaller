@@ -286,6 +286,7 @@ mod tests {
             confidence: reason.confidence(),
             reason,
             shared_with: Vec::new(),
+            holds_data: false,
             is_ticked: false,
             needs_admin,
             target: Target::File(place.into()),

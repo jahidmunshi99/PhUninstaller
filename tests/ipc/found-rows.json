@@ -17,6 +17,7 @@
         },
         "confidence": "exact",
         "sharedWith": [],
+        "holdsData": false,
         "isTicked": false,
         "needsAdmin": true
       }
@@ -48,6 +49,7 @@
         },
         "confidence": "likely",
         "sharedWith": [],
+        "holdsData": false,
         "isTicked": false,
         "needsAdmin": false
       }
@@ -77,6 +79,7 @@
         },
         "confidence": "weak",
         "sharedWith": [],
+        "holdsData": false,
         "isTicked": false,
         "needsAdmin": true
       }
@@ -100,6 +103,7 @@
         },
         "confidence": "weak",
         "sharedWith": [],
+        "holdsData": false,
         "isTicked": false,
         "needsAdmin": false
       }
@@ -123,6 +127,7 @@
         },
         "confidence": "weak",
         "sharedWith": [],
+        "holdsData": false,
         "isTicked": false,
         "needsAdmin": false
       }

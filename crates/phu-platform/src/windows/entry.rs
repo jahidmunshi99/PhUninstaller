@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use phu_core::model::app::{App, AppId, AppSource, Location, Scope};
+use phu_core::safety::text::{Style, comparable, is_inside};
 use time::{Date, Month};
 
 use super::shared::SharedFolders;
@@ -83,11 +84,21 @@ pub fn to_app(
         let from_icon = icon.as_deref().map(|text| split_icon(text).0);
         // MSI entries name msiexec, which is in the folder of Windows and so never usable.
         let from_uninstaller = uninstall.as_deref().and_then(program_of);
-        [from_icon, from_uninstaller]
+        let mut folders = [from_icon, from_uninstaller]
             .into_iter()
             .flatten()
             .filter_map(|file| Some(file.rsplit_once('\\')?.0.to_owned()))
-            .find(is_usable)
+            .filter(is_usable);
+        let first = folders.next()?;
+        // An icon is often in a folder such as `images` inside the folder of the app.
+        let outer = folders.find(|it| {
+            is_inside(
+                &comparable(&first, Style::Windows),
+                &comparable(it, Style::Windows),
+                Style::Windows,
+            )
+        });
+        Some(outer.unwrap_or(first))
     });
     let app = App {
         id: AppId::new(source, scope, &entry.key),
@@ -210,6 +221,22 @@ mod tests {
     fn folder(entry: Entry) -> Option<(String, bool)> {
         let location = read(entry).unwrap().location?;
         Some((location.path.to_str().unwrap().into(), location.is_recorded))
+    }
+
+    #[test]
+    fn an_icon_in_an_inner_folder_does_not_hide_the_folder_of_the_app() {
+        let with_icon = |icon: &str| {
+            folder(Entry {
+                icon: Some(icon.into()),
+                ..entry()
+            })
+        };
+        let app = || Some((r"C:\Program Files\Example".to_owned(), false));
+        assert_eq!(with_icon(r"C:\Program Files\Example\images\app.ico"), app());
+        assert_eq!(
+            with_icon(r"D:\Example\app.exe,0"),
+            Some((r"D:\Example".into(), false))
+        );
     }
 
     #[test]

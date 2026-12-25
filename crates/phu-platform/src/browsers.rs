@@ -1,6 +1,7 @@
 //! Reads which extensions the browsers have. Nothing here is changed: a browser protects its own
 //! records, and only it can remove an extension cleanly.
 
+use std::collections::HashSet;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -10,6 +11,8 @@ use serde_json::Value;
 
 /// The records of a browser are not larger.
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
+/// The start page of Firefox.
+const FIREFOX_NEW_TAB: &str = "newtab@mozilla.org";
 
 /// The browsers of Windows.
 pub fn of_windows(local: &Path, roaming: &Path) -> Browsers {
@@ -94,12 +97,13 @@ fn chromium(browser: Browser, user_data: &Path, found: &mut Browsers) {
         if !folder.join("Preferences").is_file() {
             continue;
         }
+        let own = own_extensions(&folder);
         let place = folder.join("Extensions");
         let mut extensions = Vec::new();
         for id in folders(&place, found) {
             // Chrome also keeps a folder for unpacking here.
             let is_id = id.len() == 32 && id.bytes().all(|it| (b'a'..=b'p').contains(&it));
-            if !is_id {
+            if !is_id || own.contains(&id) {
                 continue;
             }
             let versions = folders(&place.join(&id), found);
@@ -112,6 +116,24 @@ fn chromium(browser: Browser, user_data: &Path, found: &mut Browsers) {
         let profile = shown.as_str().map_or(profile, str::to_owned);
         add(browser, profile, extensions, found);
     }
+}
+
+/// The extensions that the browser brought itself and does not show, such as the one for payments
+/// in the Chrome Web Store. If the records cannot be read, nothing is left out.
+/// <https://chromium.googlesource.com/chromium/src/+/main/extensions/common/mojom/manifest.mojom>
+fn own_extensions(profile: &Path) -> HashSet<String> {
+    let (component, external_component) = (5, 10);
+    let mut own = HashSet::new();
+    for file in ["Preferences", "Secure Preferences"] {
+        let records = json(&profile.join(file)).unwrap_or_default();
+        let settings = records["extensions"]["settings"].as_object();
+        let ids = settings.into_iter().flatten().filter(|(_, it)| {
+            let location = it["location"].as_i64();
+            location == Some(component) || location == Some(external_component)
+        });
+        own.extend(ids.map(|(id, _)| id.clone()));
+    }
+    own
 }
 
 /// `10.2.0_1` is newer than `9.9.9_0`.
@@ -180,7 +202,8 @@ fn firefox(profiles: &Path, found: &mut Browsers) {
             // Everything else came with Firefox, or is a theme or a dictionary.
             .filter(|it| it["type"] == "extension" && it["location"] == "app-profile")
             .filter_map(|it| {
-                let id = it["id"].as_str()?;
+                // Firefox updates its own start page like an extension of the user.
+                let id = it["id"].as_str().filter(|id| *id != FIREFOX_NEW_TAB)?;
                 Some(BrowserExtension {
                     name: it["defaultLocale"]["name"]
                         .as_str()
@@ -237,6 +260,19 @@ mod tests {
             r#"{"profile":{"info_cache":{"Profile 1":{"name":"Work"}}}}"#,
         );
         write(&root, "Profile 1/Preferences", "{}");
+        let own = "d".repeat(32);
+        write(
+            &root,
+            "Profile 1/Secure Preferences",
+            &format!(
+                r#"{{"extensions":{{"settings":{{"{own}":{{"location":10}},"{first}":{{"location":1}}}}}}}}"#
+            ),
+        );
+        write(
+            &root,
+            &format!("Profile 1/Extensions/{own}/1_0/manifest.json"),
+            r#"{"name":"Store Payments","version":"1"}"#,
+        );
         for (version, name) in [("9.9.0_0", "Old name"), ("10.0.0_0", "__MSG_AppName__")] {
             write(
                 &root,
@@ -294,6 +330,7 @@ mod tests {
             "Mozilla/Firefox/Profiles/x1.default-release/extensions.json",
             r#"{"addons":[
                 {"id":"a@example","type":"extension","location":"app-profile","version":"2","active":false,"defaultLocale":{"name":"Maple"}},
+                {"id":"newtab@mozilla.org","type":"extension","location":"app-profile"},
                 {"id":"b@example","type":"theme","location":"app-profile"},
                 {"id":"c@example","type":"extension","location":"app-builtin"}
             ]}"#,

@@ -7,6 +7,7 @@ system windows                          or: system mac
 app Name | publisher | folder | identifier
 user app Name | …                       installed only for the user
 hidden app Name | …                     an app of the system
+hidden app Name | … | id | store        a hidden package of the Store
 link C:\folder => D:\place              the folder is a link
 starts C:\a.lnk => C:\b.exe             what a shortcut starts
 app elsewhere Name | …                  an app outside the places of the list
@@ -17,6 +18,7 @@ leftovers                               the leftovers of all apps; "leftovers ex
 remove Name                             the app whose plan is made; "remove 2 Name" for the second
 <path> => tick                          exact, and ticked
 <path> => shared Name                   listed, names the other app, not ticked
+<path> => data                          exact, but it may hold data of the user, not ticked
 <path> => likely | weak                 listed, not ticked
 <path> => none                          not listed
 <path> => missed                        belongs to the app, but the rules do not find it

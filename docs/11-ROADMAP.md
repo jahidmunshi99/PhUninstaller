@@ -41,7 +41,7 @@ Approved by the owner on 2026-12-24.
 
 - [x] APP-01 to APP-05, SET-03, `phu list`, `phu info` are built
 - [x] CI listed the apps of its Windows and macOS machines
-- [ ] The list was compared on two real computers. The owner approved Phase 3 without reporting this comparison, so it stays open
+- [ ] The list was compared on two real computers. One is done, with Windows 11, see the [report](test-reports/2026-12-25-windows-read-only.md). A Mac is open
 
 **Ends when:** the list is compared with Windows Settings and the Applications folder on at least two real computers, and every difference is explained.
 
@@ -74,7 +74,7 @@ Started on 2026-12-25. The owner had no Windows computer at hand and asked to go
 - [x] LEF-01, LEF-02, SET-04, CLN-01 to CLN-04, `phu leftovers`, `phu cleanup`
 - [x] The questions of the safety review are answered in [05](05-SAFETY-MODEL.md)
 - [ ] The owner has seen the Leftovers and Cleanup screens
-- [ ] The hand tests, and the comparison on two real computers
+- [ ] The hand tests, and the comparison on two real computers. On the first one, with Windows 11, no folder of an installed app was listed outside Expert mode
 
 **Ends when:** on two real computers no folder of an installed app is listed.
 

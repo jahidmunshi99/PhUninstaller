@@ -149,6 +149,8 @@ fn app(text: &str, scope: Scope, is_mac: bool) -> App {
     };
     let source = if is_mac {
         AppSource::MacBundle
+    } else if field(4).is_some_and(|it| it == "store") {
+        AppSource::WindowsStore
     } else if field(3).is_some_and(|id| id.starts_with('{')) {
         AppSource::WindowsMsi
     } else {
@@ -174,6 +176,10 @@ fn app(text: &str, scope: Scope, is_mac: bool) -> App {
 }
 
 fn verdict(item: &Item) -> String {
+    if item.holds_data {
+        assert!(!item.is_ticked, "{}", item.place);
+        return "data".into();
+    }
     match (item.is_ticked, item.shared_with.first(), item.confidence) {
         (true, _, _) => "tick".into(),
         (_, Some(other), _) => format!("shared {other}"),

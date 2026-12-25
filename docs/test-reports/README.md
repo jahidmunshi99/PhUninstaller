@@ -1,6 +1,6 @@
 # Test reports
 
-One file for each version, `<version>.md`, for tests that a person did by hand. The cases are in [09](../09-TESTING.md#hand-tests-in-a-virtual-machine). There is no report yet.
+One file for each version, `<version>.md`, for tests that a person did by hand. The cases are in [09](../09-TESTING.md#hand-tests-in-a-virtual-machine). There is no report of a version yet. A test that only read is in [2026-12-25-windows-read-only.md](2026-12-25-windows-read-only.md).
 
 Copy the part below. Write only what was really done. A case that was not tried stays in the list as "not tried".
 

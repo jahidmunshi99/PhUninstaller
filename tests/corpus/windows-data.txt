@@ -1,0 +1,31 @@
+# Data of the user inside the folder of a program, and packages for the menu of the Explorer.
+system windows
+app Maple Database 18 | Maple Group | C:\Program Files\MapleDB\18 | Maple Database 18
+app Tidal Chat | Tidal | C:\Users\Sam\AppData\Roaming\Tidal Chat | Tidal Chat
+app Harbor Server | Harbor | D:\Apps\Harbor Server | Harbor Server
+app Lantern Zip | Lantern | C:\Program Files\Lantern Zip | Lantern Zip
+hidden app LanternZip.ShellExtension | Lantern | C:\Program Files\Lantern Zip\menu | LanternZip.ShellExtension_abc | store
+app Cedar Zip | Cedar | C:\Program Files\Cedar Zip | Cedar Zip
+hidden app Cedar Zip Tools | Cedar | C:\Program Files\Cedar Zip | Cedar Zip Tools
+
+remove Maple Database 18
+C:\Program Files\MapleDB\18 => data
+C:\Program Files\MapleDB\18\data\PG_VERSION => none
+HKLM\SOFTWARE\Maple Database 18 => tick
+
+remove Tidal Chat
+C:\Users\Sam\AppData\Roaming\Tidal Chat => data
+C:\Users\Sam\AppData\Roaming\Tidal Chat\tdata => none
+
+remove Harbor Server
+D:\Apps\Harbor Server => data
+D:\Apps\Harbor Server\htdocs => none
+
+# The package has no folder of its own, so it is no other app.
+remove Lantern Zip
+C:\Program Files\Lantern Zip => tick
+C:\Users\Sam\AppData\Roaming\Lantern Zip => tick
+
+# A hidden program that is not from the Store is another app, and the folder contains it.
+remove Cedar Zip
+C:\Program Files\Cedar Zip => none

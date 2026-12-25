@@ -219,6 +219,7 @@
     "refused_one": "{{count}} item that fits by its name is not offered, because the safety rules protect its place.",
     "refused_other": "{{count}} items that fit by their name are not offered, because the safety rules protect their place.",
     "sharedWith": "Also used by {{apps}}",
+    "holdsData": "May hold data that you made, such as a database or messages",
     "move": "Move items",
     "move_windows": "Move items",
     "skips": "The app’s own uninstaller is left out. The app may stay in the list of Windows after its files are gone."

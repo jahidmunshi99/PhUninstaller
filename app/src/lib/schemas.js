@@ -172,6 +172,7 @@ const itemSchema = v.object({
   reason: reasonSchema,
   confidence: v.picklist(['exact', 'likely', 'weak']),
   sharedWith: v.array(v.string()),
+  holdsData: v.boolean(),
   isTicked: v.boolean(),
   needsAdmin: v.boolean(),
 });

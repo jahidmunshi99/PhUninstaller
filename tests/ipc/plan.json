@@ -19,6 +19,7 @@
       },
       "confidence": "exact",
       "sharedWith": [],
+      "holdsData": false,
       "isTicked": true,
       "needsAdmin": true
     }

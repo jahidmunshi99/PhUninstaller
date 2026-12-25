@@ -100,6 +100,10 @@ fn run_key(hive: Hive, is_32_bit: bool, found: &mut StartupFound) -> io::Result<
         let Ok(command) = String::from_reg_value(&value) else {
             continue;
         };
+        // A default value without text is only an empty line, and it starts nothing.
+        if name.is_empty() && command.trim().is_empty() {
+            continue;
+        }
         let expanded = expand(&command);
         let program = program_of(&expanded).filter(|it| it.contains(":\\"));
         let place = StartupPlace::RunKey {

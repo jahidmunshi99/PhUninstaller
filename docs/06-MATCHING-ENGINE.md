@@ -52,7 +52,9 @@ After matching, each item is compared with all other installed apps, including h
 3. A publisher's folder is opened to look inside. The folder itself is offered, never ticked, only when no app claims anything in it. An emptied one stays.
 4. If the app list could not be read completely, nothing is ticked, because the missing app could be the other owner.
 
-A hidden entry with the same name and publisher as the app is a part of its installer and not another app. What is inside a ticked folder is not listed again.
+A hidden entry with the same name and publisher as the app is a part of its installer and not another app. The same is true for a hidden Store package that works from the recorded folder of a program that is not from the Store: installers register such packages for the menu of the Explorer.
+
+A folder that may hold things that the user made is listed and says so, but it is not ticked, however exact its evidence is. It is recognized by the files of a database (PostgreSQL, MySQL, MongoDB) in it or in its folder `data`, by `tdata` of Telegram, and by `htdocs` of a web server. If the engine could not look, it counts as yes. This list is short on purpose and does not find everything. What is inside a ticked folder is not listed again.
 
 Example: uninstalling Google Drive while Chrome is installed.
 

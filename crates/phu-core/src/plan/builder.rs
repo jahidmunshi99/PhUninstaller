@@ -12,10 +12,16 @@ use crate::model::app::{App, AppSource};
 use crate::model::target::Target;
 use crate::platform::{FoundEntry, Platform, Surroundings};
 use crate::safety;
-use crate::safety::text::{Style, comparable, is_inside};
+use crate::safety::text::{Style, comparable, is_inside, is_within};
 
 /// From this strength on, a claim keeps the publisher's folder from being offered as a whole.
 const STRONG: u8 = 3;
+
+/// Files that only a database makes: `PostgreSQL`, `MySQL` and `MongoDB`. Many programs keep it in
+/// `data` inside their own folder.
+const DATABASES: &[&str] = &["PG_VERSION", "ibdata1", "WiredTiger"];
+/// Folders with other things of the user: the messages of Telegram, and the pages of a web server.
+const USER_FOLDERS: &[&str] = &["tdata", "htdocs"];
 
 /// Another installed app.
 struct Other {
@@ -74,8 +80,10 @@ pub fn build(platform: &dyn Platform, app: &App, all: &Everything) -> Result<Pla
     let mut items = search.items;
     let is_complete = all.is_complete;
     for item in &mut items {
-        item.is_ticked =
-            is_complete && item.confidence == Confidence::Exact && item.shared_with.is_empty();
+        item.is_ticked = is_complete
+            && item.confidence == Confidence::Exact
+            && item.shared_with.is_empty()
+            && !item.holds_data;
     }
     drop_inner_items(&mut items, style);
     // Stable, so items of the same confidence stay in the order of the places.
@@ -104,10 +112,32 @@ pub fn folders_of_others(app: &App, all: &Everything, style: Style) -> Vec<Strin
 }
 
 /// Installers often register one program twice: once for the user, and once hidden for themselves.
+/// Some also register a package for the menu of the Explorer, which has no folder of its own.
 fn is_part_of(hidden: &App, app: &App) -> bool {
-    hidden.publisher == app.publisher
+    let is_same_name = hidden.publisher == app.publisher
         && app.publisher.is_some()
-        && plain(&hidden.name) == plain(&app.name)
+        && plain(&hidden.name) == plain(&app.name);
+    is_same_name || is_menu_package(hidden, app)
+}
+
+/// Tells if a hidden Store package works from the recorded folder of a program that is not
+/// from the Store. Real Store apps are in a folder that belongs to Windows.
+fn is_menu_package(hidden: &App, app: &App) -> bool {
+    let folder = |app: &App| {
+        let location = app.location.as_ref().filter(|it| it.is_recorded)?;
+        Some(comparable(location.path.to_str()?, Style::Windows))
+    };
+    hidden.source == AppSource::WindowsStore
+        && matches!(
+            app.source,
+            AppSource::WindowsRegistry
+                | AppSource::WindowsRegistry32
+                | AppSource::WindowsMsi
+                | AppSource::WindowsMsi32
+        )
+        && folder(app).is_some_and(|outer| {
+            folder(hidden).is_some_and(|it| is_within(&it, &outer, Style::Windows))
+        })
 }
 
 /// What is inside a ticked folder goes with it and must not be counted twice.
@@ -163,6 +193,22 @@ impl Search<'_> {
             starts: None,
         };
         self.offer(&entry, PlaceKind::Programs, None);
+    }
+
+    /// Tells if things that the user made may be in a folder. "Could not look" counts as yes.
+    fn holds_data(&self, entry: &FoundEntry) -> bool {
+        let Target::File(folder) = &entry.target else {
+            return false;
+        };
+        let is_there = |place| {
+            let found = self.platform.exists(&Target::File(place));
+            found.unwrap_or(true)
+        };
+        entry.is_folder
+            && (USER_FOLDERS.iter().any(|name| is_there(folder.join(name)))
+                || DATABASES.iter().any(|name| {
+                    is_there(folder.join(name)) || is_there(folder.join("data").join(name))
+                }))
     }
 
     fn place(&mut self, target: &Target, kind: PlaceKind) {
@@ -268,6 +314,7 @@ impl Search<'_> {
             confidence: reason.confidence(),
             reason,
             shared_with,
+            holds_data: self.holds_data(entry),
             is_ticked: false,
             needs_admin: self.platform.needs_admin(&entry.target),
             target: entry.target.clone(),

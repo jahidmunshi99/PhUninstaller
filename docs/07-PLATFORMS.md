@@ -28,7 +28,7 @@ Facts marked **check** come from reading or general knowledge and must be tried 
 - Store packages: hide frameworks, resource and optional packages, packages signed by the system, and packages without an entry in the Start menu.
 - `InstallDate` has no fixed format. If it is not clearly a day, the day is unknown.
 - `InstallLocation` is often empty. A folder guessed from the icon or uninstaller path may be used for the size and the icon. It counts as evidence E-03 only when the main program is inside it and it is not a shared folder such as `Program Files`.
-- `EstimatedSize` is in KB and can be old. It is used only if the folder cannot be measured, and then shown as "about".
+- `EstimatedSize` is in KB and can be old. It is used if the folder cannot be measured, or if the folder was only worked out and is smaller, and then shown as "about".
 - The signature is checked with `WinVerifyTrust`, only when an app is selected and without asking the internet if the certificate was revoked. It needs a program file, which is known only if the entry names one as its icon. Otherwise the signature is "could not be checked".
 - Many entries, mostly from Windows Installer, record no icon. The list shows the first letter instead.
 - Read icons with the Windows API in the engine. Starting PowerShell is slow and can flash a window.

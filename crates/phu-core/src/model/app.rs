@@ -142,8 +142,15 @@ pub struct Extras {
 
 /// What the measured size of a folder says about the app.
 pub(crate) fn size_of(app: &App, measured: Size) -> Size {
+    // A folder that was only worked out can be a small part of the app.
+    let is_guess = app.location.as_ref().is_some_and(|it| !it.is_recorded);
     match (measured, app.recorded_size) {
         (Size::Unknown, Some(bytes)) => Size::Partial { bytes },
+        (Size::Known { bytes: seen } | Size::Partial { bytes: seen }, Some(bytes))
+            if is_guess && seen < bytes =>
+        {
+            Size::Partial { bytes }
+        }
         _ => measured,
     }
 }
@@ -151,6 +158,31 @@ pub(crate) fn size_of(app: &App, measured: Size) -> Size {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_worked_out_folder_never_makes_an_app_smaller_than_recorded() {
+        let app = |is_recorded| App {
+            id: AppId::new(AppSource::WindowsRegistry, Scope::AllUsers, "Example"),
+            name: "Example".into(),
+            source: AppSource::WindowsRegistry,
+            scope: Scope::AllUsers,
+            version: None,
+            publisher: None,
+            installed: None,
+            location: Some(Location {
+                path: r"C:\Program Files\Example\images".into(),
+                is_recorded,
+            }),
+            identifier: None,
+            recorded_size: Some(900),
+            icon: None,
+            uninstall: None,
+        };
+        let known = |bytes| Size::Known { bytes };
+        assert_eq!(size_of(&app(false), known(5)), Size::Partial { bytes: 900 });
+        assert_eq!(size_of(&app(false), known(950)), known(950));
+        assert_eq!(size_of(&app(true), known(5)), known(5));
+    }
 
     #[test]
     fn the_same_program_installed_twice_is_two_apps() {

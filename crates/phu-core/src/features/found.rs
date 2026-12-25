@@ -151,6 +151,7 @@ pub(crate) fn item(
         confidence: reason.confidence(),
         reason,
         shared_with: Vec::new(),
+        holds_data: false,
         is_ticked: false,
         needs_admin: platform.needs_admin(&entry.target),
         target: entry.target.clone(),

@@ -66,7 +66,7 @@
 
 | Id | Feature | Platform | Phase | Status |
 |---|---|---|---|---|
-| EXT-01 | Extensions of Chrome, Edge, Brave and Firefox, per profile | W M | 6 | built |
+| EXT-01 | Extensions of Chrome, Edge, Brave and Firefox, per profile, without those that the browser brought itself | W M | 6 | built |
 | EXT-02 | Installer files directly in Downloads | W M | 6 | built |
 | EXT-03 | Screen savers, settings panes, plug-ins | M | 6 | built |
 

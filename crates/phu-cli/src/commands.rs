@@ -761,6 +761,9 @@ fn show_plan(plans: &Plans, plan: &Plan, as_json: bool, out: &mut dyn Write) -> 
         if !item.shared_with.is_empty() {
             write!(out, ", also used by {}", item.shared_with.join(", "))?;
         }
+        if item.holds_data {
+            write!(out, ", may hold your own data")?;
+        }
         writeln!(out)?;
     }
     for place in &plan.unreadable {
