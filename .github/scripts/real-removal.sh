@@ -31,7 +31,11 @@ there_and_back() {
   # Without --yes nothing may happen.
   "$phu" remove "$app" --skip-uninstaller
   contents "$folder" | cmp before.txt -
-  "$phu" remove "$app" --yes --skip-uninstaller
+  # Windows keeps a key of its own inside those of Chrome, which even administrators cannot delete.
+  # Then the whole key has to stay, and everything else goes.
+  "$phu" remove "$app" --yes --skip-uninstaller | tee removed.txt || true
+  if grep '^left' removed.txt | grep -v '^left   HKEY_.* (denied)'; then exit 1; fi
+  grep -q '^moved' removed.txt
   if [ -e "$folder" ]; then echo "$folder is still there"; exit 1; fi
   "$phu" history
   "$phu" restore "$(last_removal)"
