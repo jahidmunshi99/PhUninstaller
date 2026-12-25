@@ -10,6 +10,13 @@ use clap::Parser;
 
 fn main() -> ExitCode {
     let arguments = commands::Arguments::parse();
+    // What the window writes to its log.
+    tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::WARN)
+        .with_writer(io::stderr)
+        .without_time()
+        .with_target(false)
+        .init();
     let Some(folders) = phu_platform::AppFolders::of_current_user() else {
         eprintln!("phu: the system does not name a home folder");
         return ExitCode::FAILURE;
