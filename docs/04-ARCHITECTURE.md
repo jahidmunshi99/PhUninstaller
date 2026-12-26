@@ -199,7 +199,14 @@ The rows for Updates are `update` (an app with a newer version, and who says so)
 
 The rows of `plan_execute` are `step` (`uninstaller`, `files`, `admin`), `item` with the code of the reason if it was left, and at the end perhaps `next`: a new plan with what was left and what was found after the uninstaller. It has new ids and needs its own review.
 
-After a cancel the apps stay and the sizes that are missing are unknown. The interface shows the messages in bundles, ten times a second.
+After a cancel the apps stay and the sizes that are missing are unknown.
+
+### Keeping the window quick
+
+- Small rows go together: the engine sends them at most ten times a second, and the interface shows them four times a second. Drawing them can be interrupted by a press or a key.
+- An item without news stays the same object, so that its row does not have to be drawn again. Lists that can be long are drawn with `GrowingList`, a hundred rows at a time. Counts, sums and "choose all" use the whole list.
+- Commands that wait for the disk or another program run on threads for waiting (`wait_for` in `commands/mod.rs`), and never on the few threads that answer all commands.
+- Measuring uses at most half of the processor. On Windows its threads also let other programs go first, for the processor and for the disk.
 
 The files in `tests/ipc/` hold one example of each form. The tests of both sides read them.
 

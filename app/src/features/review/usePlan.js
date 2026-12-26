@@ -2,6 +2,7 @@
 import * as v from 'valibot';
 import { useCallback, useEffect, useState } from 'react';
 import { cancelJob, createPlan, measurePlan } from '../../lib/ipc.js';
+import { bundle } from '../../lib/job.js';
 import { itemSizeSchema } from '../../lib/schemas.js';
 
 /** @typedef {import('../../lib/schemas.js').Plan} Plan */
@@ -16,9 +17,9 @@ import { itemSizeSchema } from '../../lib/schemas.js';
  *   The plan as soon as it is there, why there is none, and a way to try again.
  */
 export function usePlan(appId, given = null) {
-  const [plan, setPlan] = useState(given);
-  const [sizes, setSizes] = useState(/** @type {Record<string, Size>} */ ({}));
-  const [isMeasured, setMeasured] = useState(false);
+  const [plan, setPlan] = useState(
+    /** @type {import('./ReviewScreen.jsx').PlanView | null} */ (given && withoutSizes(given)),
+  );
   const [problem, setProblem] = useState(
     /** @type {import('../../lib/schemas.js').ErrorCode | null} */ (null),
   );
@@ -28,29 +29,20 @@ export function usePlan(appId, given = null) {
     let isLeft = false;
     /** @type {Promise<string> | undefined} */
     let job;
+    const messages = bundle((events) => setPlan((before) => before && addSizes(before, events)));
     const answer = given ? Promise.resolve(given) : createPlan(appId);
     answer.then(
       (answer) => {
         if (isLeft) return;
-        setPlan(answer);
-        job = measurePlan(answer.id, (event) => {
-          if (isLeft) return;
-          if (event.type === 'partial') {
-            const rows = v.safeParse(v.array(itemSizeSchema), event.rows);
-            // A size in the wrong form stays unknown.
-            if (rows.success) {
-              const more = Object.fromEntries(rows.output.map(({ id, size }) => [id, size]));
-              setSizes((before) => ({ ...before, ...more }));
-            }
-          }
-          if (event.type === 'done' || event.type === 'failed') setMeasured(true);
-        });
-        job.catch(() => !isLeft && setMeasured(true));
+        setPlan(withoutSizes(answer));
+        job = measurePlan(answer.id, messages.receive);
+        job.catch(() => messages.receive({ type: 'done', outcome: 'cancelled' }));
       },
       (error) => !isLeft && setProblem(error.code ?? 'INTERNAL'),
     );
     return () => {
       isLeft = true;
+      messages.leave();
       // If it cannot be stopped, it has ended already.
       job?.then(cancelJob).catch(() => {});
     };
@@ -61,23 +53,54 @@ export function usePlan(appId, given = null) {
     setAttempt((before) => before + 1);
   }, []);
 
-  const view = plan && {
-    ...plan,
-    items: plan.items.map((item) => ({ ...item, size: sizeOf(item, sizes, isMeasured) })),
-  };
-  return { plan: view, problem, retry };
+  return { plan, problem, retry };
 }
 
 /**
- * The size of an item, or null while it is not known yet.
+ * A plan before anything was measured.
  *
- * @param {Plan['items'][number]} item The item.
- * @param {Record<string, Size>} sizes What was measured.
- * @param {boolean} isMeasured If nothing more will come.
- * @returns {Size | null} The size.
+ * @param {Plan} plan The plan of the engine.
+ * @returns {import('./ReviewScreen.jsx').PlanView} The plan for the screen.
  */
-function sizeOf(item, sizes, isMeasured) {
-  // A key takes no space worth counting, and the list does not show a size for it.
-  if (item.kind === 'registry') return { kind: 'known', bytes: 0 };
-  return sizes[item.id] ?? (isMeasured ? { kind: 'unknown' } : null);
+function withoutSizes(plan) {
+  return {
+    ...plan,
+    items: plan.items.map((item) => ({
+      ...item,
+      // A key takes no space worth counting, and the list does not show a size for it.
+      size: item.kind === 'registry' ? { kind: 'known', bytes: 0 } : null,
+    })),
+  };
+}
+
+/**
+ * Takes in what was measured. An item without news stays the same object, so that its row is not
+ * drawn again.
+ *
+ * @param {import('./ReviewScreen.jsx').PlanView} plan The plan so far.
+ * @param {import('../../lib/schemas.js').JobEvent[]} events The messages.
+ * @returns {import('./ReviewScreen.jsx').PlanView} The plan with the new sizes.
+ */
+export function addSizes(plan, events) {
+  /** @type {Map<string, Size>} */
+  const sizes = new Map();
+  let isMeasured = false;
+  for (const event of events) {
+    if (event.type === 'partial') {
+      const rows = v.safeParse(v.array(itemSizeSchema), event.rows);
+      // A size in the wrong form stays unknown.
+      if (rows.success) for (const { id, size } of rows.output) sizes.set(id, size);
+    }
+    if (event.type === 'done' || event.type === 'failed') isMeasured = true;
+  }
+  return {
+    ...plan,
+    items: plan.items.map((item) => {
+      const size =
+        sizes.get(item.id) ??
+        item.size ??
+        (isMeasured ? { kind: /** @type {const} */ ('unknown') } : null);
+      return size === item.size ? item : { ...item, size };
+    }),
+  };
 }

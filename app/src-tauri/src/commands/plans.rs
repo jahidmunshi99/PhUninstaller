@@ -13,15 +13,17 @@ use tauri::State;
 use tauri::ipc::Channel;
 
 use super::jobs::sender;
+use super::wait_for;
 
 /// Finds everything that belongs to an app. It only reads.
 ///
 /// # Errors
 ///
 /// See [`Plans::create`].
-#[tauri::command(async)]
-pub fn plan_create(plans: State<'_, Arc<Plans>>, app_id: AppId) -> Result<Plan, EngineError> {
-    plans.create(&app_id)
+#[tauri::command]
+pub async fn plan_create(plans: State<'_, Arc<Plans>>, app_id: AppId) -> Result<Plan, EngineError> {
+    let plans = Arc::clone(&plans);
+    wait_for(move || plans.create(&app_id)).await?
 }
 
 /// Makes a plan of items that the user chose in the newest scan. It only reads.
@@ -29,13 +31,14 @@ pub fn plan_create(plans: State<'_, Arc<Plans>>, app_id: AppId) -> Result<Plan, 
 /// # Errors
 ///
 /// See [`Finder::choose`](phu_core::features::finder::Finder::choose).
-#[tauri::command(async)]
-pub fn plan_choose(
+#[tauri::command]
+pub async fn plan_choose(
     removals: State<'_, Arc<Removals>>,
     feature: FeatureId,
     item_ids: Vec<ItemId>,
 ) -> Result<Plan, EngineError> {
-    removals.finder().choose(feature, &item_ids)
+    let removals = Arc::clone(&removals);
+    wait_for(move || removals.finder().choose(feature, &item_ids)).await?
 }
 
 /// Starts measuring the items of a plan. The sizes come over `events`.

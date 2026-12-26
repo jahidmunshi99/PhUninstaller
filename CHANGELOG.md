@@ -17,3 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - After a first read-only test on a real Windows computer: a folder that may hold a database, messages or web pages of the user is not ticked and says why. Apps whose folder was only worked out show the recorded size if it is larger. A package for the menu of the Explorer no longer counts as another app. The list of extensions leaves out what the browser brought itself, and the Startup screen leaves out empty entries.
 - A new look after the owner's screenshots: a blue side bar, cards on the left and details on the right, Expert mode as a switch on every list screen, settings in a dialog, filters for startup programs, and up-to-date apps on the Updates screen. Leftovers is now called Remaining Files, and Startup is called Startup Programs. Long lists are drawn piece by piece.
 - Clickable designs of Applications, Review, Result and History, with made-up apps.
+
+### Fixed
+
+- The window stopped while long lists were read or measured. Rows now arrive and are drawn in bundles, slow questions no longer hold up other answers, and measuring leaves half of the processor free. "Stop" also works while Cleanup looks for old temporary files.

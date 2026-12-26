@@ -86,6 +86,20 @@ mod system {
     }
 
     impl Platform for Windows {
+        #[allow(unsafe_code)]
+        fn work_in_background(&self) {
+            use windows::Win32::System::Threading::{
+                GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN,
+            };
+            // This also puts its reading from the disk behind that of other programs.
+            // SAFETY: it only changes this thread, whose handle is always valid.
+            let answer =
+                unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN) };
+            if let Err(error) = answer {
+                tracing::debug!(%error, "The thread keeps its priority");
+            }
+        }
+
         fn app_places(&self) -> &'static [AppPlace] {
             &[
                 AppPlace::RegistryAllUsers,

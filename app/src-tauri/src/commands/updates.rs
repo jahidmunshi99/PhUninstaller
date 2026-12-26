@@ -7,14 +7,20 @@ use phu_core::features::updates::{OwnUpdate, Updates};
 use phu_core::model::app::AppId;
 use tauri::State;
 
+use super::wait_for;
+
 /// Opens the page of an app from the newest check in the browser.
 ///
 /// # Errors
 ///
 /// See [`Updates::open`].
-#[tauri::command(async)]
-pub fn update_open(updates: State<'_, Arc<Updates>>, app_id: AppId) -> Result<(), EngineError> {
-    updates.open(&app_id)
+#[tauri::command]
+pub async fn update_open(
+    updates: State<'_, Arc<Updates>>,
+    app_id: AppId,
+) -> Result<(), EngineError> {
+    let updates = Arc::clone(&updates);
+    wait_for(move || updates.open(&app_id)).await?
 }
 
 /// Asks GitHub for the newest version of PhUninstaller. The interface calls it when the user presses
@@ -23,9 +29,10 @@ pub fn update_open(updates: State<'_, Arc<Updates>>, app_id: AppId) -> Result<()
 /// # Errors
 ///
 /// See [`Updates::own`].
-#[tauri::command(async)]
-pub fn own_update(updates: State<'_, Arc<Updates>>) -> Result<OwnUpdate, EngineError> {
-    updates.own(env!("CARGO_PKG_VERSION"))
+#[tauri::command]
+pub async fn own_update(updates: State<'_, Arc<Updates>>) -> Result<OwnUpdate, EngineError> {
+    let updates = Arc::clone(&updates);
+    wait_for(move || updates.own(env!("CARGO_PKG_VERSION"))).await?
 }
 
 /// Opens the page with the releases of PhUninstaller.
@@ -33,7 +40,8 @@ pub fn own_update(updates: State<'_, Arc<Updates>>) -> Result<OwnUpdate, EngineE
 /// # Errors
 ///
 /// See [`Updates::open_own`].
-#[tauri::command(async)]
-pub fn own_update_open(updates: State<'_, Arc<Updates>>) -> Result<(), EngineError> {
-    updates.open_own()
+#[tauri::command]
+pub async fn own_update_open(updates: State<'_, Arc<Updates>>) -> Result<(), EngineError> {
+    let updates = Arc::clone(&updates);
+    wait_for(move || updates.open_own()).await?
 }

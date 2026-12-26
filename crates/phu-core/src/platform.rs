@@ -162,6 +162,10 @@ pub enum SettingsPage {
 
 /// The operating system. Everything here only reads, or opens a window for the user.
 pub trait Platform: Send + Sync {
+    /// Lets everything else on the computer go before this thread, for the rest of its life. For
+    /// work that reads whole folders, so that the window and other programs stay quick.
+    fn work_in_background(&self) {}
+
     /// The places that this system has.
     fn app_places(&self) -> &'static [AppPlace];
 

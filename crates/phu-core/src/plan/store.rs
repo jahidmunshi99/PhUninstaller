@@ -193,7 +193,7 @@ impl Plans {
                 size,
             };
             // Ids and numbers always become JSON.
-            job.partial(vec![serde_json::to_value(row).unwrap_or_default()]);
+            job.row(serde_json::to_value(row).unwrap_or_default());
         }
         Ok(())
     }
