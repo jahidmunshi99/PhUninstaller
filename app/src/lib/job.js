@@ -1,11 +1,44 @@
 /** @file Runs a scan of the engine and hands out its messages in bundles. */
+import { startTransition } from 'react';
 import { cancelJob, EngineProblem, startJob } from './ipc.js';
 
 /** Hundreds of small messages arrive within seconds. They are shown together, this often. */
-const SHOW_EVERY_MS = 100;
+const SHOW_EVERY_MS = 250;
 
 /** @typedef {import('./schemas.js').JobEvent} JobEvent */
 /** @typedef {{ stop: () => void, leave: () => void }} Scan */
+
+/**
+ * Collects messages and shows them together. Drawing them can be interrupted, so that a press or a
+ * key does not wait until a long list is drawn.
+ *
+ * @param {(events: JobEvent[]) => void} show Gets the messages, oldest first.
+ * @returns {{ receive: (event: JobEvent) => void, leave: () => void }} `receive` takes a message.
+ *   After `leave` nothing more is shown.
+ */
+export function bundle(show) {
+  /** @type {JobEvent[]} */
+  let waiting = [];
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  let isLeft = false;
+  return {
+    receive: (event) => {
+      if (isLeft) return;
+      waiting.push(event);
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        const events = waiting;
+        waiting = [];
+        startTransition(() => show(events));
+      }, SHOW_EVERY_MS);
+    },
+    leave: () => {
+      isLeft = true;
+      clearTimeout(timer);
+    },
+  };
+}
 
 /**
  * Starts one scan.
@@ -16,23 +49,7 @@ const SHOW_EVERY_MS = 100;
  *   nothing more.
  */
 export function scan(feature, show) {
-  /** @type {JobEvent[]} */
-  let waiting = [];
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let timer;
-  let isLeft = false;
-
-  /** @param {JobEvent} event A message. */
-  const receive = (event) => {
-    if (isLeft) return;
-    waiting.push(event);
-    timer ??= setTimeout(() => {
-      timer = undefined;
-      const events = waiting;
-      waiting = [];
-      show(events);
-    }, SHOW_EVERY_MS);
-  };
+  const { receive, leave } = bundle(show);
   const job = startJob(feature, receive);
   job.catch((problem) => {
     const code = problem instanceof EngineProblem ? problem.code : 'INTERNAL';
@@ -43,8 +60,7 @@ export function scan(feature, show) {
   return {
     stop,
     leave: () => {
-      isLeft = true;
-      clearTimeout(timer);
+      leave();
       stop();
     },
   };

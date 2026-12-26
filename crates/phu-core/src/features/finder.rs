@@ -121,6 +121,7 @@ impl Finder {
                 unreadable,
             },
         );
+        self.platform.work_in_background();
         for item in found.items() {
             let Target::File(path) = &item.target else {
                 continue;
@@ -263,7 +264,7 @@ fn about(feature: FeatureId) -> Result<About, EngineError> {
 
 fn send(job: &JobContext, row: &FoundRow) {
     // Ids, texts and numbers always become JSON.
-    job.partial(vec![serde_json::to_value(row).unwrap_or_default()]);
+    job.row(serde_json::to_value(row).unwrap_or_default());
 }
 
 #[cfg(test)]

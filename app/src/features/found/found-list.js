@@ -41,7 +41,22 @@ export const NOT_LOOKED = {
  * @returns {FoundList} The new list.
  */
 export function addFound(list, events) {
-  return events.reduce(add, list);
+  /** @type {import('../../lib/schemas.js').JobEvent[]} */
+  const joined = [];
+  /** @type {unknown[] | null} */
+  let rows = null;
+  for (const event of events) {
+    if (event.type === 'partial' && rows) {
+      rows.push(...event.rows);
+    } else if (event.type === 'partial') {
+      rows = [...event.rows];
+      joined.push({ ...event, rows });
+    } else {
+      rows = null;
+      joined.push(event);
+    }
+  }
+  return joined.reduce(add, list);
 }
 
 /**
@@ -62,6 +77,10 @@ function add(list, event) {
   }
   const rows = v.safeParse(v.array(foundRowSchema), event.rows);
   if (!rows.success) return { ...list, phase: 'failed', problem: 'INTERNAL' };
+  // One copy for all rows: a copy for each of thousands of sizes would take seconds.
+  const sizes = { ...list.sizes };
+  /** @type {FoundList} */
+  const start = { ...list, sizes };
   return rows.output.reduce((before, row) => {
     if (row.type === 'group') {
       return { ...before, groups: [...before.groups, { kind: row.kind, items: row.items }] };
@@ -70,11 +89,14 @@ function add(list, event) {
       const { browser, profile, extensions } = row;
       return { ...before, browsers: [...before.browsers, { browser, profile, extensions }] };
     }
-    if (row.type === 'size') return { ...before, sizes: { ...before.sizes, [row.id]: row.size } };
+    if (row.type === 'size') {
+      sizes[row.id] = row.size;
+      return before;
+    }
     if (row.type === 'bin') return { ...before, bin: row.size };
     const { openApps, isCertain, unreadable } = row;
     return { ...before, phase: 'measuring', summary: { openApps, isCertain, unreadable } };
-  }, list);
+  }, start);
 }
 
 /**

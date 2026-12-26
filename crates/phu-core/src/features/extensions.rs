@@ -75,7 +75,7 @@ pub fn find(
     };
     let mut count = 0;
     for place in platform.extension_places() {
-        for entry in entries(platform, &place, &mut found) {
+        for entry in entries(platform, &place, &mut found, &|| checked(count)) {
             count += 1;
             if !checked(count) {
                 return Ok(found);

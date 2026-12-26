@@ -23,6 +23,12 @@ use crate::platform::{AppPlace, Platform};
 /// More threads do not help, because they all wait for the same disk.
 const MAX_THREADS: usize = 4;
 
+/// Half of the processor at most, so that the window and other programs stay quick.
+fn threads() -> usize {
+    let all = thread::available_parallelism().map_or(1, NonZero::get);
+    (all / 2).clamp(1, MAX_THREADS)
+}
+
 /// What the scan sends to the interface.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -127,7 +133,13 @@ impl Apps {
     ///
     /// `AppsUnreadable` if not a single place could be read.
     pub fn scan(&self, job: &JobContext) -> Result<(), EngineError> {
-        let apps = self.list(|row| job.partial(vec![to_value(&row)]))?;
+        let apps = self.list(|row| {
+            job.row(to_value(&row));
+            // The next place can take seconds.
+            if !matches!(row, AppRow::App(_)) {
+                job.flush();
+            }
+        })?;
         self.look_closer(&apps, job);
         Ok(())
     }
@@ -294,6 +306,7 @@ impl Apps {
         self.for_each_with(
             apps,
             job,
+            true,
             |app| {
                 Some(AppRow::Update {
                     id: app.id.clone(),
@@ -316,26 +329,28 @@ impl Apps {
         job: &JobContext,
         work: impl Fn(&App) -> Option<AppRow> + Sync,
     ) {
-        self.for_each_with(apps, job, work, || {});
+        self.for_each_with(apps, job, false, work, || {});
     }
 
     /// Does the work for every app on a few threads. Rows are sent from this one.
+    /// `is_quiet` lets everything else on the computer go first.
     fn for_each_with(
         &self,
         apps: &[App],
         job: &JobContext,
+        is_quiet: bool,
         work: impl Fn(&App) -> Option<AppRow> + Sync,
         mut after_each: impl FnMut(),
     ) {
-        let threads = thread::available_parallelism()
-            .map_or(1, NonZero::get)
-            .min(MAX_THREADS);
         let next = AtomicUsize::new(0);
         let (sender, receiver) = mpsc::channel();
         thread::scope(|scope| {
-            for _ in 0..threads {
+            for _ in 0..threads() {
                 let (sender, next, work) = (sender.clone(), &next, &work);
                 scope.spawn(move || {
+                    if is_quiet {
+                        self.platform.work_in_background();
+                    }
                     while !job.is_cancelled()
                         && let Some(app) = apps.get(next.fetch_add(1, Ordering::Relaxed))
                         && let Some(row) = work(app)
@@ -347,7 +362,7 @@ impl Apps {
             }
             drop(sender);
             for row in receiver {
-                job.partial(vec![to_value(&row)]);
+                job.row(to_value(&row));
                 after_each();
             }
         });

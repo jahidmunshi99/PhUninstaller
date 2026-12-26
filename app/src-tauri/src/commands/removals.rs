@@ -10,6 +10,7 @@ use tauri::State;
 use tauri::ipc::Channel;
 
 use super::jobs::sender;
+use super::wait_for;
 
 /// Carries out a plan that the user agreed to. What happens comes over `events`.
 ///
@@ -36,9 +37,10 @@ pub fn plan_execute(
 /// # Errors
 ///
 /// See [`Removals::history`].
-#[tauri::command(async)]
-pub fn history_list(removals: State<'_, Arc<Removals>>) -> Result<History, EngineError> {
-    removals.history()
+#[tauri::command]
+pub async fn history_list(removals: State<'_, Arc<Removals>>) -> Result<History, EngineError> {
+    let removals = Arc::clone(&removals);
+    wait_for(move || removals.history()).await?
 }
 
 /// Puts items back where they were.
@@ -46,13 +48,14 @@ pub fn history_list(removals: State<'_, Arc<Removals>>) -> Result<History, Engin
 /// # Errors
 ///
 /// See [`Removals::put_back`].
-#[tauri::command(async)]
-pub fn history_restore(
+#[tauri::command]
+pub async fn history_restore(
     removals: State<'_, Arc<Removals>>,
     entry_id: String,
     item_ids: Vec<String>,
 ) -> Result<Vec<Returned>, EngineError> {
-    removals.put_back(&entry_id, &item_ids)
+    let removals = Arc::clone(&removals);
+    wait_for(move || removals.put_back(&entry_id, &item_ids)).await?
 }
 
 /// Deletes items of the quarantine for good. The interface asks the user first.
@@ -60,11 +63,12 @@ pub fn history_restore(
 /// # Errors
 ///
 /// See [`Removals::purge`].
-#[tauri::command(async)]
-pub fn quarantine_purge(
+#[tauri::command]
+pub async fn quarantine_purge(
     removals: State<'_, Arc<Removals>>,
     entry_id: String,
     item_ids: Vec<String>,
 ) -> Result<Vec<Returned>, EngineError> {
-    removals.purge(&entry_id, &item_ids)
+    let removals = Arc::clone(&removals);
+    wait_for(move || removals.purge(&entry_id, &item_ids)).await?
 }

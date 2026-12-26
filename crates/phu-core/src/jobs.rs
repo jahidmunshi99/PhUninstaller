@@ -6,11 +6,16 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::{EngineError, ErrorCode};
+
+/// Every message is work for the thread that draws the window, so small ones wait and go together,
+/// this often.
+const SEND_EVERY: Duration = Duration::from_millis(100);
 
 /// The random name of one job.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -57,30 +62,93 @@ pub enum JobEvent {
 pub struct JobContext {
     cancelled: Arc<AtomicBool>,
     send: Box<dyn Fn(JobEvent) + Send + Sync>,
+    waiting: Mutex<Waiting>,
+    every: Duration,
+}
+
+/// What was not sent yet.
+#[derive(Default)]
+struct Waiting {
+    rows: Vec<serde_json::Value>,
+    checked: Option<u64>,
+    sent: Option<Instant>,
 }
 
 impl JobContext {
-    /// For work on the thread of the caller, such as in the command line. It cannot be cancelled.
+    fn new(cancelled: Arc<AtomicBool>, send: Box<dyn Fn(JobEvent) + Send + Sync>) -> Self {
+        Self {
+            cancelled,
+            send,
+            waiting: Mutex::default(),
+            every: SEND_EVERY,
+        }
+    }
+
+    /// For work on the thread of the caller, such as in the command line. It cannot be cancelled,
+    /// and nothing waits.
     pub fn here(send: impl Fn(JobEvent) + Send + Sync + 'static) -> Self {
         Self {
-            cancelled: Arc::default(),
-            send: Box::new(send),
+            every: Duration::ZERO,
+            ..Self::new(Arc::default(), Box::new(send))
         }
     }
 
     /// True after the user pressed Cancel. Work must look at this often and then return.
     pub fn is_cancelled(&self) -> bool {
+        // Because this is asked often, nothing waits long, even while one large folder is measured.
+        // If another thread is sending right now, there is nothing to do here.
+        if let Ok(mut waiting) = self.waiting.try_lock() {
+            self.send_if_due(&mut waiting);
+        }
         self.cancelled.load(Ordering::Relaxed)
     }
 
-    /// Tells how many entries were looked at so far.
+    /// Tells how many entries were looked at so far. Only the newest count matters, so others can
+    /// be left out.
     pub fn progress(&self, checked: u64) {
-        (self.send)(JobEvent::Progress { checked });
+        let mut waiting = lock(&self.waiting);
+        waiting.checked = Some(checked);
+        self.send_if_due(&mut waiting);
     }
 
-    /// Sends rows as soon as they are found.
+    /// Sends rows at once, after everything that waits.
     pub fn partial(&self, rows: Vec<serde_json::Value>) {
+        let mut waiting = lock(&self.waiting);
+        self.send_all(&mut waiting);
         (self.send)(JobEvent::Partial { rows });
+    }
+
+    /// Sends one of many rows, together with others. The work must go on to ask
+    /// [`is_cancelled`](Self::is_cancelled), or end.
+    pub fn row(&self, row: serde_json::Value) {
+        let mut waiting = lock(&self.waiting);
+        waiting.rows.push(row);
+        self.send_if_due(&mut waiting);
+    }
+
+    /// Sends what waits, before a part of the work that can take long without asking anything.
+    pub fn flush(&self) {
+        self.send_all(&mut lock(&self.waiting));
+    }
+
+    fn send_if_due(&self, waiting: &mut Waiting) {
+        if waiting.sent.is_none_or(|sent| sent.elapsed() >= self.every) {
+            self.send_all(waiting);
+        }
+    }
+
+    fn send_all(&self, waiting: &mut Waiting) {
+        if waiting.rows.is_empty() && waiting.checked.is_none() {
+            return;
+        }
+        if !waiting.rows.is_empty() {
+            let rows = std::mem::take(&mut waiting.rows);
+            (self.send)(JobEvent::Partial { rows });
+        }
+        if let Some(checked) = waiting.checked.take() {
+            (self.send)(JobEvent::Progress { checked });
+        }
+        waiting.sent = Some(Instant::now());
     }
 }
 
@@ -107,15 +175,13 @@ impl Jobs {
         let cancelled = Arc::new(AtomicBool::new(false));
         lock(&self.running).insert(id.clone(), Arc::clone(&cancelled));
 
-        let context = JobContext {
-            cancelled,
-            send: Box::new(send),
-        };
+        let context = JobContext::new(cancelled, Box::new(send));
         let (thread_id, running) = (id.clone(), Arc::clone(&self.running));
         let spawned = thread::Builder::new()
             .name("phu-job".into())
             .spawn(move || {
                 let last = run(&context, work);
+                context.flush();
                 // First off the list: whoever sees the last message can rely on the job being gone.
                 lock(&running).remove(&thread_id);
                 (context.send)(last);
@@ -211,6 +277,52 @@ mod tests {
             ]
         );
         assert_eq!(jobs.cancel(&id).unwrap_err().code, ErrorCode::JobNotFound);
+    }
+
+    #[test]
+    fn many_rows_go_together_and_none_is_lost() {
+        let (_, events) = start(&Jobs::default(), |job| {
+            for number in 0..1000_u64 {
+                job.row(json!(number));
+                job.progress(number + 1);
+            }
+            Ok(())
+        });
+        let all: Vec<_> = events.iter().collect();
+        assert!(all.len() < 200, "{} messages", all.len());
+        let rows: Vec<_> = all
+            .iter()
+            .filter_map(|event| match event {
+                JobEvent::Partial { rows } => Some(rows.clone()),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        assert_eq!(rows, (0..1000_u64).map(|it| json!(it)).collect::<Vec<_>>());
+        // The newest count comes last, and then the end.
+        assert_eq!(all[all.len() - 2], JobEvent::Progress { checked: 1000 });
+    }
+
+    #[test]
+    fn a_row_does_not_wait_for_the_next_one() {
+        let jobs = Jobs::default();
+        let (id, events) = start(&jobs, |job| {
+            job.row(json!(1));
+            job.row(json!(2));
+            // One large folder.
+            while !job.is_cancelled() {
+                thread::sleep(Duration::from_millis(1));
+            }
+            Ok(())
+        });
+        for number in [1, 2] {
+            let rows = vec![json!(number)];
+            assert_eq!(
+                events.recv_timeout(WAIT).unwrap(),
+                JobEvent::Partial { rows }
+            );
+        }
+        jobs.cancel(&id).unwrap();
     }
 
     #[test]

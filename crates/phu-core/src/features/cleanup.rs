@@ -63,7 +63,7 @@ pub fn find(
     };
     let mut count = 0;
     for place in platform.cleanup_places() {
-        for entry in entries(platform, &place, &mut found) {
+        for entry in entries(platform, &place, &mut found, &|| checked(count)) {
             count += 1;
             if !checked(count) {
                 return Ok(found);
@@ -96,10 +96,12 @@ pub fn find(
     Ok(found)
 }
 
+/// Lists what a place offers. `goes_on` is asked before every entry that takes a while.
 pub(super) fn entries(
     platform: &dyn Platform,
     place: &CleanupPlace,
     found: &mut Found,
+    goes_on: &dyn Fn() -> bool,
 ) -> Vec<FoundEntry> {
     let target = Target::File(place.folder.clone());
     let name = |fallback: String| place.name.clone().unwrap_or(fallback);
@@ -133,7 +135,7 @@ pub(super) fn entries(
     if let Reach::OlderThan(age) = place.reach {
         entries.retain(|entry| match &entry.target {
             // An unknown age is not old.
-            Target::File(path) => platform.age(path).is_some_and(|it| it > age),
+            Target::File(path) => goes_on() && platform.age(path).is_some_and(|it| it > age),
             Target::RegistryKey(_) => false,
         });
     }
