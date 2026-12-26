@@ -16,6 +16,8 @@
     'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Nirmala UI', 'Kohinoor Bangla', sans-serif;
   --font-mono: 'Cascadia Mono', ui-monospace, 'SF Mono', Consolas, monospace;
 
+  --text-nav: 0.6875rem;
+  --text-nav--line-height: 0.8125rem;
   --text-caption: 0.75rem;
   --text-caption--line-height: 1rem;
   --text-small: 0.8125rem;
@@ -54,6 +56,9 @@
   --color-brand-active: var(--brand-active);
   --color-on-brand-active: var(--brand-active-text);
 }
+
+/* Too low for eight squares with words, or very narrow: the side bar shows only the signs. */
+@custom-variant compact (@media (max-height: 44.5rem), (max-width: 45rem));
 
 @layer base {
   html,

@@ -19,9 +19,9 @@ export function Sidebar({ current, version, onOpen }) {
   return (
     <nav
       aria-label={t('nav.label')}
-      className="brand-fill bg-brand text-on-brand flex w-30 shrink-0 flex-col overflow-y-auto px-2.5 pt-[clamp(0.5rem,6vh_-_1.6rem,2rem)] pb-3 max-[45rem]:w-16 max-[45rem]:px-1.5"
+      className="brand-fill bg-brand text-on-brand compact:w-16 flex w-26 shrink-0 flex-col overflow-y-auto pt-[clamp(0.5rem,14vh_-_5.7rem,2rem)] pb-3"
     >
-      <ul className="flex flex-col gap-[clamp(0.375rem,3vh_-_0.55rem,0.875rem)]">
+      <ul className="compact:gap-[clamp(0.25rem,3vh,1.25rem)] flex flex-col items-center gap-[clamp(0.75rem,6.7vh_-_2rem,1.5rem)]">
         {entries.map(({ id, icon: Icon }) => (
           <li key={id}>
             <button
@@ -29,22 +29,19 @@ export function Sidebar({ current, version, onOpen }) {
               title={t(`nav.${id}`)}
               aria-current={current === id ? 'page' : undefined}
               onClick={() => onOpen(id)}
-              className="text-small aria-[current]:bg-brand-active aria-[current]:text-on-brand-active hover:not-aria-[current]:bg-on-brand/12 focus-visible:outline-on-brand rounded-card flex w-full flex-col items-center gap-1 px-1 py-[clamp(0.25rem,1.1vh,0.625rem)] text-center leading-4 font-semibold -outline-offset-3 outline-transparent focus-visible:outline-2 aria-[current]:focus-visible:outline-current forced-colors:aria-[current]:outline-2"
+              className="text-nav compact:size-10 aria-[current]:bg-brand-active aria-[current]:text-on-brand-active hover:not-aria-[current]:bg-on-brand/12 focus-visible:outline-on-brand rounded-card flex size-17.5 flex-col items-center justify-center gap-1 text-center font-semibold -outline-offset-3 outline-transparent focus-visible:outline-2 aria-[current]:focus-visible:outline-current forced-colors:aria-[current]:outline-2"
             >
-              <Icon
-                size={22}
-                strokeWidth={1.75}
-                aria-hidden
-                className="size-[clamp(1.125rem,2.8vh,1.375rem)]"
-              />
-              <span className="max-[45rem]:sr-only">{t(`nav.${id}`)}</span>
+              <Icon size={22} strokeWidth={1.75} aria-hidden />
+              <span className="compact:sr-only">{t(`nav.${id}`)}</span>
             </button>
           </li>
         ))}
       </ul>
-      <p className="text-small mt-auto pt-3 text-center font-semibold max-[45rem]:hidden">
-        {t('nav.app')}
-        <span className="text-caption block font-medium">{t('nav.version', { version })}</span>
+      <p className="text-caption mt-auto pt-1 text-center font-medium">
+        <span className="text-small hidden font-semibold [@media(min-height:48rem)_and_(min-width:45rem)]:block">
+          {t('nav.app')}
+        </span>
+        {t('nav.version', { version })}
       </p>
     </nav>
   );
