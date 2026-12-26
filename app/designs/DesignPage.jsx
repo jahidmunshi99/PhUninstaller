@@ -11,16 +11,17 @@ import { FoundScreen } from '../src/features/found/FoundScreen.jsx';
 import { ResultScreen } from '../src/features/review/ResultScreen.jsx';
 import { ReviewScreen } from '../src/features/review/ReviewScreen.jsx';
 import { StartupScreen } from '../src/features/startup/StartupScreen.jsx';
-import { SettingsScreen } from '../src/features/settings/SettingsScreen.jsx';
+import { SettingsDialog } from '../src/features/settings/SettingsDialog.jsx';
 import { NOT_ASKED } from '../src/features/settings/OwnUpdate.jsx';
 import { UpdatesScreen } from '../src/features/updates/UpdatesScreen.jsx';
 import { NOT_ASKED as NO_UPDATES } from '../src/features/updates/useUpdates.js';
+import { ExpertProvider } from '../src/lib/expert.js';
 import { PlatformProvider } from '../src/lib/platform.js';
 import { applyTheme } from '../src/lib/theme.js';
 import { sampleData, sampleFound, sampleStartup, sampleUpdates } from './sample-data.js';
 
-const WIDTH = 1100;
-const HEIGHT = 720;
+const WIDTH = 1200;
+const HEIGHT = 780;
 
 /**
  * The page: a choice of system and theme, and the window below.
@@ -51,8 +52,8 @@ export function DesignPage() {
     <div className="stage">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <p className="mr-auto max-w-xl">
-          <strong className="font-semibold">Screen designs of PhUninstaller.</strong> New in Phase
-          7: Updates. The apps are made up and nothing is removed.
+          <strong className="font-semibold">Screen designs of PhUninstaller.</strong> The apps are
+          made up and nothing is removed.
         </p>
         <Choice
           label="System"
@@ -127,6 +128,7 @@ function Window({ platform, theme, onTheme }) {
   const [screen, setScreen] = useState(
     /** @type {import('../src/components/Sidebar.jsx').ScreenId | 'review' | 'result'} */ ('apps'),
   );
+  const [showsSettings, setShowsSettings] = useState(false);
   const [appName, setAppName] = useState('');
   const [title, setTitle] = useState('');
   const [hasUpdates, setHasUpdates] = useState(false);
@@ -234,118 +236,128 @@ function Window({ platform, theme, onTheme }) {
     );
 
   return (
-    <div className="flex min-h-0 flex-1">
-      <Sidebar
-        current={screen === 'review' || screen === 'result' ? start : screen}
-        onOpen={(id) => {
-          setScreen(id);
-          setTicked(new Set());
-        }}
-      />
-      <main className="flex min-w-0 flex-1 flex-col">
-        {screen === 'apps' && (
-          <AppsScreen
-            list={{
-              ...data.list,
-              apps: data.list.apps.filter((app) => !removed.includes(app.name)),
-            }}
-            loadDetails={data.details}
-            onOpenFolder={() => Promise.resolve()}
-            onRefresh={() => {}}
-            onStop={() => {}}
-            onUninstall={(app) => {
-              setAbout('app');
-              setAppName(app.name);
-              setTitle(app.name);
-              setScreen('review');
-            }}
-          />
-        )}
-        {screen === 'review' && (
-          <ReviewScreen plan={plan} onCancel={() => setScreen(start)} onConfirm={confirm} />
-        )}
-        {screen === 'result' && (
-          <ResultScreen
-            about={about}
-            appName={title}
-            items={results}
-            next={
-              about === 'app'
-                ? { ...plan, items: plan.items.filter((item) => data.leftInPlace[item.id]) }
-                : null
+    <ExpertProvider value={{ isExpert, onChange: setExpert }}>
+      <div className="flex min-h-0 flex-1">
+        <Sidebar
+          version="0.1.0"
+          current={
+            showsSettings ? 'settings' : screen === 'review' || screen === 'result' ? start : screen
+          }
+          onOpen={(id) => {
+            if (id === 'settings') {
+              setShowsSettings(true);
+              return;
             }
-            onNext={() => setScreen('review')}
-            onHistory={() => setScreen('history')}
-            onClose={() => setScreen(start)}
-          />
-        )}
-        {screen === 'history' && (
-          <HistoryScreen
-            entries={entries}
-            openId={entries[0]?.id}
-            onPutBack={putBack}
-            onPurge={() => {}}
-          />
-        )}
-        {screen === 'settings' && (
-          <SettingsScreen
-            settings={{ theme, isExpert, checksForUpdates: false }}
-            ownCheck={NOT_ASKED}
-            onOwnLook={() => {}}
-            version="0.1.0"
-            problem={null}
-            onChange={(settings) => {
-              setExpert(settings.isExpert);
-              onTheme(settings.theme === 'dark' ? 'dark' : 'light');
-            }}
-          />
-        )}
-        {screen === 'startup' && (
-          <StartupScreen
-            list={startup}
-            onRead={() => {}}
-            onSettings={() => Promise.resolve()}
-            onSwitch={({ id }, isOn) =>
-              setStartup({
-                ...startup,
-                items: startup.items.map((item) =>
-                  item.id === id ? { ...item, state: isOn ? 'on' : 'off' } : item,
-                ),
-              })
-            }
-          />
-        )}
-        {(screen === 'leftovers' || screen === 'cleanup' || screen === 'extensions') && (
-          <FoundScreen
-            key={screen}
-            feature={screen}
-            list={listOf(screen)}
-            ticked={ticked}
-            onLook={() => setLooked([...looked, screen])}
-            onStop={() => {}}
-            onTick={(ids, isTicked) =>
-              setTicked(tick(data.found[screen].groups, ticked, ids, isTicked))
-            }
-            onReview={() => {
-              const { groups } = data.found[screen];
-              const names = groups.flatMap(({ kind, items }) =>
-                'name' in kind && items.some((item) => ticked.has(item.id)) ? [kind.name] : [],
-              );
-              setTitle(names.length === 1 ? (names[0] ?? '') : 'several apps');
-              setAbout(screen);
-              setScreen('review');
-            }}
-          />
-        )}
-        {screen === 'updates' && (
-          <UpdatesScreen
-            list={hasUpdates ? data.updates : NO_UPDATES}
-            onLook={() => setHasUpdates(true)}
-            onStop={() => {}}
-            onOpen={() => Promise.resolve()}
-          />
-        )}
-      </main>
-    </div>
+            setScreen(id);
+            setTicked(new Set());
+          }}
+        />
+        <main className="flex min-w-0 flex-1 flex-col">
+          {screen === 'apps' && (
+            <AppsScreen
+              list={{
+                ...data.list,
+                apps: data.list.apps.filter((app) => !removed.includes(app.name)),
+              }}
+              loadDetails={data.details}
+              onOpenFolder={() => Promise.resolve()}
+              onRefresh={() => {}}
+              onStop={() => {}}
+              onUninstall={(app) => {
+                setAbout('app');
+                setAppName(app.name);
+                setTitle(app.name);
+                setScreen('review');
+              }}
+            />
+          )}
+          {screen === 'review' && (
+            <ReviewScreen plan={plan} onCancel={() => setScreen(start)} onConfirm={confirm} />
+          )}
+          {screen === 'result' && (
+            <ResultScreen
+              about={about}
+              appName={title}
+              items={results}
+              next={
+                about === 'app'
+                  ? { ...plan, items: plan.items.filter((item) => data.leftInPlace[item.id]) }
+                  : null
+              }
+              onNext={() => setScreen('review')}
+              onHistory={() => setScreen('history')}
+              onClose={() => setScreen(start)}
+            />
+          )}
+          {screen === 'history' && (
+            <HistoryScreen
+              entries={entries}
+              openId={entries[0]?.id}
+              onPutBack={putBack}
+              onPurge={() => {}}
+            />
+          )}
+          {screen === 'startup' && (
+            <StartupScreen
+              list={startup}
+              onRead={() => {}}
+              onSettings={() => Promise.resolve()}
+              onSwitch={({ id }, isOn) =>
+                setStartup({
+                  ...startup,
+                  items: startup.items.map((item) =>
+                    item.id === id ? { ...item, state: isOn ? 'on' : 'off' } : item,
+                  ),
+                })
+              }
+            />
+          )}
+          {(screen === 'leftovers' || screen === 'cleanup' || screen === 'extensions') && (
+            <FoundScreen
+              key={screen}
+              feature={screen}
+              list={listOf(screen)}
+              ticked={ticked}
+              onLook={() => setLooked([...looked, screen])}
+              onStop={() => {}}
+              onTick={(ids, isTicked) =>
+                setTicked(tick(data.found[screen].groups, ticked, ids, isTicked))
+              }
+              onReview={() => {
+                const { groups } = data.found[screen];
+                const names = groups.flatMap(({ kind, items }) =>
+                  'name' in kind && items.some((item) => ticked.has(item.id)) ? [kind.name] : [],
+                );
+                setTitle(names.length === 1 ? (names[0] ?? '') : 'several apps');
+                setAbout(screen);
+                setScreen('review');
+              }}
+            />
+          )}
+          {screen === 'updates' && (
+            <UpdatesScreen
+              list={hasUpdates ? data.updates : NO_UPDATES}
+              onLook={() => setHasUpdates(true)}
+              onStop={() => {}}
+              onOpen={() => Promise.resolve()}
+            />
+          )}
+        </main>
+      </div>
+      {showsSettings && (
+        <SettingsDialog
+          settings={{ theme, isExpert, checksForUpdates: false }}
+          ownCheck={NOT_ASKED}
+          onOwnLook={() => {}}
+          version="0.1.0"
+          problem={null}
+          onClose={() => setShowsSettings(false)}
+          onChange={(settings) => {
+            setExpert(settings.isExpert);
+            onTheme(settings.theme === 'dark' ? 'dark' : 'light');
+          }}
+        />
+      )}
+    </ExpertProvider>
   );
 }

@@ -3,6 +3,7 @@ import { CircleAlert, CircleCheck } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/Button.jsx';
+import { GrowingList } from '../../components/GrowingList.jsx';
 import { addSizes, formatSize } from '../../lib/format.js';
 import { usePlatform } from '../../lib/platform.js';
 
@@ -43,7 +44,7 @@ export function ResultScreen({ about = 'app', appName, items, next, onNext, onHi
         <h1
           ref={heading}
           tabIndex={-1}
-          className="text-headline mt-3 max-w-2xl font-semibold outline-none"
+          className="text-headline mt-3 max-w-2xl font-bold outline-none"
         >
           {t([`about.${about}.result.${headline}`, `result.${headline}`], {
             name: appName,
@@ -66,48 +67,48 @@ export function ResultScreen({ about = 'app', appName, items, next, onNext, onHi
           </div>
         )}
         {left.length > 0 && (
-          <section className="mt-8">
-            <div className="border-control flex items-center justify-between border-b pb-2">
+          <section className="card mt-4 px-5 pt-4 pb-1">
+            <div className="flex items-center justify-between border-b pb-3">
               <h2 className="text-strong font-semibold">{t('result.left')}</h2>
               {next && <Button onPress={onNext}>{t('result.tryAgain')}</Button>}
             </div>
             <ul className="divide-y">
-              {left.map((item) => (
-                <Place key={item.id} item={item}>
-                  {item.left && t(`why.${item.left}`, { context: platform })}
-                </Place>
-              ))}
+              <GrowingList items={left}>
+                {(item) => (
+                  <Place key={item.id} item={item}>
+                    {item.left && t(`why.${item.left}`, { context: platform })}
+                  </Place>
+                )}
+              </GrowingList>
             </ul>
           </section>
         )}
         {moved.length > 0 && (
-          <section className="mt-8">
-            <h2 className="text-strong border-control border-b pb-2 font-semibold">
-              {t('result.moved')}
-            </h2>
+          <section className="card mt-4 px-5 pt-4 pb-1">
+            <h2 className="text-strong border-b pb-3 font-semibold">{t('result.moved')}</h2>
             <ul className="divide-y">
-              {moved.map((item) => (
-                <Place key={item.id} item={item} />
-              ))}
+              <GrowingList items={moved}>
+                {(item) => <Place key={item.id} item={item} />}
+              </GrowingList>
             </ul>
           </section>
         )}
         {gone.length > 0 && (
-          <section className="mt-8">
-            <h2 className="text-strong border-control border-b pb-2 font-semibold">
-              {t('result.gone')}
-            </h2>
+          <section className="card mt-4 px-5 pt-4 pb-1">
+            <h2 className="text-strong border-b pb-3 font-semibold">{t('result.gone')}</h2>
             <ul className="divide-y">
-              {gone.map((item) => (
-                <Place key={item.id} item={item} />
-              ))}
+              <GrowingList items={gone}>
+                {(item) => <Place key={item.id} item={item} />}
+              </GrowingList>
             </ul>
           </section>
         )}
       </div>
-      <footer className="bg-chrome flex shrink-0 justify-end gap-3 border-t px-6 py-3">
-        <Button onPress={onHistory}>{t('result.history')}</Button>
-        <Button look="primary" onPress={onClose}>
+      <footer className="bg-pane flex shrink-0 justify-end gap-3 border-t px-6 py-3">
+        <Button size="large" onPress={onHistory}>
+          {t('result.history')}
+        </Button>
+        <Button look="primary" size="large" onPress={onClose}>
           {t('result.close')}
         </Button>
       </footer>
@@ -124,7 +125,7 @@ export function ResultScreen({ about = 'app', appName, items, next, onNext, onHi
 function Place({ item, children }) {
   return (
     <li className="py-2.5">
-      <p className="font-medium break-words">{item.name}</p>
+      <p className="font-semibold break-words">{item.name}</p>
       <p className="text-caption text-secondary font-mono break-all select-text">{item.place}</p>
       {children && <p className="text-small mt-0.5">{children}</p>}
     </li>

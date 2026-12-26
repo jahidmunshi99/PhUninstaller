@@ -3,13 +3,13 @@
  * docs/12-ADDING-FEATURES.md explains how to add one.
  */
 import {
-  AppWindow,
   BrushCleaning,
-  CircleArrowUp,
-  FolderSearch,
+  FileText,
   History,
-  Power,
+  LayoutGrid,
   Puzzle,
+  RefreshCw,
+  Rocket,
 } from 'lucide-react';
 
 /**
@@ -20,11 +20,11 @@ import {
 
 /** @type {FeatureEntry[]} */
 export const features = [
-  { id: 'apps', icon: AppWindow },
-  { id: 'leftovers', icon: FolderSearch },
-  { id: 'cleanup', icon: BrushCleaning },
-  { id: 'startup', icon: Power },
+  { id: 'apps', icon: LayoutGrid },
+  { id: 'startup', icon: Rocket },
   { id: 'extensions', icon: Puzzle },
-  { id: 'updates', icon: CircleArrowUp },
+  { id: 'leftovers', icon: FileText },
+  { id: 'cleanup', icon: BrushCleaning },
+  { id: 'updates', icon: RefreshCw },
   { id: 'history', icon: History },
 ];

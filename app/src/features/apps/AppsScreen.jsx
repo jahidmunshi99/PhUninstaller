@@ -1,39 +1,34 @@
 /** @file The list of installed apps. */
-import { ArrowDown, ArrowUp, CircleAlert, RotateCw, Search, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { CircleAlert, RotateCw, Square } from 'lucide-react';
+import { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button as AriaButton,
-  Cell,
-  Column,
-  Input,
-  Row,
-  SearchField,
-  Table,
-  TableBody,
-  TableHeader,
-} from 'react-aria-components';
 import { AppTile } from '../../components/AppTile.jsx';
 import { Button } from '../../components/Button.jsx';
+import { GrowingList } from '../../components/GrowingList.jsx';
 import { Notice } from '../../components/Notice.jsx';
-import { ScreenHeader } from '../../components/ScreenHeader.jsx';
-import { formatDay, formatSize } from '../../lib/format.js';
+import { Panes } from '../../components/Panes.jsx';
+import { SearchBox } from '../../components/SearchBox.jsx';
+import { formatSize } from '../../lib/format.js';
 import { usePlatform } from '../../lib/platform.js';
+import { moveWithArrows } from '../../lib/arrow-keys.js';
 import { AppDetails } from './AppDetails.jsx';
 
 /** @typedef {import('./app-list.js').AppItem} AppItem */
-/** @typedef {import('react-aria-components').SortDescriptor} Sort */
+/** @typedef {{ column: string, direction: 'ascending' | 'descending' }} Sort */
 
-const COLUMNS = /** @type {const} */ ([
-  { id: 'name', width: 'w-[33%]' },
-  { id: 'publisher', width: 'w-[24%]' },
-  { id: 'version', width: 'w-[12%]' },
-  { id: 'size', width: 'w-[13%] text-right' },
-  { id: 'installed', width: 'w-[18%]' },
-]);
+/** The ways to sort. What is large or new is more interesting, so it comes first. */
+const SORTS = /** @type {const} */ ({
+  name: 'ascending',
+  publisher: 'ascending',
+  size: 'descending',
+  installed: 'descending',
+});
+
+/** Made once, because comparing hundreds of names without it takes noticeably longer. */
+const collator = new Intl.Collator('en', { numeric: true });
 
 /**
- * The apps in a table, with search, sorting and more about the selected one.
+ * The apps as cards, with search, sorting and more about the selected one.
  *
  * @param {object} props What to show and do.
  * @param {import('./app-list.js').AppList} props.list The apps and how far the scan is.
@@ -45,35 +40,40 @@ const COLUMNS = /** @type {const} */ ([
  * @param {(app: AppItem) => void} props.onUninstall Opens the review of a removal.
  * @returns {import('react').ReactElement} The screen.
  */
-export function AppsScreen({ list, loadDetails, onOpenFolder, onRefresh, onStop, onUninstall }) {
+function Screen({ list, loadDetails, onOpenFolder, onRefresh, onStop, onUninstall }) {
   const { t } = useTranslation();
   const { apps, phase } = list;
-  const platform = usePlatform();
   const [search, setSearch] = useState('');
-  const [sort, setSort] = useState(
-    /** @type {Sort} */ ({ column: 'name', direction: 'ascending' }),
-  );
+  const [column, setColumn] = useState(/** @type {keyof typeof SORTS} */ ('name'));
   const [selectedId, setSelectedId] = useState(/** @type {string | null} */ (null));
 
-  const rows = useMemo(() => findAndSort(apps, search, sort), [apps, search, sort]);
+  const rows = useMemo(
+    () => findAndSort(apps, search, { column, direction: SORTS[column] }),
+    [apps, search, column],
+  );
   // Only an app that can be seen can be acted on.
   const selected = rows.find((app) => app.id === selectedId);
 
   const isBusy = phase === 'reading' || phase === 'measuring';
+  const title = t('nav.apps');
 
   if (phase === 'failed' || (phase === 'ready' && apps.length === 0)) {
     return (
-      <>
-        <ScreenHeader title={t('nav.apps')} />
-        <Notice
-          icon={CircleAlert}
-          title={t(list.problem ? 'apps.failed' : 'apps.empty')}
-          action={<Button onPress={onRefresh}>{t('broken.again')}</Button>}
-        >
-          <p>{t(list.problem ? `problem.${list.problem}` : 'apps.emptyText')}</p>
-          <Holes list={list} />
-        </Notice>
-      </>
+      <Panes
+        title={title}
+        detail={
+          <Notice
+            icon={CircleAlert}
+            title={t(list.problem ? 'apps.failed' : 'apps.empty')}
+            action={<Button onPress={onRefresh}>{t('broken.again')}</Button>}
+          >
+            <p>{t(list.problem ? `problem.${list.problem}` : 'apps.emptyText')}</p>
+          </Notice>
+        }
+        hints={<Holes list={list} />}
+      >
+        {null}
+      </Panes>
     );
   }
 
@@ -88,130 +88,134 @@ export function AppsScreen({ list, loadDetails, onOpenFolder, onRefresh, onStop,
     stopped: t('apps.stopped', { note: count }),
   }[phase];
   return (
-    <>
-      <ScreenHeader title={t('nav.apps')} note={note}>
-        {/* Read out only when the phase changes, not for every measured app. */}
-        <p role="status" className="sr-only">
-          {phase === 'measuring' ? count : note}
-        </p>
-        {isBusy ? (
-          <Button onPress={onStop}>{t('apps.stop')}</Button>
-        ) : (
-          <Button onPress={onRefresh}>
-            <RotateCw size={14} aria-hidden />
-            {t('apps.refresh')}
-          </Button>
-        )}
-        <SearchField
-          aria-label={t('apps.search')}
-          value={search}
-          onChange={setSearch}
-          className="group relative flex items-center"
+    <Panes
+      title={title}
+      actions={
+        <Button
+          look="quiet"
+          size="icon"
+          aria-label={t(isBusy ? 'apps.stop' : 'apps.refresh')}
+          onPress={isBusy ? onStop : onRefresh}
         >
-          <Search size={16} className="text-secondary absolute left-2.5" aria-hidden />
-          <Input
-            placeholder={t('apps.search')}
-            className="focus-ring border-control bg-panel rounded-control placeholder:text-secondary h-8 w-60 border px-8 select-text [&::-webkit-search-cancel-button]:hidden"
-          />
-          <AriaButton
-            aria-label={t('apps.clearSearch')}
-            className="focus-ring rounded-control text-secondary absolute right-1 p-1 group-data-empty:hidden"
+          {isBusy ? <Square size={16} aria-hidden /> : <RotateCw size={18} aria-hidden />}
+        </Button>
+      }
+      controls={
+        <div className="flex gap-2.5">
+          <SearchBox label={t('apps.search')} value={search} onChange={setSearch} />
+          <select
+            aria-label={t('apps.sort.label')}
+            value={column}
+            onChange={(event) =>
+              setColumn(/** @type {keyof typeof SORTS} */ (event.currentTarget.value))
+            }
+            className="focus-ring bg-panel rounded-control h-10 w-24 shrink-0 border px-2"
           >
-            <X size={14} aria-hidden />
-          </AriaButton>
-        </SearchField>
-      </ScreenHeader>
-      <Holes list={list} />
-
-      <div className="min-h-0 flex-1 overflow-y-auto border-t">
-        <Table
-          aria-label={t('nav.apps')}
-          selectionMode="single"
-          selectionBehavior="replace"
-          selectedKeys={selected ? [selected.id] : []}
-          onSelectionChange={(keys) => setSelectedId(String([...keys][0] ?? '') || null)}
-          sortDescriptor={sort}
-          onSortChange={setSort}
-          className="w-full table-fixed"
-        >
-          <TableHeader className="bg-panel sticky top-0 z-10">
-            {COLUMNS.map(({ id, width }) => (
-              <Column
-                key={id}
-                id={id}
-                isRowHeader={id === 'name'}
-                allowsSorting
-                className={`focus-ring text-small text-secondary border-b px-3 py-2 text-left font-medium first:pl-6 last:pr-6 ${width}`}
-              >
-                {({ sortDirection }) => (
-                  <span className="inline-flex items-center gap-1">
-                    {t(`apps.${id}`)}
-                    {sortDirection === 'ascending' && <ArrowUp size={12} aria-hidden />}
-                    {sortDirection === 'descending' && <ArrowDown size={12} aria-hidden />}
-                  </span>
-                )}
-              </Column>
+            {Object.keys(SORTS).map((name) => (
+              <option key={name} value={name}>
+                {t(`apps.sort.${name}`)}
+              </option>
             ))}
-          </TableHeader>
-          <TableBody
-            items={rows}
-            renderEmptyState={() => (
-              <p className="text-secondary px-6 py-8">
-                {phase === 'reading' ? t('apps.reading') : t('apps.none', { search })}
-              </p>
-            )}
-          >
-            {(app) => (
-              <Row
-                className="data-hovered:bg-hover data-selected:bg-accent-soft data-focus-visible:outline-accent h-11 -outline-offset-2 outline-transparent data-focus-visible:outline-2 forced-colors:data-selected:outline-2"
-                onAction={() => setSelectedId(app.id)}
-              >
-                <Cell className="py-0 pr-3 pl-6">
-                  <span className="flex min-w-0 items-center gap-3">
-                    <AppTile name={app.name} icon={app.icon} />
-                    <span className="truncate font-medium" title={app.name}>
-                      {app.name}
-                    </span>
-                  </span>
-                </Cell>
-                <Cell className="text-secondary truncate px-3">
-                  {app.publisher ?? t('apps.unknown')}
-                </Cell>
-                <Cell className="text-secondary truncate px-3 tabular-nums">
-                  {app.version ?? t('apps.unknown')}
-                </Cell>
-                <Cell className="px-3 text-right tabular-nums">
-                  {app.size ? (
-                    formatSize(app.size, platform)
-                  ) : (
-                    <span className="text-secondary">{t('size.pending')}</span>
-                  )}
-                </Cell>
-                <Cell className="text-secondary pr-6 pl-3 whitespace-nowrap tabular-nums">
-                  {formatDay(app.installed)}
-                </Cell>
-              </Row>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-
-      <footer className="bg-chrome flex min-h-16 shrink-0 flex-col justify-center border-t px-6 py-3">
-        {selected ? (
+          </select>
+        </div>
+      }
+      note={
+        <>
+          <p>{note}</p>
+          {/* Read out only when the phase changes, not for every measured app. */}
+          <p role="status" className="sr-only">
+            {phase === 'measuring' ? count : note}
+          </p>
+        </>
+      }
+      hints={<Holes list={list} />}
+      detail={
+        selected ? (
           <AppDetails
             key={selected.id}
             app={selected}
             loadDetails={loadDetails}
             onOpenFolder={onOpenFolder}
-            onUninstall={onUninstall}
           />
         ) : (
-          <p className="text-secondary">{t('apps.choose')}</p>
-        )}
-      </footer>
-    </>
+          <Notice title={title}>
+            <p>{t('apps.chooseText')}</p>
+          </Notice>
+        )
+      }
+      footer={
+        selected && (
+          <>
+            <p className="text-secondary min-w-40 flex-1">{t('apps.promise')}</p>
+            <Button look="primary" size="large" onPress={() => onUninstall(selected)}>
+              {t('apps.uninstall')}
+            </Button>
+          </>
+        )
+      }
+    >
+      {rows.length === 0 && (
+        <p className="text-secondary px-2 py-4">
+          {phase === 'reading' ? t('apps.reading') : t('apps.none', { search })}
+        </p>
+      )}
+      <ul aria-label={title} onKeyDown={moveWithArrows} className="flex flex-col gap-2">
+        <GrowingList items={rows}>
+          {(app, index) => (
+            <AppCard
+              key={app.id}
+              app={app}
+              isSelected={app === selected}
+              isTabStop={selected ? app === selected : index === 0}
+              onSelect={setSelectedId}
+            />
+          )}
+        </GrowingList>
+      </ul>
+    </Panes>
   );
 }
+
+/** Scans in the background draw the window again, and must not draw this screen with it. */
+export const AppsScreen = memo(Screen);
+
+/**
+ * One app. It is drawn again only when something in it has changed.
+ *
+ * @param {{ app: AppItem, isSelected: boolean, isTabStop: boolean, onSelect: (id: string) => void }} props
+ *   The app, if it is selected, if the Tab key stops here, and what selects it.
+ * @returns {import('react').ReactElement} The card.
+ */
+function Card({ app, isSelected, isTabStop, onSelect }) {
+  const { t } = useTranslation();
+  const platform = usePlatform();
+  return (
+    <li>
+      <button
+        type="button"
+        aria-current={isSelected || undefined}
+        tabIndex={isTabStop ? 0 : -1}
+        onClick={() => onSelect(app.id)}
+        className="list-card focus-ring hover:border-control aria-[current]:border-accent aria-[current]:bg-accent-soft forced-colors:aria-[current]:outline-2"
+      >
+        <AppTile name={app.name} icon={app.icon} />
+        <span className="min-w-0 flex-1">
+          <span className="text-strong block truncate font-semibold" title={app.name}>
+            {app.name}
+          </span>
+          <span className="text-small text-secondary block truncate">
+            {t(app.scope === 'allUsers' ? 'apps.scopeAll' : 'apps.scopeUser')}
+          </span>
+        </span>
+        <span className={`shrink-0 tabular-nums ${app.size ? 'font-semibold' : 'text-secondary'}`}>
+          {app.size ? formatSize(app.size, platform) : t('size.pending')}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+const AppCard = memo(Card);
 
 /**
  * Says what is missing in the list.
@@ -225,7 +229,7 @@ function Holes({ list }) {
   if (list.unreadable > 0) holes.push(t('apps.unreadable', { count: list.unreadable }));
   if (holes.length === 0) return null;
   return (
-    <ul className="text-warning flex shrink-0 flex-col gap-1 px-6 pb-3">
+    <ul className="text-warning text-small flex shrink-0 flex-col gap-1 px-1.5 pb-3">
       {holes.map((hole) => (
         <li key={hole}>{hole}</li>
       ))}
@@ -264,6 +268,6 @@ export function findAndSort(apps, search, sort) {
       const [a, b] = [value(one), value(other)];
       if (a === null || b === null) return Number(a === null) - Number(b === null);
       if (typeof a === 'number' && typeof b === 'number') return sign * (a - b);
-      return sign * String(a).localeCompare(String(b), 'en', { numeric: true });
+      return sign * collator.compare(String(a), String(b));
     });
 }

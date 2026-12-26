@@ -32,8 +32,8 @@ export function FullDiskAccess() {
 
   if (access === 'notNeeded') return null;
   return (
-    <section className="flex max-w-prose flex-col items-start gap-2">
-      <h2 className="text-strong font-semibold">{t('settings.access.title')}</h2>
+    <section className="card flex shrink-0 flex-col items-start gap-2 px-5 py-4">
+      <h3 className="text-strong font-semibold">{t('settings.access.title')}</h3>
       <p role="status" className="font-medium">
         {t(`settings.access.${access}`)}
       </p>

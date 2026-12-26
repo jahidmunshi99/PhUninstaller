@@ -1,16 +1,20 @@
-/** @file The Startup screen: what starts by itself, with a switch for each item. */
+/** @file The Startup Programs screen: what starts by itself, with a switch for each item. */
 import { CircleAlert, CircleCheck, LoaderCircle, RotateCw } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/Button.jsx';
+import { Facts, HeadCard } from '../../components/Facts.jsx';
 import { Notice } from '../../components/Notice.jsx';
-import { ScreenHeader } from '../../components/ScreenHeader.jsx';
+import { Panes } from '../../components/Panes.jsx';
+import { SearchBox } from '../../components/SearchBox.jsx';
 import { Switch } from '../../components/Switch.jsx';
 import { openSystemPage } from '../../lib/ipc.js';
 import { usePlatform } from '../../lib/platform.js';
 import { useStartup } from './useStartup.js';
 
 /** @typedef {import('../../lib/schemas.js').StartupItem} StartupItem */
+
+const FILTERS = /** @type {const} */ (['all', 'on', 'off']);
 
 /**
  * The screen with the list of the engine.
@@ -34,7 +38,7 @@ export function StartupPage({ isBusy }) {
 }
 
 /**
- * Shows the items in two groups: those of the user, and those of all users.
+ * Shows the items, all of them or only those that are on or off.
  *
  * @param {object} props What to show and do.
  * @param {import('./useStartup.js').StartupList} props.list The items.
@@ -59,148 +63,234 @@ export function StartupScreen({
   const { t } = useTranslation();
   const platform = usePlatform();
   const [isNotOpened, setNotOpened] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState(/** @type {(typeof FILTERS)[number]} */ ('all'));
+  const [openId, setOpenId] = useState('');
   const { phase, items, unreadable } = list;
   const title = t('nav.startup');
 
   if (phase !== 'ready') {
     const isFailed = phase === 'failed';
     return (
-      <>
-        <ScreenHeader title={title} />
-        <Notice
-          icon={isFailed ? CircleAlert : LoaderCircle}
-          title={t(`startup.${phase}`)}
-          action={
-            isFailed && (
-              <Button look="primary" onPress={onRead}>
-                {t('broken.again')}
-              </Button>
-            )
-          }
-        >
-          {isFailed ? (
-            <p role="alert">{t(`problem.${list.problem ?? 'INTERNAL'}`)}</p>
-          ) : (
-            <p role="status">{t('startup.readingText')}</p>
-          )}
-        </Notice>
-      </>
+      <Panes
+        title={title}
+        detail={
+          <Notice
+            icon={isFailed ? CircleAlert : LoaderCircle}
+            title={t(`startup.${phase}`)}
+            action={
+              isFailed && (
+                <Button look="primary" onPress={onRead}>
+                  {t('broken.again')}
+                </Button>
+              )
+            }
+          >
+            {isFailed ? (
+              <p role="alert">{t(`problem.${list.problem ?? 'INTERNAL'}`)}</p>
+            ) : (
+              <p role="status">{t('startup.readingText')}</p>
+            )}
+          </Notice>
+        }
+      >
+        {null}
+      </Panes>
     );
   }
 
-  const groups = /** @type {const} */ (['currentUser', 'allUsers'])
-    .map((scope) => ({ scope, items: items.filter((item) => item.scope === scope) }))
-    .filter((group) => group.items.length > 0);
-  const note = t('startup.note', {
-    items: t('startup.count', { count: items.length }),
-    on: items.filter((item) => item.state === 'on').length,
-  });
+  const wanted = search.trim().toLocaleLowerCase();
+  const shown = items.filter(
+    (item) =>
+      (filter === 'all' || item.state === filter) &&
+      [item.name, item.app].some((text) => text?.toLocaleLowerCase().includes(wanted)),
+  );
+  const open = shown.find((item) => item.id === openId);
   return (
-    <>
-      <ScreenHeader title={title} note={note}>
-        <Button
-          onPress={() =>
-            onSettings().then(
-              () => setNotOpened(false),
-              () => setNotOpened(true),
-            )
-          }
-        >
-          {t('startup.settings')}
+    <Panes
+      title={title}
+      actions={
+        <Button look="quiet" size="icon" aria-label={t('startup.again')} onPress={onRead}>
+          <RotateCw size={18} aria-hidden />
         </Button>
-        <Button onPress={onRead}>
-          <RotateCw size={14} aria-hidden />
-          {t('startup.again')}
-        </Button>
-      </ScreenHeader>
-      <div className="flex max-h-40 shrink-0 flex-col gap-1 overflow-y-auto px-6 pb-3">
-        <p className="text-secondary max-w-prose">{t('startup.about', { context: platform })}</p>
-        <div role="alert" className="text-danger">
-          {notSwitched && (
-            <p>
-              {t('startup.left', {
-                name: notSwitched.name,
-                why: t(notSwitched.why, { context: platform }),
-              })}
+      }
+      controls={
+        <>
+          <SearchBox label={t('startup.search')} value={search} onChange={setSearch} />
+          <div
+            role="group"
+            aria-label={t('startup.filter')}
+            className="bg-chrome rounded-control flex p-1"
+          >
+            {FILTERS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={filter === id}
+                onClick={() => setFilter(id)}
+                className="focus-ring text-secondary aria-pressed:bg-panel aria-pressed:text-primary min-w-0 flex-auto rounded-lg px-1 py-1.5 font-semibold whitespace-nowrap aria-pressed:shadow-sm forced-colors:aria-pressed:outline-2"
+              >
+                {t(`startup.filters.${id}`)}
+              </button>
+            ))}
+          </div>
+        </>
+      }
+      note={<p>{t('startup.count', { count: shown.length })}</p>}
+      hints={
+        <div className="text-small flex shrink-0 flex-col gap-1 px-1.5">
+          <div role="alert" className="text-danger">
+            {notSwitched && (
+              <p className="pb-3">
+                {t('startup.left', {
+                  name: notSwitched.name,
+                  why: t(notSwitched.why, { context: platform }),
+                })}
+              </p>
+            )}
+          </div>
+          {unreadable.map((place) => (
+            <p key={place} className="text-warning pb-3 break-all">
+              {t('startup.unreadable', { place })}
             </p>
-          )}
-          {isNotOpened && <p>{t('startup.notOpened', { context: platform })}</p>}
-        </div>
-        {unreadable.map((place) => (
-          <p key={place} className="text-warning break-all">
-            {t('startup.unreadable', { place })}
-          </p>
-        ))}
-      </div>
-      {items.length === 0 ? (
-        <Notice icon={CircleCheck} title={t('startup.empty')}>
-          <p>{t('startup.emptyText')}</p>
-        </Notice>
-      ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto border-t pb-8">
-          {groups.map((group) => (
-            <section key={group.scope} className="px-6 pt-4">
-              <h2 className="text-strong font-semibold">{t(`startup.groups.${group.scope}`)}</h2>
-              <ul className="mt-2 divide-y border-y">
-                {group.items.map((item) => (
-                  <Item
-                    key={item.id}
-                    item={item}
-                    isBusy={isBusy}
-                    isSwitching={item.id === busyId}
-                    onChange={(isOn) => onSwitch(item, isOn)}
-                  />
-                ))}
-              </ul>
-            </section>
           ))}
         </div>
+      }
+      detail={
+        open ? (
+          <Details item={open} />
+        ) : (
+          <Notice
+            icon={items.length === 0 ? CircleCheck : undefined}
+            title={items.length === 0 ? t('startup.empty') : title}
+            action={
+              <Button
+                onPress={() =>
+                  onSettings().then(
+                    () => setNotOpened(false),
+                    () => setNotOpened(true),
+                  )
+                }
+              >
+                {t('startup.settings')}
+              </Button>
+            }
+          >
+            {items.length === 0 && <p>{t('startup.emptyText')}</p>}
+            <p>{t('startup.about', { context: platform })}</p>
+            {isNotOpened && (
+              <p role="alert" className="text-danger">
+                {t('startup.notOpened', { context: platform })}
+              </p>
+            )}
+          </Notice>
+        )
+      }
+    >
+      {items.length > 0 && shown.length === 0 && (
+        <p className="text-secondary px-2 py-4">{t('startup.none')}</p>
       )}
-    </>
+      <ul className="flex flex-col gap-2">
+        {shown.map((item) => (
+          <Item
+            key={item.id}
+            item={item}
+            isOpen={item.id === openId}
+            isBusy={isBusy}
+            isSwitching={item.id === busyId}
+            onOpen={() => setOpenId(item.id)}
+            onChange={(isOn) => onSwitch(item, isOn)}
+          />
+        ))}
+      </ul>
+    </Panes>
   );
 }
 
 /**
- * One item with its switch, or with the reason why it has none.
+ * One item with its switch, or with a sign that something else decides.
  *
- * @param {{ item: StartupItem, isBusy: boolean, isSwitching: boolean, onChange: (isOn: boolean) => void }} props
- *   The item, if nothing can be switched now, if this one is being switched, and what to do then.
- * @returns {import('react').ReactElement} The row.
+ * @param {{ item: StartupItem, isOpen: boolean, isBusy: boolean, isSwitching: boolean, onOpen: () => void, onChange: (isOn: boolean) => void }} props
+ *   The item, if it is chosen, if nothing can be switched now, if this one is being switched, and
+ *   what to do.
+ * @returns {import('react').ReactElement} The card.
  */
-function Item({ item, isBusy, isSwitching, onChange }) {
+function Item({ item, isOpen, isBusy, isSwitching, onOpen, onChange }) {
   const { t } = useTranslation();
   const facts = [
-    item.app && item.app !== item.name && t('startup.of', { app: item.app }),
-    t(item.isAtStart ? `startup.source.${item.source}` : 'startup.onDemand'),
-    item.source === 'agent' && item.scope === 'allUsers' && t('startup.onlyYou'),
-    item.needsAdmin && !item.fixed && t('startup.admin'),
-    item.fixed && t(`startup.fixed.${item.fixed}`),
+    t(`startup.kinds.${item.source}`),
+    item.needsAdmin && !item.fixed && t('startup.needsAdmin'),
+    (item.fixed || item.state === 'unknown') && t(`startup.state.${item.state}`),
+    isSwitching && t('startup.state.switching'),
   ].filter(Boolean);
   return (
-    <li className="flex items-start gap-4 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="font-medium break-words">{item.name}</p>
-        {item.command && (
-          <p className="text-caption text-secondary font-mono break-all select-text">
-            {item.command}
-          </p>
-        )}
-        <p className="text-small text-secondary mt-0.5">{facts.join(' · ')}</p>
-        {item.isMissing && <p className="text-small text-warning mt-0.5">{t('startup.missing')}</p>}
-      </div>
-      <div className="mt-0.5 flex shrink-0 items-center gap-3">
-        <span className="text-secondary" aria-hidden={!item.fixed}>
-          {t(`startup.state.${isSwitching ? 'switching' : item.state}`)}
+    <li
+      className={`list-card ${isOpen ? 'border-accent bg-accent-soft forced-colors:outline-2' : 'hover:border-control'}`}
+    >
+      <button
+        type="button"
+        aria-current={isOpen || undefined}
+        onClick={onOpen}
+        className="focus-ring rounded-control -my-2.5 min-w-0 flex-1 self-stretch py-2.5 text-left"
+      >
+        <span className="text-strong block truncate font-semibold" title={item.name}>
+          {item.name}
         </span>
-        {!item.fixed && (
-          <Switch
-            aria-label={t('startup.switch', { name: item.name })}
-            isSelected={item.state === 'on'}
-            isDisabled={isBusy}
-            onChange={onChange}
-          />
+        <span className="text-small text-secondary block">{facts.join(' · ')}</span>
+        {item.isMissing && (
+          <span className="text-small text-warning block">{t('startup.missing')}</span>
         )}
-      </div>
+      </button>
+      {item.fixed ? (
+        <span className="bg-hover text-caption shrink-0 rounded-full px-2.5 py-0.5 font-bold uppercase">
+          {t('startup.managed')}
+        </span>
+      ) : (
+        <Switch
+          aria-label={t('startup.switch', { name: item.name })}
+          isSelected={item.state === 'on'}
+          isDisabled={isBusy}
+          onChange={onChange}
+        />
+      )}
     </li>
+  );
+}
+
+/**
+ * Everything about one item.
+ *
+ * @param {{ item: StartupItem }} props The item.
+ * @returns {import('react').ReactElement} The facts.
+ */
+function Details({ item }) {
+  const { t } = useTranslation();
+  /** @type {[string, string][]} */
+  const facts = [
+    [t('startup.facts.command'), item.command ?? t('apps.unknown')],
+    [t('startup.facts.app'), item.app ?? t('apps.unknown')],
+    [
+      t('startup.facts.start'),
+      t(item.isAtStart ? `startup.source.${item.source}` : 'startup.onDemand'),
+    ],
+    [t('startup.facts.scope'), t(`apps.scopes.${item.scope}`)],
+  ];
+  if (!item.fixed) {
+    facts.push([
+      t('startup.facts.rights'),
+      t(item.needsAdmin ? 'startup.admin' : 'startup.noAdmin'),
+    ]);
+  }
+  return (
+    <section aria-label={item.name} className="flex flex-col gap-4">
+      <HeadCard name={item.name} aside={t(`startup.state.${item.state}`)}>
+        {item.fixed && <p className="text-secondary mt-1">{t(`startup.fixed.${item.fixed}`)}</p>}
+        {item.source === 'agent' && item.scope === 'allUsers' && (
+          <p className="text-secondary mt-1">{t('startup.onlyYou')}</p>
+        )}
+        {item.isMissing && <p className="text-warning mt-1">{t('startup.missing')}</p>}
+      </HeadCard>
+      <Facts facts={facts} />
+    </section>
   );
 }

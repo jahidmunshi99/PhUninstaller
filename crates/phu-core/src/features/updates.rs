@@ -59,6 +59,16 @@ pub struct UpdatesFound {
     pub failed: Vec<UpdateSource>,
 }
 
+/// An app that has the newest version.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurrentApp {
+    /// Its name.
+    pub name: String,
+    /// The version on this computer.
+    pub version: Option<String>,
+}
+
 /// What the scan sends to the interface.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -82,8 +92,8 @@ pub enum UpdateRow {
     /// The last row.
     #[serde(rename_all = "camelCase")]
     Summary {
-        /// How many apps have the newest version.
-        current: usize,
+        /// The apps that have the newest version.
+        current: Vec<CurrentApp>,
         /// The names of the apps that no source knows.
         not_checked: Vec<String>,
         /// The sources that did not answer.
@@ -138,11 +148,14 @@ impl Updates {
             .collect();
         let mut pages = HashMap::new();
         let mut rows = Vec::new();
-        let (mut current, mut not_checked) = (0, Vec::new());
+        let (mut current, mut not_checked) = (Vec::new(), Vec::new());
         for app in apps {
             match checked.remove(&app.id) {
                 None => not_checked.push(app.name),
-                Some(it) if !it.is_newer => current += 1,
+                Some(it) if !it.is_newer => current.push(CurrentApp {
+                    name: app.name,
+                    version: app.version,
+                }),
                 Some(it) => {
                     let page = it.page.filter(|page| is_web_page(page));
                     rows.push(UpdateRow::Update {
@@ -160,7 +173,7 @@ impl Updates {
         // No names here: a log file may be sent to somebody.
         tracing::info!(
             newer = rows.len(),
-            current,
+            current = current.len(),
             not_checked = not_checked.len(),
             failed = ?found.failed,
             "The updates were looked for"
@@ -287,7 +300,10 @@ mod tests {
                 has_page: true,
             },
             UpdateRow::Summary {
-                current: 12,
+                current: vec![CurrentApp {
+                    name: "Fern Weather".into(),
+                    version: Some("2.0".into()),
+                }],
                 not_checked: vec!["Tidal Chat".into()],
                 failed: vec![UpdateSource::Homebrew],
             },

@@ -53,9 +53,9 @@ Open History, choose the removal and press "Put back". This works for whole remo
 
 | Screen | Good to know |
 |---|---|
-| Startup | Switching an item off deletes nothing. Services, scheduled tasks and the login items of macOS are not listed |
+| Startup Programs | Switching an item off deletes nothing. Services, scheduled tasks and the login items of macOS are not listed |
 | Extensions | Browser extensions are only shown. Remove them in the browser. Old installers and plug-ins can be moved to the bin |
-| Leftovers | Files of apps that are gone. Expert mode in the settings also shows folders whose owner is unknown. Look closely at those |
+| Remaining Files | Files of apps that are gone. Expert mode, the switch at the top right, also shows folders whose owner is unknown. Look closely at those |
 | Cleanup | Caches, logs and developer files. Space comes back when you empty the bin |
 | Updates | Looks for newer versions when you press the button. It opens the page of the publisher and installs nothing. "Not checked" means that nobody could say, so there may be a newer version |
 

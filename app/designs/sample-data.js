@@ -681,7 +681,15 @@ export function sampleUpdates(platform) {
       source: sources[index] ?? 'winGet',
       hasPage: true,
     })),
-    summary: { current: 18, notChecked: ['Granite Backup', 'Kettle Timer'], failed: [] },
+    summary: {
+      current: [
+        { name: 'Fern Weather', version: '2.0' },
+        { name: 'Marble Chess', version: '5.3.0' },
+        { name: 'Paperboat Reader', version: '3.9.4' },
+      ],
+      notChecked: ['Granite Backup', 'Kettle Timer'],
+      failed: [],
+    },
     problem: null,
   };
 }

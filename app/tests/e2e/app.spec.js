@@ -134,8 +134,9 @@ test('every screen opens and can be used by everyone', async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     for (const name of await page.getByRole('navigation').getByRole('button').allInnerTexts()) {
       await page.getByRole('button', { name, exact: true }).click();
-      await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+      await expect(page.getByRole('heading', { name, exact: true }).first()).toBeVisible();
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      if (name === 'Settings') await page.getByRole('button', { name: 'Done' }).click();
     }
   }
 });
@@ -166,12 +167,18 @@ test('without an engine the window says so', async ({ page }) => {
 test('the smallest window shows everything', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 560 });
   await open(page);
-  await page.getByRole('row', { name: /Example 0/ }).click();
+  await page.getByRole('button', { name: /^Example 0/ }).click();
+  await expect(page.getByRole('button', { name: 'Uninstall', exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  await page.getByRole('button', { name: 'Open folder' }).scrollIntoViewIfNeeded();
   await expect(page.getByRole('button', { name: 'Open folder' })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByText('Example Ltd', { exact: true })).toBeInViewport({ ratio: 1 });
+  await page.getByText('Signed by Example Ltd').scrollIntoViewIfNeeded();
+  await expect(page.getByText('Signed by Example Ltd')).toBeInViewport({ ratio: 1 });
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('radio')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -180,12 +187,18 @@ test('the smallest window shows everything', async ({ page }) => {
 
 test('a long list can be searched and sorted', async ({ page }) => {
   await open(page, [], 300);
-  await expect(page.getByText('300 apps, 3 system entries hidden').first()).toBeVisible();
-  await page.getByRole('columnheader', { name: 'Size' }).click();
-  await page.getByRole('columnheader', { name: 'Size' }).click();
-  await expect(page.getByRole('row').nth(1)).toContainText('Example 299');
+  await expect(page.getByText('300 applications, 3 system entries hidden').first()).toBeVisible();
+  const apps = page.getByRole('list', { name: 'Applications' }).getByRole('button');
+  await page.getByRole('combobox', { name: 'Sort by' }).selectOption('Size');
+  await expect(apps.first()).toContainText('Example 299');
+  // Not all are drawn at once, and more come before the end is reached.
+  expect(await apps.count()).toBeLessThan(300);
+  await expect(async () => {
+    await apps.last().scrollIntoViewIfNeeded();
+    expect(await apps.count()).toBe(300);
+  }).toPass();
   await page.getByRole('searchbox').fill('example 42');
-  await expect(page.getByRole('row')).toHaveCount(2);
+  await expect(apps).toHaveCount(1);
 });
 
 test('a removal can be followed by everyone in the smallest window', async ({ page }) => {
@@ -194,7 +207,7 @@ test('a removal can be followed by everyone in the smallest window', async ({ pa
   const heading = page.getByRole('heading', { level: 1 });
   const expectAccessible = async () =>
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await page.getByRole('row', { name: /Example 0/ }).click();
+  await page.getByRole('button', { name: /^Example 0/ }).click();
   await page.getByRole('button', { name: 'Uninstall', exact: true }).click();
   await expect(heading).toBeFocused();
   await expectAccessible();
@@ -206,14 +219,18 @@ test('a removal can be followed by everyone in the smallest window', async ({ pa
   await expect(heading).toContainText('1 item was left in place');
   await expectAccessible();
   await page.getByRole('button', { name: 'Open History' }).click();
-  await page.getByRole('button', { name: /Example/, expanded: false }).click();
+  await page
+    .getByRole('list')
+    .last()
+    .getByRole('button', { name: /Example/ })
+    .click();
   await page.getByRole('button', { name: 'Delete permanently' }).click();
   await expect(page.getByRole('button', { name: 'Yes, delete permanently' })).toBeVisible();
   await expectAccessible();
 });
 
 for (const { screen, look } of [
-  { screen: 'Leftovers', look: 'Look for leftovers' },
+  { screen: 'Remaining Files', look: 'Look for remaining files' },
   { screen: 'Cleanup', look: 'Look for files to clear' },
   { screen: 'Extensions', look: 'Look for extensions' },
 ]) {
@@ -225,13 +242,17 @@ for (const { screen, look } of [
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page.getByRole('button', { name: screen, exact: true }).click();
     await page.getByRole('button', { name: look }).click();
-    const review = page.getByRole('button', { name: 'Review selection' });
+    const review = page.getByRole('button', { name: 'Remove', exact: true });
     await expect(review).toBeDisabled();
     await expect(review).toBeInViewport({ ratio: 1 });
     await expectAccessible();
+    if (screen !== 'Remaining Files') {
+      await page.getByRole('button', { name: /^App caches/ }).click();
+      await expectAccessible();
+    }
     await page.getByRole('checkbox', { name: 'Everything of App caches' }).focus();
     await page.keyboard.press('Space');
-    await expect(page.getByText('1 item selected')).toBeVisible();
+    await expect(page.locator('footer').getByText('1 item selected')).toBeVisible();
     await review.click();
     await expect(heading).toBeFocused();
     await expectAccessible();
@@ -247,7 +268,7 @@ for (const { screen, look } of [
 test('startup items can be switched with the keyboard in the smallest window', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 560 });
   await open(page);
-  await page.getByRole('button', { name: 'Startup' }).click();
+  await page.getByRole('button', { name: 'Startup Programs' }).click();
   const chat = page.getByRole('switch', { name: 'Start Tidal Chat by itself' });
   await expect(chat).toBeChecked();
   await expect(page.locator('li').filter({ has: chat })).toBeInViewport({ ratio: 1 });
@@ -263,11 +284,16 @@ test('newer versions can be read by everyone in the smallest window', async ({ p
   await open(page);
   await page.getByRole('button', { name: 'Updates' }).click();
   await page.getByRole('button', { name: 'Look for newer versions' }).click();
-  await expect(page.getByRole('button', { name: 'Open page of Harbor Notes' })).toBeVisible();
+  await page.getByRole('button', { name: /^Harbor Notes/ }).click();
+  await expect(page.getByRole('button', { name: 'Open page of Harbor Notes' })).toBeInViewport({
+    ratio: 1,
+  });
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByText('Look for a new version when').click();
+  await page.getByRole('switch', { name: 'Check for a new version automatically' }).focus();
+  await page.keyboard.press('Space');
   await expect(page.getByText('Version 1.0.0 is out.')).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Applications' }).click();
   await expect(page.getByText('Version 1.0.0 is out.')).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);

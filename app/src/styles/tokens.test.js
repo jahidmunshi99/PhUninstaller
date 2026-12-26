@@ -42,7 +42,7 @@ function contrast(one, other) {
   return (light + 0.05) / (dark + 0.05);
 }
 
-const surfaces = ['surface-chrome', 'surface-panel', 'surface-hover'];
+const surfaces = ['surface-chrome', 'surface-pane', 'surface-panel', 'surface-hover'];
 const signs = [
   'text-primary',
   'text-secondary',
@@ -57,7 +57,14 @@ const pairs = [
   ['text-primary', 'accent-soft', 4.5],
   ['text-secondary', 'accent-soft', 4.5],
   ['accent-base', 'accent-soft', 4.5],
+  ['warning-base', 'warning-soft', 4.5],
+  ['text-primary', 'warning-soft', 4.5],
+  ['brand-text', 'brand-top', 4.5],
+  ['brand-text', 'brand-middle', 4.5],
+  ['brand-text', 'brand-bottom', 4.5],
+  ['brand-active-text', 'brand-active', 4.5],
   ['line-control', 'surface-panel', 3],
+  ['line-control', 'surface-pane', 3],
   ['line-control', 'surface-chrome', 3],
 ];
 

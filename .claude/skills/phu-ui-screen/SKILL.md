@@ -23,5 +23,6 @@ Read first: `docs/08-UI-UX.md`. A new screen needs a sketch the owner has approv
 - [ ] A long path and a long app name do not break the layout.
 - [ ] Red is used only for permanent deletion and errors.
 - [ ] The screen says what cannot be undone, before the click.
-- [ ] No text, icon or layout is copied from the reference app.
+- [ ] Name, logo, drawings and texts are our own. The layout follows decision 0008.
+- [ ] A long list uses `GrowingList`, and its rows are memoized.
 - [ ] Vitest for the states, Playwright with axe for the flow.

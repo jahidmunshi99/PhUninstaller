@@ -1,14 +1,20 @@
 {
   "nav": {
     "label": "Screens",
+    "app": "PhUninstaller",
+    "version": "v{{version}}",
     "apps": "Applications",
-    "leftovers": "Leftovers",
+    "leftovers": "Remaining Files",
     "cleanup": "Cleanup",
-    "startup": "Startup",
+    "startup": "Startup Programs",
     "extensions": "Extensions",
     "updates": "Updates",
     "history": "History",
     "settings": "Settings"
+  },
+  "search": {
+    "placeholder": "Search",
+    "clear": "Clear search"
   },
   "size": {
     "unknown": "Unknown",
@@ -25,7 +31,6 @@
       "light": "Light",
       "dark": "Dark"
     },
-    "about": "About",
     "version": "PhUninstaller {{version}}",
     "license": "Free and open source, under the MIT License.",
     "access": {
@@ -40,14 +45,13 @@
     },
     "expert": {
       "title": "Expert mode",
-      "label": "Also show folders with an unknown owner",
-      "text": "Leftovers then also lists folders that no installed app seems to use. PhUninstaller cannot tell whose they are, so you can only move one at a time."
+      "text": "Remaining Files then also lists folders that no installed app seems to use. PhUninstaller cannot tell whose they are, so you can only move one at a time."
     },
     "updates": {
-      "title": "New versions of PhUninstaller",
-      "label": "Look for a new version when PhUninstaller starts",
-      "text": "PhUninstaller asks GitHub for the newest version number and sends nothing about you or your apps. It installs nothing.",
-      "now": "Look now",
+      "title": "This version",
+      "label": "Check for a new version automatically",
+      "text": "At every start, PhUninstaller asks GitHub for the newest version number. It sends nothing about you or your apps, and it installs nothing.",
+      "now": "Check now",
       "looking": "Asking GitHub",
       "none": "There is no released version yet.",
       "current": "You have the newest version.",
@@ -55,7 +59,8 @@
       "open": "Open the page",
       "later": "Not now",
       "notOpened": "The browser did not open."
-    }
+    },
+    "done": "Done"
   },
   "problem": {
     "SETTINGS_UNREADABLE": "Your settings could not be read, so the default settings are used for now.",
@@ -86,26 +91,16 @@
     "again": "Try again"
   },
   "apps": {
-    "count_one": "{{count}} app",
-    "count_other": "{{count}} apps",
     "hidden_one": "{{count}} system entry hidden",
     "hidden_other": "{{count}} system entries hidden",
     "note": "{{apps}}, {{hidden}}",
     "search": "Search apps",
-    "clearSearch": "Clear search",
-    "name": "Name",
-    "publisher": "Publisher",
-    "version": "Version",
-    "size": "Size",
-    "installed": "Installed",
     "unknown": "Unknown",
     "none": "No app matches “{{search}}”.",
     "scopeUser": "Installed for you",
     "scopeAll": "Installed for all users",
-    "running": "Running now",
     "openFolder": "Open folder",
     "uninstall": "Uninstall",
-    "choose": "Select an app to see more about it.",
     "reading": "Reading the installed apps",
     "measuring": "{{note}}. Measuring sizes, {{measured}} of {{count}}",
     "stopped": "{{note}}. Measuring was stopped",
@@ -125,18 +120,7 @@
       "userApplications": "The Applications folder in your home folder could not be read, so its apps are missing here."
     },
     "loading": "Reading more about this app",
-    "workedOut": "(worked out, not recorded by the system)",
-    "facts": {
-      "folder": "Folder",
-      "signature": "Signed by",
-      "source": "Listed in",
-      "identifier": "Name in the system"
-    },
-    "signatures": {
-      "notSigned": "Not signed",
-      "invalid": "The signature is not valid",
-      "unknown": "Could not be checked"
-    },
+    "workedOut": "Worked out, not recorded by the system",
     "sources": {
       "windowsRegistry": "Windows registry",
       "windowsMsi": "Windows registry, by Windows Installer",
@@ -145,7 +129,46 @@
       "windowsStore": "Microsoft Store and app packages",
       "macBundle": "Applications folder",
       "macAppStore": "Mac App Store"
-    }
+    },
+    "count_one": "{{count}} application",
+    "count_other": "{{count}} applications",
+    "chooseText": "Select an application to see what is known about it, and what would go with it.",
+    "promise": "You see everything that would be removed before anything moves.",
+    "sort": {
+      "label": "Sort by",
+      "name": "Name",
+      "publisher": "Publisher",
+      "size": "Size",
+      "installed": "Installed"
+    },
+    "general": "General",
+    "facts": {
+      "developer": "Developer",
+      "verification": "App verification",
+      "status": "Status",
+      "version": "Version",
+      "identifier": "Identifier",
+      "scope": "Installed for",
+      "location": "Location",
+      "installed": "Installed on",
+      "source": "Listed in"
+    },
+    "scopes": {
+      "currentUser": "Only you",
+      "allUsers": "All users"
+    },
+    "signatures": {
+      "signed": "Signed by {{by}}",
+      "notSigned": "Not signed",
+      "invalid": "The signature is not valid",
+      "unknown": "Could not be checked"
+    },
+    "states": {
+      "running": "Running",
+      "notRunning": "Not running",
+      "unknown": "Unknown"
+    },
+    "pending": "Reading"
   },
   "review": {
     "title": "Remove {{name}}?",
@@ -241,7 +264,6 @@
     "found_other": "{{count}} more items were found after the uninstaller ran. They were not removed."
   },
   "history": {
-    "note": "Everything PhUninstaller has moved, newest first",
     "items_one": "{{count}} item, {{size}}",
     "items_other": "{{count}} items, {{size}}",
     "putBack": "Put back",
@@ -258,8 +280,8 @@
     "failed": "The history could not be read",
     "unreadable_one": "{{count}} removal could not be read and is missing here.",
     "unreadable_other": "{{count}} removals could not be read and are missing here.",
-    "stayed_one": "{{count}} item could not be changed. Open the entry to see why.",
-    "stayed_other": "{{count}} items could not be changed. Open the entry to see why.",
+    "stayed_one": "{{count}} item could not be changed. The reason is beside it.",
+    "stayed_other": "{{count}} items could not be changed. The reason is beside it.",
     "interrupted": "PhUninstaller was stopped in the middle of this removal. This is what had been moved.",
     "quarantine_one": "{{count}} item is kept in PhUninstaller’s quarantine, {{size}}.",
     "quarantine_other": "{{count}} items are kept in PhUninstaller’s quarantine, {{size}}.",
@@ -268,7 +290,10 @@
     "purgeQuestion_other": "Delete {{count}} items permanently? They cannot be put back after that.",
     "purgeConfirm": "Yes, delete permanently",
     "purgeCancel": "Keep",
-    "purged": "Deleted permanently"
+    "purged": "Deleted permanently",
+    "count_one": "{{count}} removal",
+    "count_other": "{{count}} removals",
+    "about": "Everything PhUninstaller has moved, with the place it came from. Choose a removal to look through it or to put it back."
   },
   "working": {
     "start": "Starting the removal of {{name}}",
@@ -307,7 +332,7 @@
   "found": {
     "count_one": "{{count}} item, {{size}}",
     "count_other": "{{count}} items, {{size}}",
-    "measuring": "{{count}}",
+    "measuring": "{{count}}. Measuring sizes",
     "ready": "{{count}}. Looked on {{time}}",
     "stopped": "{{count}}. Measuring was stopped",
     "checked_one": "{{count}} place looked at",
@@ -315,13 +340,21 @@
     "stop": "Stop",
     "again": "Look again",
     "nothing": "Nothing selected",
-    "review": "Review selection",
-    "all": "Everything of {{name}}"
+    "review": "Remove",
+    "all": "Everything of {{name}}",
+    "idle": "Not looked for yet",
+    "lookingNote": "Looking",
+    "nothingIn": "Nothing found",
+    "notLooked": "Not looked at yet",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "none": "Nothing matches “{{search}}”.",
+    "promise": "Nothing is selected for you. You review everything before it moves."
   },
   "leftovers": {
     "idle": "Find what removed apps left behind",
     "idleText": "PhUninstaller looks for files whose app is gone, and says how it knows that. This only reads. You choose what to move afterwards.",
-    "look": "Look for leftovers",
+    "look": "Look for remaining files",
     "looking": "Looking for leftovers",
     "lookingText": "This only reads. Nothing on your computer changes.",
     "failed": "Leftovers could not be looked for",
@@ -339,7 +372,9 @@
       "missingProgram": "Starts a program that does not exist",
       "noApp": "No app with this identifier is on this Mac",
       "unknown": "No installed app seems to use these. Move one only if you know what it is. You can choose one at a time."
-    }
+    },
+    "selectAll": "Select all remaining files",
+    "about": "Files left behind by applications that are gone. Tick what you want to move, or choose a name to see its files."
   },
   "cleanup": {
     "idle": "Find files that can be cleared",
@@ -383,14 +418,19 @@
       "screenSavers": "The screen saver is no longer offered. Look closely if you use one of these.",
       "settingsPanes": "The pane disappears from System Settings. The app it belongs to may still need it.",
       "plugIns": "Sound plug-ins, input methods, previews and the like. Apps that use one no longer find it."
-    }
+    },
+    "about": "Files that apps make again when they need them. Choose a category to see exactly what is there.",
+    "binName": "Bin",
+    "binName_windows": "Recycle Bin",
+    "binName_macos": "Trash",
+    "binNote": "Only its size is shown"
   },
   "about": {
     "leftovers": {
       "name": "several apps",
       "review": {
         "title": "Move the leftovers of {{name}}?",
-        "back": "Back to Leftovers",
+        "back": "Back to Remaining Files",
         "items": "These leftovers are moved",
         "items_macos": "These leftovers are moved"
       },
@@ -482,38 +522,34 @@
         "edge": "Edge",
         "brave": "Brave",
         "firefox": "Firefox"
-      }
-    }
+      },
+      "all": "Browser extensions"
+    },
+    "about": "What was added to your browsers and your system, and installers you no longer need. Choose a category to see what is there."
   },
   "startup": {
     "count_one": "{{count}} item",
     "count_other": "{{count}} items",
-    "note": "{{items}}, {{on}} switched on",
     "reading": "Reading what starts by itself",
     "readingText": "This only reads. Nothing on your computer changes.",
     "failed": "The list could not be read",
     "empty": "Nothing starts by itself",
     "emptyText": "No app is set up to start when you sign in.",
     "again": "Read again",
-    "settings": "Open settings",
     "notOpened": "The settings did not open. Look for Startup apps there.",
     "notOpened_macos": "System Settings did not open. You find the page under General, Login Items & Extensions.",
     "about": "A switch only decides if a program starts by itself. The program stays installed. Services and scheduled tasks are not listed here.",
     "about_macos": "A switch only decides if a program starts by itself, from the next sign-in or start on. The program stays installed. macOS does not tell other apps about login items, so you find those in System Settings.",
-    "groups": {
-      "currentUser": "Only for you",
-      "allUsers": "For all users"
-    },
     "switch": "Start {{name}} by itself",
     "of": "Belongs to {{app}}",
     "source": {
-      "registry": "Starts when you sign in",
-      "folder": "In the startup folder",
-      "store": "From the Microsoft Store",
-      "agent": "Starts when you sign in",
-      "daemon": "Starts with the computer, before anybody signs in"
+      "registry": "When you sign in",
+      "folder": "When you sign in",
+      "store": "When you sign in",
+      "agent": "When you sign in",
+      "daemon": "With the computer, before anybody signs in"
     },
-    "onDemand": "Starts when something needs it",
+    "onDemand": "When something needs it",
     "missing": "This program does not exist any more",
     "onlyYou": "The switch counts only for you",
     "admin": "Switching needs administrator rights",
@@ -530,7 +566,33 @@
       "noState": "The system did not say if it is on, so it is not switched here."
     },
     "unreadable": "Could not be read: {{place}}",
-    "left": "{{name}} was not switched. {{why}}"
+    "left": "{{name}} was not switched. {{why}}",
+    "settings": "Open system settings",
+    "search": "Search startup programs",
+    "filter": "Show",
+    "filters": {
+      "all": "All programs",
+      "on": "Active",
+      "off": "Disabled"
+    },
+    "none": "Nothing here.",
+    "managed": "Managed",
+    "needsAdmin": "needs administrator",
+    "kinds": {
+      "registry": "Registry entry",
+      "folder": "Startup folder",
+      "store": "Microsoft Store",
+      "agent": "Launch agent",
+      "daemon": "Launch daemon"
+    },
+    "facts": {
+      "command": "Command",
+      "app": "Belongs to",
+      "start": "Starts",
+      "scope": "Set up for",
+      "rights": "Rights"
+    },
+    "noAdmin": "No administrator rights needed"
   },
   "updates": {
     "idle": "Look for newer versions of your apps",
@@ -542,22 +604,14 @@
     "failed": "Newer versions could not be looked for",
     "stop": "Stop",
     "again": "Look again",
-    "count_zero": "No newer versions",
-    "count_one": "{{count}} newer version",
-    "count_other": "{{count}} newer versions",
-    "note": "{{newer}}, {{current}}, {{unknown}}",
-    "current_one": "{{count}} app up to date",
-    "current_other": "{{count}} apps up to date",
-    "unknown_one": "{{count}} not checked",
-    "unknown_other": "{{count}} not checked",
     "none": "No newer versions were found",
     "noneText": "This is only about the apps that could be checked.",
     "versions": "{{installed}} to {{newest}}",
     "source": {
-      "ownFeed": "According to the app’s own update address",
-      "appStore": "According to the App Store",
-      "homebrew": "According to Homebrew",
-      "winGet": "According to WinGet"
+      "ownFeed": "The app’s own update address",
+      "appStore": "App Store",
+      "homebrew": "Homebrew",
+      "winGet": "WinGet"
     },
     "noAnswer": {
       "appStore": "The App Store did not answer, so its apps were not checked.",
@@ -566,10 +620,25 @@
       "winGet": "WinGet did not answer, so nothing was checked. It belongs to the App Installer of Windows, which you find in the Microsoft Store."
     },
     "open": "Open page",
+    "promise": "PhUninstaller installs nothing. It opens the page of the publisher.",
     "openFor": "Open page of {{name}}",
     "noPage": "No page known",
     "notOpened": "The page of {{name}} did not open.",
     "notChecked": "Not checked",
-    "notCheckedText": "No source knows these apps for sure. They may have newer versions."
+    "notCheckedText": "No source knows these apps for sure. They may have newer versions.",
+    "search": "Search updates",
+    "note_one": "{{newer}} of {{count}} checked app out of date",
+    "note_other": "{{newer}} of {{count}} checked apps out of date",
+    "apps_one": "{{count}} app",
+    "apps_other": "{{count}} apps",
+    "upToDate": "Up to date",
+    "showCurrent": "Show up-to-date apps",
+    "about": "Choose an app to see where its newer version comes from. PhUninstaller installs nothing. It opens the page of the publisher.",
+    "facts": {
+      "installed": "On this computer",
+      "newest": "Newest version",
+      "source": "Source"
+    },
+    "idleNote": "Not looked for yet"
   }
 }

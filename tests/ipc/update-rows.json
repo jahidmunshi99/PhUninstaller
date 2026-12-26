@@ -8,5 +8,10 @@
     "source": "winGet",
     "hasPage": true
   },
-  { "type": "summary", "current": 12, "notChecked": ["Tidal Chat"], "failed": ["homebrew"] }
+  {
+    "type": "summary",
+    "current": [{ "name": "Fern Weather", "version": "2.0" }],
+    "notChecked": ["Tidal Chat"],
+    "failed": ["homebrew"]
+  }
 ]

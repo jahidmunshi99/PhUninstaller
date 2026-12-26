@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/Button.jsx';
 import { Notice } from '../../components/Notice.jsx';
+import { Panes } from '../../components/Panes.jsx';
 import { getHistory, purgeItems, putBackItems } from '../../lib/ipc.js';
 import { HistoryScreen } from './HistoryScreen.jsx';
 
@@ -14,7 +15,7 @@ import { HistoryScreen } from './HistoryScreen.jsx';
  *
  * @param {{ onChange: () => void }} props Told when something came back, because the list of apps
  *   may be different then.
- * @returns {import('react').ReactElement | null} The screen, or nothing for a moment.
+ * @returns {import('react').ReactElement} The screen, without a list for a moment.
  */
 export function HistoryPage({ onChange }) {
   const { t } = useTranslation();
@@ -57,15 +58,24 @@ export function HistoryPage({ onChange }) {
   };
 
   if (!history) {
-    return problem ? (
-      <Notice
-        icon={CircleAlert}
-        title={t('history.failed')}
-        action={<Button onPress={load}>{t('broken.again')}</Button>}
+    return (
+      <Panes
+        title={t('nav.history')}
+        detail={
+          problem && (
+            <Notice
+              icon={CircleAlert}
+              title={t('history.failed')}
+              action={<Button onPress={load}>{t('broken.again')}</Button>}
+            >
+              <p role="alert">{t(`problem.${problem}`)}</p>
+            </Notice>
+          )
+        }
       >
-        <p role="alert">{t(`problem.${problem}`)}</p>
-      </Notice>
-    ) : null;
+        {null}
+      </Panes>
+    );
   }
   return (
     <HistoryScreen

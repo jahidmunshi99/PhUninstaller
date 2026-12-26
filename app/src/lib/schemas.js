@@ -293,7 +293,7 @@ export const updateRowSchema = v.variant('type', [
   }),
   v.object({
     type: v.literal('summary'),
-    current: v.number(),
+    current: v.array(v.object({ name: v.string(), version: v.nullable(v.string()) })),
     notChecked: v.array(v.string()),
     failed: v.array(updateSourceSchema),
   }),
