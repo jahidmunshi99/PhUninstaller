@@ -8,7 +8,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
 }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 
-# Task Manager shows the description of the program, so each item starts another one.
+# Task Manager shows the file name or the description of the program, so each item starts another one.
 $run = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
 $items = @(
   @{ Name = 'phu-test-user'; Key = "HKCU:\$run"; Program = "$env:SystemRoot\System32\calc.exe" }
@@ -53,8 +53,13 @@ function Assert-State([string] $Expected) {
   $states = Read-TaskManager
   $states | Format-Table | Out-String | Write-Output
   foreach ($program in 'calc', 'charmap', 'mspaint', 'notepad') {
-    if ($states[$program] -ne $Expected) {
-      throw "Task Manager says '$($states[$program])' for $program, and not '$Expected'"
+    # One page can say "mspaint" and the next one "Paint", which is the description of the same file.
+    $file = Get-Item "$env:SystemRoot\System32\$program.exe"
+    $labels = @($program, $file.VersionInfo.FileDescription) | Where-Object { $_ } | Sort-Object -Unique
+    $found = @($labels | Where-Object { $states.ContainsKey($_) } | ForEach-Object { $states[$_] })
+    if ($found.Count -eq 0) { throw "Task Manager does not list $program as '$($labels -join "' or '")'" }
+    if ($found -ne $Expected) {
+      throw "Task Manager says '$($found -join "' and '")' for $program, and not '$Expected'"
     }
   }
 }
