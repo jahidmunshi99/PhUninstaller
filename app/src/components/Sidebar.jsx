@@ -19,9 +19,9 @@ export function Sidebar({ current, version, onOpen }) {
   return (
     <nav
       aria-label={t('nav.label')}
-      className="brand-fill bg-brand text-on-brand flex w-30 shrink-0 flex-col overflow-y-auto px-2.5 pt-[clamp(0.5rem,4vh,2.5rem)] pb-3 max-[45rem]:w-16 max-[45rem]:px-1.5"
+      className="brand-fill bg-brand text-on-brand flex w-30 shrink-0 flex-col overflow-y-auto px-2.5 pt-[clamp(0.5rem,6vh_-_1.6rem,2rem)] pb-3 max-[45rem]:w-16 max-[45rem]:px-1.5"
     >
-      <ul className="flex flex-col gap-0.5">
+      <ul className="flex flex-col gap-[clamp(0.375rem,3vh_-_0.55rem,0.875rem)]">
         {entries.map(({ id, icon: Icon }) => (
           <li key={id}>
             <button
@@ -29,13 +29,13 @@ export function Sidebar({ current, version, onOpen }) {
               title={t(`nav.${id}`)}
               aria-current={current === id ? 'page' : undefined}
               onClick={() => onOpen(id)}
-              className="text-small aria-[current]:bg-brand-active aria-[current]:text-on-brand-active hover:not-aria-[current]:bg-on-brand/12 focus-visible:outline-on-brand rounded-card flex w-full flex-col items-center gap-1.5 px-1 py-[clamp(0.25rem,1.7vh,0.9rem)] text-center leading-4 font-semibold -outline-offset-3 outline-transparent focus-visible:outline-2 aria-[current]:focus-visible:outline-current forced-colors:aria-[current]:outline-2"
+              className="text-small aria-[current]:bg-brand-active aria-[current]:text-on-brand-active hover:not-aria-[current]:bg-on-brand/12 focus-visible:outline-on-brand rounded-card flex w-full flex-col items-center gap-1 px-1 py-[clamp(0.25rem,1.1vh,0.625rem)] text-center leading-4 font-semibold -outline-offset-3 outline-transparent focus-visible:outline-2 aria-[current]:focus-visible:outline-current forced-colors:aria-[current]:outline-2"
             >
               <Icon
-                size={28}
+                size={22}
                 strokeWidth={1.75}
                 aria-hidden
-                className="size-[clamp(1.25rem,3.6vh,1.75rem)]"
+                className="size-[clamp(1.125rem,2.8vh,1.375rem)]"
               />
               <span className="max-[45rem]:sr-only">{t(`nav.${id}`)}</span>
             </button>
