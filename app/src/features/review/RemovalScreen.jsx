@@ -1,5 +1,5 @@
 /** @file A whole removal: the review, the work, and the result. */
-import { CircleAlert, FolderSearch, LoaderCircle } from 'lucide-react';
+import { CircleAlert, LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/Button.jsx';
@@ -185,7 +185,7 @@ function Review({ subject, given, skipsUninstaller, onCancel, onConfirm }) {
     <Notice
       key="searching"
       isScreen
-      icon={FolderSearch}
+      icon={LoaderCircle}
       title={t('review.searching', { name: subject.name })}
       action={back}
     >
