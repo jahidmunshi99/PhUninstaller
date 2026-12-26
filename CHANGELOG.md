@@ -31,3 +31,4 @@ The first release, for Windows 11 and macOS 15.
 ### Fixed
 
 - The window stopped for moments while long lists were read or measured. Rows now arrive and are drawn in bundles, slow questions no longer hold up other answers, and measuring leaves half of the processor free. "Stop" also works while Cleanup looks for old temporary files.
+- While a review is prepared, its sign now turns, so waiting does not look like a stop.
