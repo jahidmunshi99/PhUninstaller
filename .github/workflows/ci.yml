@@ -1,0 +1,216 @@
+# Checks every change: the interface, the engine on three systems, the licenses, and the installers.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'feat/**', 'fix/**']
+  # The release workflow runs the same checks and takes the files that passed them.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  interface:
+    name: Interface
+    runs-on: ubuntu-24.04
+    # Has the browsers and their system libraries; the version must be that of @playwright/test.
+    container: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with: { package_json_file: app/package.json }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: app/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm audit --prod
+      - run: pnpm e2e
+      - run: pnpm build:designs
+
+  rules:
+    name: Format and licenses
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: cargo fmt --all --check
+      - uses: EmbarkStudios/cargo-deny-action@bf6969bd3a28ab1842040f7b8c52369e73543eba # v2.1.5
+
+  # The app itself is not built for Linux before Phase 8, but its engine must stay ready for it.
+  engine-linux:
+    name: Engine (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: cargo clippy --locked -p phu-core -p phu-platform -p phu-helper -p phu-cli --all-targets -- -D warnings
+      - run: cargo test --locked -p phu-core -p phu-platform -p phu-helper -p phu-cli
+      - name: Ask the real services for Mac apps
+        # They can change or be away, so a failure is for a person to look at.
+        continue-on-error: true
+        run: cargo test --locked -p phu-platform the_real_services_answer -- --ignored --nocapture
+
+  build:
+    name: Build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-2025, bundle: nsis, file: windows-x64 }
+          - { name: macOS, os: macos-15, bundle: app, file: macos-apple-silicon }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with: { package_json_file: app/package.json }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: app/pnpm-lock.yaml }
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: pnpm install --frozen-lockfile
+        working-directory: app
+      - run: pnpm build
+        working-directory: app
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace --no-fail-fast
+        timeout-minutes: 20
+        env:
+          # Uses the real bin, registry and helper, in folders and keys that the tests make.
+          PHU_SYSTEM_TESTS: 1
+      - name: List the apps of this machine
+        timeout-minutes: 5
+        run: |
+          cargo build --locked -p phu-cli
+          time cargo run --locked -q -p phu-cli -- list
+          app="$([ "$RUNNER_OS" = Windows ] && echo 'Git' || echo 'Google Chrome')"
+          time cargo run --locked -q -p phu-cli -- info "$app"
+          time cargo run --locked -q -p phu-cli -- plan "$app"
+      - name: Preview the removal of a few apps of this machine
+        timeout-minutes: 10
+        run: |
+          phu="target/debug/phu"
+          # Everything is only read. The output is for a person to judge the matching.
+          for app in 'Google Chrome' 'Mozilla Firefox (x64 en-US)' 'Firefox' 'Microsoft Edge' \
+            'Node.js' 'Azure Cosmos DB Emulator' 'R for Windows 4.6.2' 'CMake' 'PowerShell' \
+            'Windows Terminal' 'Python Launcher'; do
+            "$phu" plan "$app" || true
+          done
+      - name: Ask for newer versions of the apps of this machine
+        timeout-minutes: 5
+        run: |
+          # It uses the internet, so its answer is for a person to judge.
+          time target/debug/phu updates || true
+      - run: pnpm bundle --bundles ${{ matrix.bundle }} -- --locked
+        working-directory: app
+      - name: Check the signature
+        if: runner.os == 'macOS'
+        run: |
+          app="target/release/bundle/macos/PhUninstaller.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dvvv "$app" 2>&1 | grep -E 'flags=.*adhoc.*runtime'
+          codesign --verify --strict --verbose=2 "$app/Contents/MacOS/phu-helper"
+          ls -l "$app/Contents/Resources/THIRD-PARTY-LICENSES.txt"
+      - name: Install it for all users
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-Item target/release/bundle/nsis/*-setup.exe
+          $run = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "The installer ended with $($run.ExitCode)" }
+          Get-Item "$env:ProgramFiles/PhUninstaller/phuninstaller.exe"
+          Get-Item "$env:ProgramFiles/PhUninstaller/THIRD-PARTY-LICENSES.txt"
+          # Without this file next to the program, Windows cannot connect it with WinGet.
+          Get-Item "$env:ProgramFiles/PhUninstaller/Microsoft.Management.Deployment.winmd"
+          $helper = Get-Item "$env:ProgramFiles/PhUninstaller/phu-helper.exe"
+          # It must also start where the Visual C++ files are not installed.
+          if (Select-String 'VCRUNTIME140' $helper -Quiet) { throw 'The helper needs VCRUNTIME140' }
+      - name: Start it and see that the interface reaches the engine
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            app="$(cygpath "$PROGRAMFILES")/PhUninstaller/phuninstaller.exe"
+            logs="$(cygpath "$LOCALAPPDATA")/PhUninstaller/logs"
+          else
+            app="target/release/bundle/macos/PhUninstaller.app/Contents/MacOS/phuninstaller"
+            logs="$HOME/Library/Logs/PhUninstaller"
+          fi
+          "$app" & pid=$!
+          for _ in $(seq 60); do
+            grep -qs 'The icons were read' "$logs"/* && break
+            sleep 1
+          done
+          cat "$logs"/*
+          grep -q 'The interface has started' "$logs"/*
+          grep -qE 'The app list was read apps=[1-9]' "$logs"/*
+          grep -qE 'The icons were read icons=[1-9]' "$logs"/*
+          kill -0 "$pid"
+          if [ "$RUNNER_OS" = Windows ]; then
+            taskkill //F //T //IM phuninstaller.exe
+          else
+            kill "$pid"
+          fi
+      - name: Uninstall it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $folder = "$env:ProgramFiles/PhUninstaller"
+          Start-Process "$folder/uninstall.exe" -ArgumentList '/S' -Wait
+          foreach ($second in 1..30) {
+            if (-not (Test-Path "$folder/phuninstaller.exe")) { exit 0 }
+            Start-Sleep 1
+          }
+          throw 'The program is still there'
+      - name: Remove real apps and leftovers of this machine and put some back
+        timeout-minutes: 15
+        run: |
+          cargo build --locked --release -p phu-cli -p phu-helper
+          .github/scripts/real-removal.sh target/release/phu
+      - name: Compare the startup switches with Task Manager
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: .github/scripts/task-manager.ps1 target/release/phu.exe
+      - name: Pack the build
+        run: |
+          mkdir out
+          title="PhUninstaller TEST BUILD"
+          name="PhUninstaller-TEST-BUILD-ONLY-${{ matrix.file }}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            title="PhUninstaller"
+            name="PhUninstaller-${GITHUB_REF_NAME#v}-${{ matrix.file }}"
+          fi
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/release/bundle/nsis/*-setup.exe "out/$name.exe"
+          else
+            mkdir dmg
+            ditto "target/release/bundle/macos/PhUninstaller.app" "dmg/PhUninstaller.app"
+            ln -s /Applications dmg/Applications
+            hdiutil create -volname "$title" -srcfolder dmg -format UDZO "out/$name.dmg"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-build-${{ matrix.file }}
+          path: out/
+          retention-days: 14
+          if-no-files-found: error

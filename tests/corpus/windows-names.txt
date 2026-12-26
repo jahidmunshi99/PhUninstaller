@@ -1,0 +1,62 @@
+# Short, general and similar names.
+system windows
+app Go | Someone | C:\Program Files\Go | Go
+app Zoom | Zoom Video Communications, Inc. | | ZoomUMX
+app Update | Nobody Ltd | D:\Tools\Update | Update
+app Free Download Manager | Softdeluxe | D:\Tools\FDM | {FDM}_is1
+app Shared Notes | Example | D:\Tools\Shared Notes | SharedNotes
+user app Shared Notes | Example | C:\Users\Sam\AppData\Local\Programs\Shared Notes | SharedNotes
+app আমার নোট | উদাহরণ | D:\Tools\Note | Note
+app Bundle | Example | D:\Tools\Bundle | Bundle
+app Bundle Plugin | Other | D:\Tools\Bundle\Plugins\One | BundlePlugin
+app Diary | Example | D:\Tools\Diary | Diary
+hidden app Diary | Example | D:\Tools\Diary | {DIARY}
+hidden app Diary Service | Example | D:\Tools\Diary Service | {SERVICE}
+
+remove Go
+C:\Program Files\Go => tick
+C:\Users\Sam\AppData\Roaming\go => weak
+C:\Users\Sam\AppData\Roaming\GoLand => none
+C:\Users\Sam\AppData\Roaming\Golf => none
+
+remove Zoom
+C:\Users\Sam\AppData\Roaming\Zoom => weak
+C:\Users\Sam\AppData\Roaming\ZoomText => none
+C:\Users\Sam\AppData\Local\ZoomUMX => tick
+
+remove Update
+D:\Tools\Update => tick
+C:\Users\Sam\AppData\Local\Update => none
+C:\Users\Sam\AppData\Local\UpdateCache => none
+
+remove Free Download Manager
+D:\Tools\FDM => tick
+C:\Users\Sam\AppData\Local\Free Download Manager => tick
+C:\Users\Sam\AppData\Local\Free Download Manager Cache => weak
+C:\Users\Sam\AppData\Local\Softdeluxe\Free Download Manager => tick
+C:\Users\Sam\AppData\Local\Softdeluxe => none
+
+remove Shared Notes
+D:\Tools\Shared Notes => tick
+C:\Users\Sam\AppData\Local\Programs\Shared Notes => none
+C:\Users\Sam\AppData\Roaming\Shared Notes => shared Shared Notes
+
+remove 2 Shared Notes
+C:\Users\Sam\AppData\Local\Programs\Shared Notes => tick
+D:\Tools\Shared Notes => none
+C:\Users\Sam\AppData\Roaming\Shared Notes => shared Shared Notes
+
+remove আমার নোট
+D:\Tools\Note => tick
+C:\Users\Sam\AppData\Roaming\আমার নোট => tick
+C:\Users\Sam\AppData\Roaming\আমার নোটবই => weak
+
+remove Bundle
+D:\Tools\Bundle => none
+C:\Users\Sam\AppData\Roaming\Bundle => tick
+C:\Users\Sam\AppData\Roaming\Bundle Plugin => none
+
+remove Diary
+D:\Tools\Diary => tick
+C:\Users\Sam\AppData\Roaming\Diary => tick
+C:\Users\Sam\AppData\Roaming\Diary Service => none

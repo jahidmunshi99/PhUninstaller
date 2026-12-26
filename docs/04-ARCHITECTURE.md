@@ -25,6 +25,8 @@ flowchart TD
 
 ## Folder structure
 
+This is the plan for 1.0. A part is created in the phase that needs it. So far there are all four crates, `app` and `tests/ipc`.
+
 ```text
 PhUninstaller/
   AGENTS.md  CLAUDE.md  README.md  LICENSE  THIRD_PARTY_NOTICES.md
@@ -34,22 +36,26 @@ PhUninstaller/
   .github/workflows/          ci.yml, release.yml
   crates/
     phu-core/src/
-      model/                  App, Item, Evidence, Plan, Report
-      matching/               tokens, rules, sharing, ownership
-      safety/                 paths, registry, rules
-      plan/                   builder, store
-      execute/                order of steps, results
-      journal/                write, read, restore
-      features/               one folder per feature
-        apps/ leftovers/ startup/ extensions/ cleanup/ updates/
-      platform.rs             the traits that phu-platform implements
+      model/                  App, Size, Target; later Report
+      measure.rs              size of a folder
+      matching/               names, rules
+      safety/                 paths, registry, text
+      plan/                   Plan, Item, builder, store
+      execute/                order of steps, results, history, putting back
+      journal/                write, read
+      elevated.rs             what the helper does, and its request and answer
+      features/               one file or folder per feature
+        apps, leftovers, startup, extensions, cleanup, updates
+      platform.rs             the trait for reading, which phu-platform implements
+      actions.rs              the trait for changing, kept apart from reading
     phu-platform/src/
       windows/  macos/  linux/
-      fake/                   in-memory platform for tests
+      fake.rs                 in-memory platform for tests
     phu-helper/src/           elevated program (Windows and macOS)
     phu-cli/src/
   app/
     package.json  vite.config.js  jsconfig.json
+    designs/                  clickable designs with made-up apps, not part of the app
     src/
       main.jsx  App.jsx
       features/               one folder per feature, same names as in phu-core
@@ -61,6 +67,7 @@ PhUninstaller/
       tauri.conf.json  capabilities/
       src/                    commands/, jobs.rs, state.rs, main.rs
   tests/
+    ipc/                      examples that both sides check
     corpus/                   made-up app and folder sets for matching tests
     vm/                       steps for hand tests in a virtual machine
   docs/
@@ -78,12 +85,13 @@ struct App {
     scope: Scope,               // CurrentUser, AllUsers
     version: Option<String>,
     publisher: Option<String>,
-    location: Option<PathBuf>,  // only what the system recorded
-    size: Size,
-    state: RunState,            // Running, NotRunning, Unknown
+    location: Option<Location>, // the folder, and if the system recorded it or we worked it out
+    installed: Option<String>,  // a day
+    recorded_size: Option<u64>, // from the installer, used only if the folder cannot be measured
 }
 
-enum Size { Known(u64), Partial(u64), Unknown }
+// Asked for separately, because they take time: Size, icon, Signature, RunState.
+enum Size { Known { bytes }, Partial { bytes }, Unknown }
 
 struct Item {
     id: ItemId,                 // random, valid only inside one plan
@@ -112,7 +120,7 @@ struct UninstallCommand {
 }
 ```
 
-`AppId` contains the source and the scope, so the same program installed twice is two apps (R-20).
+`AppId` is made from the source, the scope and the key of the system, so the same program installed twice is two apps (R-20). It is a hash, so it does not show the path.
 
 ## A removal, step by step
 
@@ -156,18 +164,44 @@ Every command has a schema on both sides. The engine rejects unknown fields. All
 |---|---|---|---|
 | `app_info` | none | version, platform, features available | 1 |
 | `settings_get`, `settings_set` | settings | settings | 1 |
-| `job_start` | feature name, options | `jobId` | 2 |
-| `job_cancel` | `jobId` | none | 2 |
-| `apps_details` | `appId` | details | 2 |
-| `plan_create` | feature name, list of ids | plan | 3 |
+| `job_start` | feature name, channel | `jobId`, or `FEATURE_UNAVAILABLE` for a feature that is not built | 1 |
+| `job_cancel` | `jobId` | none | 1 |
+| `apps_details` | `appId` | folder, source, name in the system, signature, running or not | 2 |
+| `apps_show_folder` | `appId` | none; opens the file manager | 2 |
+| `system_access` | none | state of Full Disk Access | 2 |
+| `plan_create` | `appId` | plan without sizes | 3 |
+| `plan_choose` | `feature`, `itemIds` | plan of items that the user chose in the newest scan of Leftovers, Cleanup or Extensions, not older than 15 minutes | 5 |
+| `plan_measure` | `planId`, channel | `jobId`; the size of each item comes as a row | 3 |
 | `plan_execute` | `planId`, `itemIds`, `skipUninstaller` | `jobId`; the result comes as an event | 4 |
-| `history_list` | page | entries | 4 |
+| `history_list` | none | entries, and how many journals are not readable | 4 |
 | `history_restore` | `entryId`, `itemIds` | result per item | 4 |
-| `quarantine_list`, `quarantine_purge` | `entryIds`, confirmation | sizes, result | 4 |
+| `quarantine_purge` | `entryId`, `itemIds` | result per item | 4 |
 | `startup_set` | item id, on or off | the state read back from the system | 6 |
+| `update_open` | `appId` | none; opens the page that the engine found for this app, only `https` | 7 |
+| `own_update` | none | the newest released version, or none, and if it is newer | 7 |
+| `own_update_open` | none | none; opens the page with the releases | 7 |
 | `system_open` | one of a fixed list of settings pages | none | 2 |
 
-Events: `job:progress`, `job:partial` (rows as they are found), `job:done`, `job:failed`.
+`job_start` also takes a channel. The job sends its messages there, in this order: any number of `progress` (how many entries were checked) and `partial` (rows as they are found), then exactly one `done` or `failed`. `done` says `finished` or `cancelled`. Each job has its own channel, so no message can arrive before the interface knows the job.
+
+The rows of the `apps` job come in two steps, so that the list shows at once:
+
+1. `app` for every app, and for every place either `place` (how many entries are hidden or not readable) or `placeFailed`.
+2. `update` with the icon, and then `update` with the size. Up to four apps are measured at the same time. `progress` counts the measured ones.
+
+After `plan_create` the app list is read again, so an app that was installed a moment ago is not overlooked. The engine keeps only the newest plan.
+
+The rows of `job_start` for Leftovers, Cleanup and Extensions are `group` (why, and the items), `summary` (open apps, places that could not be read, if Spotlight answered), `size`, `bin` and `browser` (a profile and its extensions, only to show). The engine reads Expert mode from the settings itself.
+
+The rows for Startup are `item` and `summary` (places that could not be read). `startup_set` works only with an id of the newest list. The engine reads the list again first, and refuses if the item is gone or starts something else now. The answer has the state that the system gives afterwards, and a reason if nothing was switched.
+
+The rows for Updates are `update` (an app with a newer version, and who says so) and at the end one `summary`: the apps that are up to date, the names of those that nobody could check, and the services that did not answer. A cancelled check has no `summary`, and the interface then shows nothing.
+
+The rows of `plan_execute` are `step` (`uninstaller`, `files`, `admin`), `item` with the code of the reason if it was left, and at the end perhaps `next`: a new plan with what was left and what was found after the uninstaller. It has new ids and needs its own review.
+
+After a cancel the apps stay and the sizes that are missing are unknown. The interface shows the messages in bundles, ten times a second.
+
+The files in `tests/ipc/` hold one example of each form. The tests of both sides read them.
 
 Errors always have this form, and the interface chooses the text by `code`:
 
@@ -185,16 +219,17 @@ Errors always have this form, and the interface chooses the text by `code`:
 
 | What | Windows | macOS |
 |---|---|---|
-| Settings and journal | `%LOCALAPPDATA%\PhUninstaller\` | `~/Library/Application Support/PhUninstaller/` |
-| Registry exports, own user | `%LOCALAPPDATA%\PhUninstaller\registry\` | none |
-| Quarantine and exports for all users | `%ProgramData%\PhUninstaller\Quarantine\`, writable by administrators only | a dated folder in `~/.Trash` |
+| Settings and journal (`journal`) | `%LOCALAPPDATA%\PhUninstaller\` | `~/Library/Application Support/PhUninstaller/` |
+| Copies of registry keys, own user | `%LOCALAPPDATA%\PhUninstaller\registry\` | none |
+| Quarantine, with the keys for all users, only for administrators | `%ProgramData%\PhUninstaller\Quarantine\` | `/Library/Application Support/PhUninstaller/Quarantine/` |
+| Answers of the helper, readable by all, writable for administrators | `%ProgramData%\PhUninstaller\Answers\` | `/Library/Application Support/PhUninstaller/Answers/` |
 | Logs, 7 days | `%LOCALAPPDATA%\PhUninstaller\logs\` | `~/Library/Logs/PhUninstaller/` |
 
-The safety rules protect these folders, so the app cannot offer its own journal for removal. Its own uninstaller asks whether to keep the history and warns if the quarantine is not empty.
+The safety rules protect these folders, so the app cannot offer its own journal for removal. They all stay when PhUninstaller is uninstalled, so that a new installation can still put things back. On Windows its uninstaller warns if the quarantine is not empty. macOS has no uninstaller that could.
 
 ## Main dependencies
 
-Current versions on 2026-12-24, read from crates.io and the npm registry. Exact versions are fixed in the lock files in Phase 1.
+Current versions on 2026-12-24, read from crates.io and the npm registry. Exact versions are fixed in the lock files.
 
 | Dependency | Version | Used for |
 |---|---|---|
@@ -203,9 +238,14 @@ Current versions on 2026-12-24, read from crates.io and the npm registry. Exact 
 | winreg | 0.56.0 | Registry |
 | plist | 1.11.0 | macOS property lists |
 | walkdir | 3.1.1 | Sizes |
-| ureq | 3.6.0 | Version lookups |
+| sysinfo | 0.40 | Running programs |
+| clap | 4.6 | Arguments of `phu` |
+| png | see `Cargo.lock` | Icons on Windows |
+| quick-xml | see `Cargo.lock` | Update feeds of Mac apps |
 | react | 19.3.1 | Interface |
 | vite | 8.4.6 | Build |
 | vitest | 5.1.2 | Interface tests |
+
+Version lookups run through `curl`, which is part of Windows and macOS, so the app brings no code for encrypted connections of its own.
 
 `trash` is left out on purpose, see [decision 0005](decisions/0005-own-recycle-layer.md).

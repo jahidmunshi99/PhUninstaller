@@ -1,0 +1,13 @@
+{
+  "version": "0.1.0",
+  "platform": "windows",
+  "features": [
+    { "id": "apps", "stage": "preview" },
+    { "id": "leftovers", "stage": "preview" },
+    { "id": "cleanup", "stage": "preview" },
+    { "id": "startup", "stage": "preview" },
+    { "id": "extensions", "stage": "preview" },
+    { "id": "updates", "stage": "preview" },
+    { "id": "history", "stage": "preview" }
+  ]
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "type": "update",
+    "id": "example",
+    "name": "Harbor Notes",
+    "installed": "4.1",
+    "newest": "4.2",
+    "source": "winGet",
+    "hasPage": true
+  },
+  {
+    "type": "summary",
+    "current": [{ "name": "Fern Weather", "version": "2.0" }],
+    "notChecked": ["Tidal Chat"],
+    "failed": ["homebrew"]
+  }
+]

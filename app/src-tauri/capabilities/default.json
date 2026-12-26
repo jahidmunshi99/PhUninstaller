@@ -1,0 +1,28 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The only things the window may ask the engine to do.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-app-info",
+    "allow-apps-details",
+    "allow-apps-show-folder",
+    "allow-history-list",
+    "allow-history-restore",
+    "allow-job-cancel",
+    "allow-job-start",
+    "allow-own-update",
+    "allow-own-update-open",
+    "allow-plan-choose",
+    "allow-plan-create",
+    "allow-plan-execute",
+    "allow-plan-measure",
+    "allow-quarantine-purge",
+    "allow-settings-get",
+    "allow-settings-set",
+    "allow-startup-set",
+    "allow-system-access",
+    "allow-system-open",
+    "allow-update-open"
+  ]
+}

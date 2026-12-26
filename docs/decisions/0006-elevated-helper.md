@@ -18,6 +18,10 @@ A separate program, `phu-helper`, with a fixed list of operations. It gets a req
 - There is no portable version.
 - On macOS, an administrator's programs can write to `/Applications`, so the protection is weaker there. This is written down in the safety model.
 
+## Addition, 2026-12-25
+
+Built in Phase 4. The quarantine is a folder for administrators only on both systems, and not a folder in the Trash on macOS as first planned. The reason is in the [safety model](../05-SAFETY-MODEL.md). The helper does not start uninstallers.
+
 ## Alternatives
 
 | Alternative | Why not |

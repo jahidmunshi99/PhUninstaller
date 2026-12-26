@@ -10,15 +10,17 @@ Read first: `docs/10-BUILD-AND-RELEASE.md`. Only the owner publishes and only th
 ## Before the tag
 
 - [ ] All checks pass on `main`.
+- [ ] Private vulnerability reporting is switched on, as `SECURITY.md` promises.
 - [ ] No open bug can lose files.
 - [ ] Hand tests for Windows and macOS are recorded in `docs/test-reports/`.
 - [ ] The version is the same in all files.
+- [ ] The owner has agreed to this version by its number. Without that, no tag.
 - [ ] `CHANGELOG.md`, feature status and `THIRD_PARTY_NOTICES.md` are correct.
 - [ ] No secret, private path or personal data is in the repository or the package.
 
 ## The draft
 
-1. The tag starts the workflow, which makes a draft. Do not publish it.
+1. The tag on `main` starts `release.yml`, which runs all checks and makes a draft. Do not publish it.
 2. Download the files and compare SHA-256.
 3. On clean virtual machines: install, start, uninstall one test app, put it back, update from the version before, uninstall PhUninstaller.
 4. Write the notes: what is new, what is fixed, what is not tested, and that the files are unsigned if they are.

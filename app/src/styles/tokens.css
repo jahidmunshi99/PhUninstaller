@@ -1,0 +1,83 @@
+/*
+ * The colours of the app. Components use the names, never the values. The table with their meaning
+ * is in docs/08-UI-UX.md, and tokens.test.js checks the contrast.
+ */
+:root {
+  color-scheme: light;
+  --surface-chrome: #eef2f8;
+  --surface-pane: #f7f9fc;
+  --surface-panel: #ffffff;
+  --surface-hover: #e3e9f2;
+  --surface-backdrop: rgb(15 23 42 / 0.45);
+  --text-primary: #0f172a;
+  --text-secondary: #56667c;
+  --text-on-accent: #ffffff;
+  --accent-base: #0b5fe0;
+  --accent-soft: #eaf2ff;
+  --line-control: #73839a;
+  --line-divider: #dbe3ee;
+  --danger-base: #b0123f;
+  --warning-base: #8f4408;
+  --warning-soft: #fef6e7;
+  --success-base: #15703a;
+  --brand-top: #2470f0;
+  --brand-middle: #0c60e6;
+  --brand-bottom: #0a47b0;
+  --brand-text: #ffffff;
+  --brand-active: #f7faff;
+  --brand-active-text: #0948b3;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --surface-chrome: #0f1622;
+  --surface-pane: #141d2b;
+  --surface-panel: #1b2637;
+  --surface-hover: #263449;
+  --surface-backdrop: rgb(0 0 0 / 0.55);
+  --text-primary: #f1f5fb;
+  --text-secondary: #a9b7cb;
+  --text-on-accent: #0a1b33;
+  --accent-base: #7db3ff;
+  --accent-soft: #1a3357;
+  --line-control: #7587a0;
+  --line-divider: #2c3a50;
+  --danger-base: #ff8fa8;
+  --warning-base: #f2c04b;
+  --warning-soft: #33291a;
+  --success-base: #6fd38f;
+  --brand-top: #1b57bd;
+  --brand-middle: #1247a3;
+  --brand-bottom: #0a2f73;
+  --brand-text: #ffffff;
+  --brand-active: #eaf2ff;
+  --brand-active-text: #0948b3;
+}
+
+/* With a Windows contrast theme the colours of the system win, in light and dark. */
+@media (forced-colors: active) {
+  :root,
+  :root[data-theme='dark'] {
+    --surface-chrome: Canvas;
+    --surface-pane: Canvas;
+    --surface-panel: Canvas;
+    --surface-hover: Canvas;
+    --text-primary: CanvasText;
+    --text-secondary: CanvasText;
+    --text-on-accent: HighlightText;
+    --accent-base: Highlight;
+    --accent-soft: Canvas;
+    --line-control: CanvasText;
+    --line-divider: CanvasText;
+    --danger-base: CanvasText;
+    --warning-base: CanvasText;
+    --success-base: CanvasText;
+    --warning-soft: Canvas;
+    --brand-top: Canvas;
+    --brand-middle: Canvas;
+    --brand-bottom: Canvas;
+    --brand-text: CanvasText;
+    --brand-active: Canvas;
+    --brand-active-text: CanvasText;
+  }
+}

@@ -1,0 +1,7 @@
+[
+  { "type": "progress", "checked": 12 },
+  { "type": "partial", "rows": [{ "id": "example" }] },
+  { "type": "done", "outcome": "finished" },
+  { "type": "done", "outcome": "cancelled" },
+  { "type": "failed", "error": { "code": "INTERNAL", "detail": "for the log" } }
+]

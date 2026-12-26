@@ -28,6 +28,10 @@ Parts of `trash` 5.4.2 (MIT) may be adapted with credit.
 - The project maintains this code and tests it on real systems.
 - Restore can be exact.
 
+## Addition, 2026-12-25
+
+Built in Phase 4. An item on Windows is found again in the bin by the place that Windows returned, on macOS by the place that the call returned. Linux follows with its own phase.
+
 ## Alternatives
 
 | Alternative | Why not |

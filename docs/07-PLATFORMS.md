@@ -24,8 +24,13 @@ Facts marked **check** come from reading or general knowledge and must be tried 
 | Store apps | `PackageManager` in the Windows API | Current user |
 
 - Hide entries without `DisplayName`, with `SystemComponent = 1`, or with `ParentKeyName`. Count them.
+- Also hide updates (by `ReleaseType`), and entries without an uninstall command that Windows Installer does not manage. Windows Settings cannot remove those either.
+- Store packages: hide frameworks, resource and optional packages, packages signed by the system, and packages without an entry in the Start menu.
+- `InstallDate` has no fixed format. If it is not clearly a day, the day is unknown.
 - `InstallLocation` is often empty. A folder guessed from the icon or uninstaller path may be used for the size and the icon. It counts as evidence E-03 only when the main program is inside it and it is not a shared folder such as `Program Files`.
-- `EstimatedSize` is in KB and can be old. Show measured sizes when possible.
+- `EstimatedSize` is in KB and can be old. It is used if the folder cannot be measured, or if the folder was only worked out and is smaller, and then shown as "about".
+- The signature is checked with `WinVerifyTrust`, only when an app is selected and without asking the internet if the certificate was revoked. It needs a program file, which is known only if the entry names one as its icon. Otherwise the signature is "could not be checked".
+- Many entries, mostly from Windows Installer, record no icon. The list shows the first letter instead.
 - Read icons with the Windows API in the engine. Starting PowerShell is slow and can flash a window.
 - Start console programs with `CREATE_NO_WINDOW`.
 
@@ -39,13 +44,15 @@ Facts marked **check** come from reading or general knowledge and must be tried 
 | Squirrel, Electron | `Update.exe --uninstall` | Own user, no administrator rights |
 | Store | package | Removed through the API |
 
-- The exit code is a hint. After the end, look at the `Uninstall` entry and the folder again, for up to 30 seconds.
-- Put the uninstaller in a job object so that its child processes can be waited for. **Check** in Phase 4 for programs started through the Windows prompt.
+- The exit code is a hint. After the end, look at the `Uninstall` entry again, for up to 30 seconds.
+- A process that starts through the Windows prompt is not a child of PhUninstaller, so a job object does not hold it. PhUninstaller watches the family of the process by its parent ids instead and waits until all of them ended, or until the app is out of the list for ten seconds.
 - Never restart the computer. Tell the user when a restart is needed.
 
 ### Places for leftovers
 
 `AppData\Roaming`, `AppData\Local`, `AppData\LocalLow`, `AppData\Local\Programs`, `ProgramData`, `Program Files`, `Program Files (x86)`, Start menu, desktop shortcuts to the app, services, scheduled tasks, `HKCU\Software`, `HKLM\SOFTWARE`, `App Paths`.
+
+Built in Phase 3: all of these except desktop shortcuts, services, scheduled tasks and `App Paths`. This did not change since. Desktop, services and tasks are also not offered by the Leftovers screen, but the programs of services, drivers and `Run` keys are read, so that their folders are kept.
 
 Services and scheduled tasks are only listed in 1.0. Removing them needs its own design and the owner's approval.
 
@@ -57,20 +64,28 @@ Services and scheduled tasks are only listed in 1.0. Removing them needs its own
 | `Run`, 32-bit on 64-bit Windows | `Run32` |
 | Startup folder | `StartupFolder` |
 
-The keys exist for the current user and for all users. The first byte of the value holds the state: even is on, odd is off. The value format is not documented by Microsoft, so **check** against Task Manager in Phase 6. Startup tasks of Store apps have their own API.
+The keys exist for the current user and for all users. The first byte of the value holds the state: even is on, odd is off. The value format is not documented by Microsoft. CI switches one item of each kind and reads what Task Manager says about it, and Firefox reads and writes it the same way. An item without a value is on. The keys are always in the 64-bit view, also `Run32`.
+
+Startup tasks of Store apps keep their state in `HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\<family>\<task>`, value `State`. PhUninstaller only reads it, because an app may switch only its own task. The button opens the settings page of Windows.
+
+### Updates
+
+WinGet is asked through its COM interface (`Microsoft.Management.Deployment`) and not through the text of `winget`, which is translated and cuts long names. Windows needs the description of this interface, `Microsoft.Management.Deployment.winmd`, next to the program that asks, or it answers "Failed to find proxy registration". The build puts it there. Only the list `winget` is used, because the Store's list has terms that the user would have to accept. An app belongs to a package if the name of its registry key is one of the product codes, or its Store family is the same. Names alone are never compared. A version that WinGet calls "Unknown" does not count. WinGet offers no update if it could not install it over the old one, but the version is newer all the same, so the two versions are also compared here.
 
 ### Recycle Bin
 
-Use the Shell's `ITransferSource::RecycleItem`. According to the `trash` library's changelog, `IFileOperation::DeleteItem` can delete permanently when an item cannot be recycled. **Check** in Phase 4: a file larger than the bin allows, a network share, a USB stick, a path over 260 characters.
+Use the Shell's `ITransferSource::RecycleItem`. According to the `trash` library's changelog, `IFileOperation::DeleteItem` can delete permanently when an item cannot be recycled. Still to **check** by hand: a file larger than the bin allows, a USB stick, a path over 260 characters. Network drives are refused before (S-06). Its size comes from `SHQueryRecycleBinW` and counts all drives.
 
 ## macOS
 
 ### App list
 
 - Look in `/Applications`, `~/Applications` and two levels of subfolders. Do not go inside an `.app`.
-- Also ask Spotlight for app bundles elsewhere, so that their files are not taken for leftovers.
-- Read `Contents/Info.plist`. Hide apps with `com.apple.` identifiers and apps in `/System`.
+- For the Leftovers screen Spotlight (`mdfind`) is also asked for app bundles elsewhere, so that their files are not taken for leftovers. An empty answer means that Spotlight is off, and the screen says so. The app list does not show such apps.
+- Read `Contents/Info.plist`. Hide apps with `com.apple.` identifiers and apps in `/System`. Apple's own apps from the Mac App Store, such as Pages, can be removed and are shown.
 - An app from the Mac App Store has `Contents/_MASReceipt/receipt`.
+- The bundle does not name a publisher. The name comes from the signature (`codesign -dvv`), and the day of the installation from Spotlight (`mdls`, `kMDItemDateAdded`). Without them both are unknown.
+- PhUninstaller tests Full Disk Access by opening the TCC database of the user for reading. Nothing is read from it.
 
 ### Places for leftovers
 
@@ -92,11 +107,29 @@ In `/Library`: `Application Support`, `Caches`, `Preferences`, `Logs`, `LaunchAg
 
 ### Trash
 
-`trashItemAtURL:resultingItemURL:` gives the new place. Always store it. Never search the Trash by name.
+`trashItemAtURL:resultingItemURL:` gives the new place. Always store it. Never search the Trash by name. An item is put back only if it still has the file id from the journal. For the size only `~/.Trash` is measured, and it is unknown without Full Disk Access.
+
+### Administrator rights
+
+The helper is started with `AuthorizationExecuteWithPrivileges`. Apple calls it outdated since macOS 10.7, but its successor `SMAppService` needs a Developer ID. If a later macOS drops it, PhUninstaller needs another way before it can start there.
 
 ### Startup
 
-Use `launchctl print-disabled`, `enable` and `disable`. The output says `true` on some versions and `disabled` on others. Login items can be listed, but there is no supported switch for other apps' items: open the settings page instead.
+Use `launchctl print-disabled`, `enable` and `disable`. The output says `true` on some versions and `disabled` on others. The state of agents is kept for each user (`gui/<uid>`), also for those in `/Library/LaunchAgents`, so no administrator rights are needed. Daemons (`system`) need them. A job that is running goes on until the user signs out or the Mac restarts.
+
+There is no supported way to read the login items of other apps, so PhUninstaller does not list them. The button opens their page in System Settings.
+
+### Updates
+
+Asked in this order, and the first that knows the app decides:
+
+1. `SUFeedURL` in `Info.plist`: the feed of Sparkle, which many apps use for their own updates. `sparkle:version` is compared with `CFBundleVersion`. Versions for a newer macOS and test channels are left out.
+2. App Store, for apps with a receipt: `itunes.apple.com/lookup` in the country of the system.
+3. Homebrew's list of apps (`cask.json`). An app must have the same bundle name as exactly one entry, and ids that the entry names must not contradict it. Entries with versions that cannot be compared are left out. If a feed names no page, the one from here is used.
+
+### Plug-ins
+
+Read from `/Library` and `~/Library`: screen savers, settings panes, sound plug-ins, input methods, Quick Look, Spotlight importers and the like. The list is `PLUG_INS` in `crates/phu-platform/src/cleanup.rs`.
 
 ## Linux, after 1.0
 

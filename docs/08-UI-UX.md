@@ -5,29 +5,33 @@
 1. The user should always know what will happen, what did happen, and how to go back.
 2. One main action per screen.
 3. Calm language. No warnings about "junk" or "problems found", no speed claims.
-4. PhUninstaller has its own look. Do not copy the reference app's layout, icons or blue side bar.
+4. The layout follows the screenshots of the reference app that the owner sent on 2026-12-26, see [0008](decisions/0008-layout-of-the-reference.md). Name, logo and drawings are our own.
 
 ## Layout
 
 ```text
-+--------------------------------------------------------------+
-| PhUninstaller                                     - [ ] x     |
-+---------------+----------------------------------------------+
-| Applications  |  Applications            [Search      ] Sort  |
-| Leftovers     |  142 apps, 8 system entries hidden            |
-| Cleanup       |                                               |
-| Startup       |  [icon] Name        Publisher   Version Size  |
-| Extensions    |  [icon] Name        Publisher   Version Size  |
-| Updates       |  ...                                          |
-|               |                                               |
-| History       +----------------------------------------------+
-| Settings      |  Name            [Open folder]   [Uninstall]  |
-+---------------+----------------------------------------------+
++--------+----------------------+---------------------------------------+
+| [icon] | Applications      (r) |                     ( ) Expert mode  |
+|  Apps  | [Search     ] [Name] | +-----------------------------------+ |
+| [icon] | 142 applications     | | [icon]  Name                  Size | |
+| Startup| +------------------+ | |         Developer, status ...      | |
+| [icon] | | [i] Name    Size | | +-----------------------------------+ |
+|  ...   | +------------------+ | General                               |
+|        | | [i] Name    Size | | | Version                        1.0 | |
+| [icon] | +------------------+ +---------------------------------------+
+|Settings| ...                  | You see everything ...     [Uninstall] |
++--------+----------------------+---------------------------------------+
 ```
 
-- Side bar with icon and word, 208 px wide. It becomes icons with tooltips below 900 px.
-- The list is a table. The selected app opens a panel below or at the side, depending on the width.
-- Smallest window: 800 × 560. The main button is always visible at that size.
+- Blue side bar, 104 px wide. Each item is a square of 70 px with a small sign (22 px) above the word, and the open one is white. There are 16 to 24 px between them, depending on the height. In a window lower than 712 px the words do not fit, so squares of 40 px show only the signs, with the names as tooltips. The version stands at the bottom.
+- Every list screen has two sides (`Panes.jsx`): cards on the left, and on the right what is chosen. Without a choice, the right side says what the screen is for.
+- The main button is at the bottom right. "Remove" on Remaining Files, Cleanup and Extensions opens the review and moves nothing.
+- "Select all remaining files" leaves out folders with an unknown owner.
+- Expert mode is a switch on every list screen and also in the settings.
+- The settings are a dialog over the open screen.
+- Cleanup and Extensions show only the categories that are looked at on this system. "Nothing found" is never said about a place that was not looked at.
+- Smallest window: 800 × 560. The main button is always visible at that size. Below 720 px, which only enlarged text reaches, the sides are below each other and the side bar has only signs.
+- Long lists go through `GrowingList.jsx`, and their rows are memoized. A row gets only values that stay the same, or the window stops while a scan is running.
 - New features get a place in the side bar through the feature list, see [12](12-ADDING-FEATURES.md).
 
 ## Review screen
@@ -87,23 +91,32 @@ Then the list, the way to History, and that space comes back when the Recycle Bi
 
 ## Colours
 
-The starting point is a part of the colour set the owner approved for Ph Reader, so that the Ph apps look related. The light green is slightly darker here, for contrast on hovered rows. The owner can choose another accent before Phase 1 ends.
+The light colours follow the owner's screenshots. Some are a little darker, so that every text reaches the contrast of WCAG AA. The dark colours are our own.
 
 | Name | Light | Dark |
 |---|---|---|
-| `surface/chrome` | `#F3F4F6` | `#16191D` |
-| `surface/panel` | `#FFFFFF` | `#1B1F24` |
-| `surface/hover` | `#E9EBEE` | `#262B32` |
-| `text/primary` | `#111418` | `#F1F3F5` |
-| `text/secondary` | `#4A525D` | `#A3ACB7` |
-| `text/on-accent` | `#FFFFFF` | `#0A1B33` |
-| `accent/base` | `#1557B0` | `#7DB3FF` |
-| `accent/soft` | `#E3EEFC` | `#1A2F4F` |
-| `line/control` | `#7C8591` | `#6C7683` |
-| `line/divider` | `#C6CBD2` | `#323840` |
-| `danger/base` | `#B0123F` | `#FF8FA8` |
-| `warning/base` | `#755C00` | `#F2D04B` |
-| `success/base` | `#1B7038` | `#6FD38F` |
+| `surface/chrome` | `#eef2f8` | `#0f1622` |
+| `surface/pane` | `#f7f9fc` | `#141d2b` |
+| `surface/panel` | `#ffffff` | `#1b2637` |
+| `surface/hover` | `#e3e9f2` | `#263449` |
+| `surface/backdrop` | `rgb(15 23 42 / 0.45)` | `rgb(0 0 0 / 0.55)` |
+| `text/primary` | `#0f172a` | `#f1f5fb` |
+| `text/secondary` | `#56667c` | `#a9b7cb` |
+| `text/on-accent` | `#ffffff` | `#0a1b33` |
+| `accent/base` | `#0b5fe0` | `#7db3ff` |
+| `accent/soft` | `#eaf2ff` | `#1a3357` |
+| `line/control` | `#73839a` | `#7587a0` |
+| `line/divider` | `#dbe3ee` | `#2c3a50` |
+| `danger/base` | `#b0123f` | `#ff8fa8` |
+| `warning/base` | `#8f4408` | `#f2c04b` |
+| `warning/soft` | `#fef6e7` | `#33291a` |
+| `success/base` | `#15703a` | `#6fd38f` |
+| `brand/top` | `#2470f0` | `#1b57bd` |
+| `brand/middle` | `#0c60e6` | `#1247a3` |
+| `brand/bottom` | `#0a47b0` | `#0a2f73` |
+| `brand/text` | `#ffffff` | `#ffffff` |
+| `brand/active` | `#f7faff` | `#eaf2ff` |
+| `brand/active-text` | `#0948b3` | `#0948b3` |
 
 - Code uses the names, never the values.
 - Red is only for permanent deletion and errors. Moving to the bin is a normal action with the accent colour.
@@ -113,8 +126,8 @@ The starting point is a part of the colour set the owner approved for Ph Reader,
 ## Type, space, icons
 
 - System font: Segoe UI Variable on Windows, SF Pro on macOS. Bangla falls back to Nirmala UI or Kohinoor Bangla.
-- Sizes: 12, 13, 14, 16, 20 and 28 px. Body text 14 px. Numbers in tables use equal widths.
-- Space in steps of 4 px. Rows are 44 px high, 36 px in the compact setting.
+- Sizes: 11 (side bar only), 12, 13, 14, 16, 20 and 28 px. Body text 14 px. Numbers in tables use equal widths.
+- Space in steps of 4 px. Cards in a list are at least 72 px high.
 - One icon set: Lucide. Every icon has a fixed size.
 - Movement lasts at most 150 ms and is off when the system asks for reduced motion.
 
@@ -123,7 +136,7 @@ The starting point is a part of the colour set the owner approved for Ph Reader,
 Target: WCAG 2.2 AA.
 
 - Everything works with the keyboard. The focus is always visible.
-- Tables, checkboxes and dialogs use React Aria Components.
+- Checkboxes, switches and dialogs use React Aria Components.
 - Progress and results are announced to screen readers, without repeating every row.
 - Text can be enlarged to 200% without losing a button.
 
@@ -133,12 +146,14 @@ Target: WCAG 2.2 AA.
 |---|---|
 | Move to Recycle Bin (Windows), Move to Trash (macOS) | Delete, Clean, Purge |
 | Delete permanently | Remove, when it is permanent |
-| Put back | Undo, Rollback |
-| Leftovers | Junk, Garbage |
+| Put back (the action), Back in place (the state) | Undo, Rollback |
+| Remaining Files (the screen), leftovers (in sentences) | Junk, Garbage |
 | 2 items could not be moved | Operation failed |
 
 All text is in `app/src/locales/en.json`. English only in 1.0. Keep sentences whole in the file and use plural forms, so that Bangla can be added later.
 
 ## Before a screen is built
 
-The owner sees a picture or a clickable sketch of each new screen first. Applications, Review, Result and History are drawn in Phase 1.
+The owner sees a picture or a clickable sketch of each new screen first.
+
+Applications, Review, Result, History, Leftovers, Cleanup, Startup and Extensions are drawn in `app/designs/`. They use the real components with made-up apps. `pnpm dev` shows them at `http://localhost:1430/designs/`, and `pnpm build:designs` makes one HTML file to send.

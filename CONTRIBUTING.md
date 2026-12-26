@@ -1,6 +1,6 @@
 # Contributing
 
-The project is in its planning phase. Issues with ideas and corrections to the documents are welcome. Outside code is not accepted until the owner decides on a contribution policy.
+The project is at its beginning. Issues with ideas and corrections to the documents are welcome. Outside code is not accepted until the owner decides on a contribution policy.
 
 ## How a change is made
 

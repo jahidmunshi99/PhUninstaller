@@ -1,0 +1,37 @@
+# What the safety rules must catch even though the names fit.
+system windows
+app Holiday | Example | C:\Users\Sam\Documents\Holiday | Holiday
+app Microsoft Windows | Microsoft Corporation | C:\Windows | Windows
+app Microsoft Teams | Microsoft Corporation | D:\Apps\Teams | Teams
+app Photos Manager | Example | D:\Photos | Photos
+app Linked | Example | D:\Apps\Linked | Linked
+link C:\Users\Sam\AppData\Roaming\Linked => C:\Users\Sam\Documents\Linked
+link C:\Users\Sam\AppData\Local\Example => C:\Users\Sam\Documents
+
+remove Holiday
+C:\Users\Sam\Documents\Holiday => none
+C:\Users\Sam\AppData\Roaming\Holiday => tick
+
+remove Microsoft Windows
+C:\Windows\System32 => none
+C:\Users\Sam\AppData\Roaming\Microsoft\Windows => none
+C:\Users\Sam\AppData\Roaming\Microsoft => none
+HKLM\SOFTWARE\Microsoft\Windows => none
+HKLM\SOFTWARE\Microsoft => none
+
+remove Microsoft Teams
+D:\Apps\Teams => tick
+C:\Users\Sam\AppData\Roaming\Microsoft\Teams => tick
+C:\Users\Sam\AppData\Roaming\Microsoft\Protect => none
+C:\Users\Sam\AppData\Roaming\Microsoft => none
+HKCU\SOFTWARE\Microsoft\Teams => none
+
+remove Photos Manager
+D:\Photos => none
+
+# The link itself is an item. What it leads to is not.
+remove Linked
+D:\Apps\Linked => tick
+C:\Users\Sam\AppData\Roaming\Linked => tick
+C:\Users\Sam\AppData\Local\Example\Linked => none
+C:\Users\Sam\AppData\Local\Example => none

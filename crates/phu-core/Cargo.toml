@@ -1,0 +1,29 @@
+[package]
+name = "phu-core"
+description = "Rules, plans and settings of PhUninstaller, without code for one operating system"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64 = "0.23"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+tempfile.workspace = true
+thiserror.workspace = true
+time = { version = "0.3", features = ["formatting"] }
+tracing.workspace = true
+unicode-normalization = "0.1"
+uuid = { version = "1", features = ["serde", "v4", "v5"] }
+walkdir = "3"
+
+[dev-dependencies]
+phu-platform.workspace = true
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true
