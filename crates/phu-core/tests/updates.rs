@@ -77,7 +77,7 @@ fn what_nobody_knows_is_not_up_to_date() {
     assert_eq!(odd["hasPage"], false);
     assert_eq!(
         summary,
-        &json!({ "type": "summary", "current": 1, "notChecked": ["Unknown"], "failed": ["homebrew"] })
+        &json!({ "type": "summary", "current": [{ "name": "Same", "version": "1.0" }], "notChecked": ["Unknown"], "failed": ["homebrew"] })
     );
 
     updates.open(&id("New")).unwrap();

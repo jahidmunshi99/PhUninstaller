@@ -29,22 +29,30 @@
   --text-headline: 1.75rem;
   --text-headline--line-height: 2.25rem;
 
-  --radius-control: 6px;
-  --radius-card: 10px;
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-dialog: 20px;
 
   --color-chrome: var(--surface-chrome);
+  --color-pane: var(--surface-pane);
   --color-panel: var(--surface-panel);
   --color-hover: var(--surface-hover);
+  --color-backdrop: var(--surface-backdrop);
   --color-accent: var(--accent-base);
   --color-accent-soft: var(--accent-soft);
   --color-control: var(--line-control);
   --color-divider: var(--line-divider);
   --color-danger: var(--danger-base);
   --color-warning: var(--warning-base);
+  --color-warning-soft: var(--warning-soft);
   --color-success: var(--success-base);
   --color-primary: var(--text-primary);
   --color-secondary: var(--text-secondary);
   --color-on-accent: var(--text-on-accent);
+  --color-brand: var(--brand-middle);
+  --color-on-brand: var(--brand-text);
+  --color-brand-active: var(--brand-active);
+  --color-on-brand-active: var(--brand-active-text);
 }
 
 @layer base {
@@ -54,7 +62,7 @@
     height: 100%;
   }
   body {
-    @apply bg-panel text-body text-primary font-sans;
+    @apply bg-chrome text-body text-primary font-sans;
     /* A desktop app: text is selected where it helps, such as paths, and nowhere else. */
     cursor: default;
     user-select: none;
@@ -74,6 +82,30 @@
   &[data-focus-visible] {
     outline-color: var(--accent-base);
   }
+}
+
+/* The blue of the side bar and of the main button. */
+@utility brand-fill {
+  background-image: linear-gradient(
+    168deg,
+    var(--brand-top),
+    var(--brand-middle) 48%,
+    var(--brand-bottom)
+  );
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+@utility card {
+  @apply bg-panel rounded-card border;
+}
+
+/* A card in a list. The web view does not draw those outside the window, so long lists stay quick. */
+@utility list-card {
+  @apply card flex min-h-18 w-full items-center gap-3 px-3.5 py-2.5 text-left;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 4.5rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

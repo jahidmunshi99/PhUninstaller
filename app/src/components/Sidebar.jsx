@@ -6,51 +6,46 @@ import { features } from '../features/index.js';
 /** @typedef {import('../lib/schemas.js').FeatureId | 'settings'} ScreenId */
 
 /**
- * Lists the screens: the removing ones on top, History and Settings at the bottom.
+ * Lists the screens, with a sign above each name.
  *
- * @param {{ current: ScreenId, onOpen: (screen: ScreenId) => void }} props
- *   The open screen, and what to do when another one is chosen.
+ * @param {{ current: ScreenId, version: string, onOpen: (screen: ScreenId) => void }} props
+ *   The open screen, the version of the app, and what to do when another screen is chosen.
  * @returns {import('react').ReactElement} The side bar.
  */
-export function Sidebar({ current, onOpen }) {
+export function Sidebar({ current, version, onOpen }) {
   const { t } = useTranslation();
-  /**
-   * Draws one entry.
-   *
-   * @param {{ id: ScreenId, icon: import('lucide-react').LucideIcon }} entry The entry.
-   * @returns {import('react').ReactElement} The entry as a button.
-   */
-  const entry = ({ id, icon: Icon }) => (
-    <li key={id}>
-      <button
-        type="button"
-        title={t(`nav.${id}`)}
-        aria-current={current === id ? 'page' : undefined}
-        onClick={() => onOpen(id)}
-        className="focus-ring rounded-control text-secondary hover:bg-hover aria-[current]:bg-accent-soft aria-[current]:text-primary flex h-9 w-full items-center gap-3 px-3 text-left aria-[current]:font-semibold max-[56.25rem]:justify-center max-[56.25rem]:px-0 forced-colors:aria-[current]:outline-2"
-      >
-        <Icon
-          size={18}
-          strokeWidth={1.75}
-          aria-hidden
-          className={current === id ? 'text-accent' : undefined}
-        />
-        <span className="max-[56.25rem]:sr-only">{t(`nav.${id}`)}</span>
-      </button>
-    </li>
-  );
+  /** @type {{ id: ScreenId, icon: import('lucide-react').LucideIcon }[]} */
+  const entries = [...features, { id: 'settings', icon: Settings }];
   return (
     <nav
       aria-label={t('nav.label')}
-      className="bg-chrome flex w-52 shrink-0 flex-col justify-between overflow-y-auto border-r p-3 max-[56.25rem]:w-15"
+      className="brand-fill bg-brand text-on-brand flex w-30 shrink-0 flex-col overflow-y-auto px-2.5 pt-[clamp(0.5rem,4vh,2.5rem)] pb-3 max-[45rem]:w-16 max-[45rem]:px-1.5"
     >
       <ul className="flex flex-col gap-0.5">
-        {features.filter((feature) => feature.id !== 'history').map(entry)}
+        {entries.map(({ id, icon: Icon }) => (
+          <li key={id}>
+            <button
+              type="button"
+              title={t(`nav.${id}`)}
+              aria-current={current === id ? 'page' : undefined}
+              onClick={() => onOpen(id)}
+              className="text-small aria-[current]:bg-brand-active aria-[current]:text-on-brand-active hover:not-aria-[current]:bg-on-brand/12 focus-visible:outline-on-brand rounded-card flex w-full flex-col items-center gap-1.5 px-1 py-[clamp(0.25rem,1.7vh,0.9rem)] text-center leading-4 font-semibold -outline-offset-3 outline-transparent focus-visible:outline-2 aria-[current]:focus-visible:outline-current forced-colors:aria-[current]:outline-2"
+            >
+              <Icon
+                size={28}
+                strokeWidth={1.75}
+                aria-hidden
+                className="size-[clamp(1.25rem,3.6vh,1.75rem)]"
+              />
+              <span className="max-[45rem]:sr-only">{t(`nav.${id}`)}</span>
+            </button>
+          </li>
+        ))}
       </ul>
-      <ul className="mt-6 flex flex-col gap-0.5">
-        {features.filter((feature) => feature.id === 'history').map(entry)}
-        {entry({ id: 'settings', icon: Settings })}
-      </ul>
+      <p className="text-small mt-auto pt-3 text-center font-semibold max-[45rem]:hidden">
+        {t('nav.app')}
+        <span className="text-caption block font-medium">{t('nav.version', { version })}</span>
+      </p>
     </nav>
   );
 }

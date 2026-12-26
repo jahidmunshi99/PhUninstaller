@@ -552,7 +552,7 @@ fn updates(
             out,
             "{} newer versions, {} apps up to date, {} not checked: {}",
             rows.len() - 1,
-            row["current"],
+            row["current"].as_array().map_or(0, Vec::len),
             unknown.len(),
             unknown.join(", ")
         )?;

@@ -68,8 +68,8 @@ const show = (list, more) =>
 test('an app that the search hides cannot be uninstalled', async () => {
   const onUninstall = vi.fn();
   show({}, { onUninstall });
-  expect(screen.getAllByText('3 apps, 1 system entry hidden')[0]).toBeVisible();
-  await userEvent.click(screen.getByRole('row', { name: /Beta/ }));
+  expect(screen.getAllByText('3 applications, 1 system entry hidden')[0]).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: /Beta/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
   expect(onUninstall).toHaveBeenCalledExactlyOnceWith(apps[0]);
 
@@ -77,18 +77,32 @@ test('an app that the search hides cannot be uninstalled', async () => {
   expect(screen.queryByRole('button', { name: 'Uninstall' })).toBeNull();
 });
 
+test('the arrow keys choose the next app, and Tab stops at the list once', async () => {
+  show({});
+  const [first, second] = ['alpha', 'Beta'].map((name) =>
+    screen.getByRole('button', { name: new RegExp(`^${name}`) }),
+  );
+  expect(second).toHaveAttribute('tabindex', '-1');
+  await userEvent.click(/** @type {Element} */ (first));
+  await userEvent.keyboard('{ArrowDown}');
+  expect(second).toHaveFocus();
+  expect(second).toHaveAttribute('aria-current', 'true');
+  expect(second).toHaveAttribute('tabindex', '0');
+  expect(first).toHaveAttribute('tabindex', '-1');
+});
+
 test('the selected app shows its folder, and a folder that does not open says so', async () => {
   show({}, { onOpenFolder: () => Promise.reject({ code: 'OPEN_FAILED' }) });
-  await userEvent.click(screen.getByRole('row', { name: /Beta/ }));
+  await userEvent.click(screen.getByRole('button', { name: /Beta/ }));
   expect(await screen.findByText('/apps/Beta')).toBeVisible();
-  expect(screen.getByText('Example Ltd')).toBeVisible();
+  expect(screen.getByText('Signed by Example Ltd')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Open folder' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('The folder could not be opened');
 });
 
 test('a size that is not measured yet is not called unknown', () => {
   show({ phase: 'measuring', measured: 0, apps: [app('New', { size: null })] });
-  expect(screen.getByRole('row', { name: /New/ })).toHaveTextContent('Measuring');
+  expect(screen.getByRole('button', { name: /New/ })).toHaveTextContent('Measuring');
   expect(screen.getByRole('button', { name: 'Stop measuring' })).toBeVisible();
 });
 

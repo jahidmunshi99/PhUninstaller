@@ -35,7 +35,7 @@ export function GrowingList({ items, children, as: Mark = 'li' }) {
   return (
     <>
       {items.slice(0, count).map(children)}
-      {hasMore && <Mark ref={mark} aria-hidden className="h-px" />}
+      {hasMore && <Mark ref={mark} aria-hidden className="h-px shrink-0" />}
     </>
   );
 }

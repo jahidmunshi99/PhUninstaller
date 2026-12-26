@@ -21,11 +21,11 @@ const PAGES = {
  */
 export function BrowserList({ browsers }) {
   return (
-    <>
+    <div className="flex flex-col gap-4">
       {browsers.map((profile) => (
         <Profile key={`${profile.browser} ${profile.profile}`} profile={profile} />
       ))}
-    </>
+    </div>
   );
 }
 
@@ -42,8 +42,8 @@ function Profile({ profile }) {
   const browser = t(`extensions.browser.names.${profile.browser}`);
   const page = PAGES[profile.browser];
   return (
-    <section className="border-b px-6 py-3">
-      <div className="ml-7 flex items-start gap-3">
+    <section className="card shrink-0 px-5 py-4">
+      <div className="flex items-start gap-3">
         <h2 className="text-strong mr-auto font-semibold break-words">
           {t('extensions.browser.title', { browser, profile: profile.profile })}
         </h2>
@@ -51,7 +51,7 @@ function Profile({ profile }) {
           {t('extensions.browser.count', { count: extensions.length })}
         </span>
       </div>
-      <div className="ml-7 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="text-small text-secondary">{t('extensions.browser.how', { browser })}</p>
         <code className="text-small select-text">{page}</code>
         <Button
@@ -69,7 +69,7 @@ function Profile({ profile }) {
           {isCopied && t('extensions.browser.copied')}
         </span>
       </div>
-      <ul className="mt-2 ml-7 divide-y border-t">
+      <ul className="mt-2 divide-y border-t">
         {extensions.map(({ name, version, isOn }, index) => (
           <li key={index} className="flex items-baseline gap-3 py-2">
             <span className="min-w-0 flex-1 font-medium break-words">{name}</span>

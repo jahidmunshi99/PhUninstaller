@@ -18,8 +18,8 @@ import { features } from './features/index.js';
 
 afterEach(clearMocks);
 
-test('the side bar has the features of the engine in the same order', () => {
-  expect(features.map(({ id }) => id)).toEqual(info.features.map(({ id }) => id));
+test('the side bar has exactly the features of the engine', () => {
+  expect(features.map(({ id }) => id).sort()).toEqual(info.features.map(({ id }) => id).sort());
 });
 
 test('the engine only gets the settings it knows', async () => {
@@ -35,6 +35,29 @@ test('the engine only gets the settings it knows', async () => {
   await userEvent.click(screen.getByRole('radio', { name: 'Dark' }));
   expect(calls).toEqual([{ settings: { theme: 'dark', isExpert: true, checksForUpdates: false } }]);
   expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
+});
+
+test('Expert mode is switched on every screen, and Settings closes with Escape', async () => {
+  /** @type {unknown[]} */
+  const calls = [];
+  mockEngine({
+    settings_set: (input) => {
+      calls.push(input);
+      return input.settings;
+    },
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'History' }));
+  await userEvent.click(screen.getByRole('switch', { name: 'Expert mode' }));
+  expect(calls).toEqual([
+    { settings: { theme: 'system', isExpert: true, checksForUpdates: false } },
+  ]);
+  const opener = screen.getByRole('button', { name: 'Settings' });
+  await userEvent.click(opener);
+  expect(screen.getByRole('switch', { name: 'Expert mode' })).toBeChecked();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => expect(opener).toHaveFocus());
 });
 
 test('an answer in the wrong form is a problem and not shown', async () => {
@@ -70,13 +93,15 @@ test('the apps are read at the start and again on demand', async () => {
     },
   });
   render(<App />);
-  expect(await screen.findByRole('row', { name: /Example/ })).toHaveTextContent('100 B');
+  expect(await screen.findByRole('button', { name: /^Example/ })).toHaveTextContent('100 B');
   await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+  await userEvent.click(screen.getByRole('button', { name: 'History' }));
   await userEvent.click(screen.getByRole('button', { name: 'Applications' }));
-  expect(screen.getByRole('row', { name: /Example/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Example/ })).toBeVisible();
   expect(scans).toBe(1);
   await userEvent.click(screen.getByRole('button', { name: 'Read again' }));
-  expect(await screen.findByRole('row', { name: /Example/ })).toHaveTextContent('100 B');
+  expect(await screen.findByRole('button', { name: /^Example/ })).toHaveTextContent('100 B');
   expect(scans).toBe(2);
 });
 
@@ -96,10 +121,10 @@ test('measuring can be stopped', async () => {
     },
   });
   render(<App />);
-  await screen.findByRole('row', { name: /Example/ });
+  await screen.findByRole('button', { name: /^Example/ });
   await userEvent.click(screen.getByRole('button', { name: 'Stop measuring' }));
   expect(await screen.findByRole('button', { name: 'Read again' })).toBeVisible();
-  expect(screen.getByRole('row', { name: /Example/ })).toHaveTextContent('Unknown');
+  expect(screen.getByRole('button', { name: /^Example/ })).toHaveTextContent('Unknown');
 });
 
 test('a scan that does not start says why', async () => {
@@ -165,7 +190,7 @@ test('the review of a removal asks with ids, shows sizes when they come, and sto
     },
   });
   render(<App />);
-  await userEvent.click(await screen.findByRole('row', { name: /Example/ }));
+  await userEvent.click(await screen.findByRole('button', { name: /^Example/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
   expect(await screen.findByText('1 item selected, measuring sizes')).toBeVisible();
   channel.onmessage({
@@ -174,7 +199,7 @@ test('the review of a removal asks with ids, shows sizes when they come, and sto
   });
   expect(await screen.findByText('1 item selected, 2 KB')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  expect(await screen.findByRole('row', { name: /Example/ })).toBeVisible();
+  expect(await screen.findByRole('button', { name: /^Example/ })).toBeVisible();
   expect(stopped).toContain('measure');
 });
 
@@ -191,7 +216,7 @@ test('without a plan the review says why and can be tried again', async () => {
     },
   });
   render(<App />);
-  await userEvent.click(await screen.findByRole('row', { name: /Example/ }));
+  await userEvent.click(await screen.findByRole('button', { name: /^Example/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(en.problem.PLACES_UNKNOWN);
   isBroken = false;
@@ -220,7 +245,7 @@ async function openReview(execute, more = {}) {
     ...more,
   });
   render(<App />);
-  await userEvent.click(await screen.findByRole('row', { name: /Example/ }));
+  await userEvent.click(await screen.findByRole('button', { name: /^Example/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
   return { scans: () => scans };
 }
@@ -238,7 +263,7 @@ test('a removal goes on behind other screens, tells its result and reads the lis
   await userEvent.click(await screen.findByRole('button', { name: 'Uninstall and move' }));
   channel.onmessage({ type: 'partial', rows: removalRows.slice(0, 1) });
   expect(await screen.findByText('The uninstaller of Example is running')).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Updates' }));
   channel.onmessage({
     type: 'partial',
     rows: [...removalRows.slice(1), { type: 'next', plan }],
@@ -289,9 +314,9 @@ test('the history puts back, says why something stayed, and asks before it delet
   await userEvent.click(await screen.findByRole('button', { name: 'History' }));
   expect(await screen.findByText(/^1 removal could not be read/)).toBeVisible();
   const input = { entryId: 'removal', itemIds: ['one'] };
+  await userEvent.click(screen.getByRole('button', { name: /Example/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Put 1 item back' }));
   expect(await screen.findByText(/^1 item could not be changed/)).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: /Example/, expanded: false }));
   expect(screen.getByText(en.why.taken)).toBeVisible();
   expect(calls).toEqual([input]);
 
@@ -340,14 +365,16 @@ test('leftovers are looked for on demand, chosen, reviewed and moved', async () 
     },
   });
   render(<App />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Leftovers' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Remaining Files' }));
   expect(scans).not.toContain('leftovers');
   await userEvent.click(screen.getByRole('button', { name: en.leftovers.look }));
-  const notes = await screen.findByRole('checkbox', { name: 'C:\\ProgramData\\Harbor Notes' });
-  const zebra = screen.getByRole('checkbox', { name: 'C:\\ProgramData\\Zebra' });
+  const notes = await screen.findByRole('checkbox', { name: 'Everything of Harbor Notes' });
   expect(notes).not.toBeChecked();
+  // The owner is unknown, so there is no checkbox before the folders are looked at.
+  await userEvent.click(screen.getByRole('button', { name: /^Unknown owner/ }));
+  const zebra = screen.getByRole('checkbox', { name: 'C:\\ProgramData\\Zebra' });
   expect(screen.getByText(en.leftovers.uncertain)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Review selection' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: en.found.review })).toBeDisabled();
 
   // One with an unknown owner is always alone.
   await userEvent.click(notes);
@@ -355,12 +382,19 @@ test('leftovers are looked for on demand, chosen, reviewed and moved', async () 
   expect(notes).not.toBeChecked();
   await userEvent.click(notes);
   expect(zebra).not.toBeChecked();
-  await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Leftovers' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Review selection' }));
+  const all = screen.getByRole('switch', { name: en.leftovers.selectAll });
+  await userEvent.click(all);
+  expect(notes).toBeChecked();
+  expect(zebra).not.toBeChecked();
+  await userEvent.click(all);
+  await userEvent.click(notes);
+  await userEvent.click(screen.getByRole('button', { name: 'History' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Remaining Files' }));
+  await userEvent.click(screen.getByRole('button', { name: en.found.review }));
 
-  const heading = await screen.findByRole('heading', { level: 1 });
-  expect(heading).toHaveTextContent('Move the leftovers of Harbor Notes?');
+  expect(
+    await screen.findByRole('heading', { name: 'Move the leftovers of Harbor Notes?' }),
+  ).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Move items' }));
   removal.onmessage({ type: 'partial', rows: removalRows.slice(1, 2) });
   removal.onmessage({ type: 'done', outcome: 'finished' });
@@ -382,9 +416,10 @@ test('a choice that is too old says so and keeps the list', async () => {
   render(<App />);
   await userEvent.click(await screen.findByRole('button', { name: 'Cleanup' }));
   await userEvent.click(screen.getByRole('button', { name: en.cleanup.look }));
-  await userEvent.click(await screen.findByRole('checkbox', { name: 'Everything of App caches' }));
+  await userEvent.click(await screen.findByRole('button', { name: /^App caches/ }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Everything of App caches' }));
   expect(screen.getByText(/Tidal Chat is open/)).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Review selection' }));
+  await userEvent.click(screen.getByRole('button', { name: en.found.review }));
   expect(await screen.findByRole('alert')).toHaveTextContent(en.cleanup.problem.PLAN_EXPIRED);
 });
 
@@ -419,13 +454,18 @@ test('the switch of a startup item shows what the system says', async () => {
     },
   });
   render(<App />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Startup' }));
-  const chat = await screen.findByRole('switch', { name: 'Start Tidal Chat by itself' });
+  await userEvent.click(await screen.findByRole('button', { name: 'Startup Programs' }));
+  let chat = await screen.findByRole('switch', { name: 'Start Tidal Chat by itself' });
   expect(chat).toBeChecked();
   // Windows lets no other program switch apps from the Store.
-  expect(screen.getAllByRole('switch')).toHaveLength(1);
+  expect(screen.getAllByRole('switch', { name: /by itself$/ })).toHaveLength(1);
+  expect(screen.getByText(en.startup.managed)).toBeVisible();
   expect(screen.getByText(/C:\\ProgramData\\Startup/)).toBeVisible();
 
+  await userEvent.click(screen.getByRole('button', { name: 'Disabled' }));
+  expect(screen.queryByRole('switch', { name: /Tidal Chat/ })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'All programs' }));
+  chat = screen.getByRole('switch', { name: 'Start Tidal Chat by itself' });
   await userEvent.click(chat);
   await waitFor(() => expect(chat).not.toBeChecked());
   const itemId = '00000000-0000-0000-0000-000000000001';
@@ -444,9 +484,12 @@ test('extensions of browsers are shown without a choice', async () => {
   render(<App />);
   await user.click(await screen.findByRole('button', { name: 'Extensions' }));
   await user.click(screen.getByRole('button', { name: en.extensions.look }));
+  await user.click(await screen.findByRole('button', { name: /^Installers in Downloads/ }));
   expect(
-    await screen.findByRole('checkbox', { name: 'Everything of Installers in Downloads' }),
+    screen.getByRole('checkbox', { name: 'Everything of Installers in Downloads' }),
   ).not.toBeChecked();
+  await user.click(screen.getByRole('button', { name: /^Browser extensions/ }));
+  expect(screen.queryByRole('checkbox')).toBeNull();
   expect(screen.getByText(/:\/\/extensions|about:addons/)).toBeVisible();
   const address = screen.getByRole('button', { name: en.extensions.browser.copy });
   await user.click(address);
@@ -477,8 +520,14 @@ test('newer versions are looked for on demand, and only a known page can be open
   expect(screen.getByText(/WinGet, a part of Windows/)).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: en.updates.look }));
   expect(await screen.findByText('4.1 to 4.2')).toBeVisible();
-  expect(screen.getByText('1 newer version, 12 apps up to date, 1 not checked')).toBeVisible();
+  expect(screen.getByText('1 of 2 checked apps out of date')).toBeVisible();
+  // What nobody knows is not called up to date.
+  await userEvent.click(screen.getByRole('switch', { name: en.updates.showCurrent }));
+  expect(screen.getByText('2.0 · Up to date')).toBeVisible();
+  expect(screen.queryByText('Tidal Chat')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: /Not checked/ }));
   expect(screen.getByText('Tidal Chat')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: /^Harbor Notes/ }));
   expect(screen.getByText(en.updates.noAnswer.homebrew)).toBeVisible();
   const open = screen.getByRole('button', { name: 'Open page of Harbor Notes' });
   await userEvent.click(open);
@@ -511,7 +560,7 @@ test('a new version of PhUninstaller is only looked for at the start if that is 
   await userEvent.click(screen.getByRole('button', { name: en.settings.updates.later }));
   expect(screen.queryByText('Version 1.0.0 is out.')).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
-  expect(screen.getByRole('checkbox', { name: en.settings.updates.label })).toBeChecked();
+  expect(screen.getByRole('switch', { name: en.settings.updates.label })).toBeChecked();
   await userEvent.click(screen.getByRole('button', { name: en.settings.updates.now }));
   expect(await screen.findByText(en.problem.UPDATE_CHECK_FAILED)).toBeVisible();
   expect(screen.queryByText(en.settings.updates.current)).toBeNull();

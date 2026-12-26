@@ -1,10 +1,11 @@
 /** @file Shows everything a removal would do, before anything happens. */
 import { ArrowLeft, ArrowRightToLine, ShieldAlert, Undo2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppTile } from '../../components/AppTile.jsx';
 import { Button } from '../../components/Button.jsx';
 import { Checkbox } from '../../components/Checkbox.jsx';
+import { GrowingList } from '../../components/GrowingList.jsx';
 import { addSizes, formatSize } from '../../lib/format.js';
 import { reasonText } from '../../lib/reason.js';
 import { usePlatform } from '../../lib/platform.js';
@@ -56,20 +57,17 @@ export function ReviewScreen({ plan, icon, skipsUninstaller = false, onCancel, o
   const size =
     sizes.length < chosen.length ? t('review.measuring') : formatSize(addSizes(sizes), platform);
 
-  /**
-   * Remembers a choice.
-   *
-   * @param {string} id The item.
-   * @param {boolean} isTicked If it is chosen.
-   * @returns {void}
-   */
-  const tick = (id, isTicked) =>
-    setTicked((before) => {
-      const next = new Set(before);
-      if (isTicked) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+  const tick = useCallback(
+    /** @type {(id: string, isTicked: boolean) => void} */
+    (id, isTicked) =>
+      setTicked((before) => {
+        const next = new Set(before);
+        if (isTicked) next.add(id);
+        else next.delete(id);
+        return next;
+      }),
+    [],
+  );
 
   /**
    * Draws one item.
@@ -78,12 +76,7 @@ export function ReviewScreen({ plan, icon, skipsUninstaller = false, onCancel, o
    * @returns {import('react').ReactElement} The row.
    */
   const row = (item) => (
-    <ItemRow
-      key={item.id}
-      item={item}
-      isTicked={ticked.has(item.id)}
-      onChange={(value) => tick(item.id, value)}
-    />
+    <Item key={item.id} item={item} isTicked={ticked.has(item.id)} onChange={tick} />
   );
 
   return (
@@ -94,8 +87,8 @@ export function ReviewScreen({ plan, icon, skipsUninstaller = false, onCancel, o
           {t([`about.${about}.review.back`, 'review.back'])}
         </Button>
         <div className="mt-3 mb-6 flex items-center gap-4">
-          {isApp && <AppTile name={name} icon={icon} isLarge />}
-          <h1 ref={heading} tabIndex={-1} className="text-headline font-semibold outline-none">
+          {isApp && <AppTile name={name} icon={icon} />}
+          <h1 ref={heading} tabIndex={-1} className="text-headline font-bold outline-none">
             {t([`about.${about}.review.title`, 'review.title'], { name })}
           </h1>
         </div>
@@ -106,7 +99,7 @@ export function ReviewScreen({ plan, icon, skipsUninstaller = false, onCancel, o
         <Holes plan={plan} />
 
         {uninstaller && (
-          <section className="mb-8">
+          <section className="card mb-4 px-5 py-4">
             <GroupHeading
               title={t(`review.uninstallers.${uninstaller.kind}`)}
               badge={t('review.oneWay')}
@@ -123,7 +116,7 @@ export function ReviewScreen({ plan, icon, skipsUninstaller = false, onCancel, o
           </section>
         )}
 
-        <section>
+        <section className="card px-5 py-4">
           <GroupHeading
             title={t([`about.${about}.review.items`, 'review.items'], { context: platform })}
             badge={t('review.canReturn')}
@@ -131,7 +124,9 @@ export function ReviewScreen({ plan, icon, skipsUninstaller = false, onCancel, o
           <p className="text-small text-secondary mt-3">
             {t([`about.${about}.review.itemsNote`, 'review.itemsNote'], { context: platform })}
           </p>
-          <ul className="mt-1 divide-y">{others.map(row)}</ul>
+          <ul className="mt-1 divide-y">
+            <GrowingList items={others}>{row}</GrowingList>
+          </ul>
           {others.length === 0 && <p className="mt-3">{t('review.nothing')}</p>}
           {weak.length > 0 && (
             <>
@@ -148,7 +143,9 @@ export function ReviewScreen({ plan, icon, skipsUninstaller = false, onCancel, o
               {showsWeak && (
                 <>
                   <p className="text-small text-warning">{t('review.weakNote')}</p>
-                  <ul className="mt-1 divide-y">{weak.map(row)}</ul>
+                  <ul className="mt-1 divide-y">
+                    <GrowingList items={weak}>{row}</GrowingList>
+                  </ul>
                 </>
               )}
             </>
@@ -156,7 +153,7 @@ export function ReviewScreen({ plan, icon, skipsUninstaller = false, onCancel, o
         </section>
       </div>
 
-      <footer className="bg-chrome flex shrink-0 items-center gap-3 border-t px-6 py-3">
+      <footer className="bg-pane flex min-h-20 shrink-0 items-center gap-3 border-t px-6 py-3">
         <div className="mr-auto" aria-live="polite">
           <p className="font-semibold tabular-nums">
             {t('review.selected', {
@@ -170,9 +167,12 @@ export function ReviewScreen({ plan, icon, skipsUninstaller = false, onCancel, o
             </p>
           )}
         </div>
-        <Button onPress={onCancel}>{t('review.cancel')}</Button>
+        <Button size="large" onPress={onCancel}>
+          {t('review.cancel')}
+        </Button>
         <Button
           look="primary"
+          size="large"
           isDisabled={!runsUninstaller && chosen.length === 0}
           onPress={() => onConfirm(chosen.map((item) => item.id))}
         >
@@ -218,7 +218,7 @@ function Holes({ plan }) {
 function GroupHeading({ title, badge, isOneWay = false }) {
   const Icon = isOneWay ? ArrowRightToLine : Undo2;
   return (
-    <div className="border-control flex flex-wrap items-center justify-between gap-x-4 border-b pb-2">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 border-b pb-3">
       <h2 className="text-strong font-semibold">{title}</h2>
       <p
         className={`text-small flex items-center gap-1.5 font-medium ${isOneWay ? 'text-warning' : 'text-success'}`}
@@ -233,8 +233,8 @@ function GroupHeading({ title, badge, isOneWay = false }) {
 /**
  * One item with its place, its size and the reason why it is listed.
  *
- * @param {{ item: PlanItem, isTicked: boolean, onChange: (isTicked: boolean) => void }} props
- *   The item, if it is chosen, and what to do when that changes.
+ * @param {{ item: PlanItem, isTicked: boolean, onChange: (id: string, isTicked: boolean) => void }} props
+ *   The item, if it is chosen, and what to do when that changes. The function must stay the same.
  * @returns {import('react').ReactElement} The row.
  */
 function ItemRow({ item, isTicked, onChange }) {
@@ -242,9 +242,13 @@ function ItemRow({ item, isTicked, onChange }) {
   const platform = usePlatform();
   return (
     <li className="flex items-start gap-3 py-2.5">
-      <Checkbox aria-label={item.place} isSelected={isTicked} onChange={onChange} />
+      <Checkbox
+        aria-label={item.place}
+        isSelected={isTicked}
+        onChange={(isNow) => onChange(item.id, isNow)}
+      />
       <div className="min-w-0 flex-1">
-        <p className="font-medium break-words">{item.name}</p>
+        <p className="font-semibold break-words">{item.name}</p>
         <p className="text-caption text-secondary font-mono break-all select-text">{item.place}</p>
         <p className="text-small text-secondary mt-0.5">
           {reasonText(t, item.reason)}
@@ -261,3 +265,5 @@ function ItemRow({ item, isTicked, onChange }) {
     </li>
   );
 }
+
+const Item = memo(ItemRow);

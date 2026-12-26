@@ -1,6 +1,6 @@
 /** @file The window: side bar and the open screen. */
 import { CircleAlert } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from './components/Button.jsx';
 import { Notice } from './components/Notice.jsx';
@@ -15,7 +15,7 @@ import { UpdatesScreen } from './features/updates/UpdatesScreen.jsx';
 import { useUpdates } from './features/updates/useUpdates.js';
 import { HistoryPage } from './features/history/HistoryPage.jsx';
 import { RemovalScreen } from './features/review/RemovalScreen.jsx';
-import { SettingsScreen } from './features/settings/SettingsScreen.jsx';
+import { SettingsDialog } from './features/settings/SettingsDialog.jsx';
 import {
   choosePlan,
   getAppDetails,
@@ -25,6 +25,7 @@ import {
   showAppFolder,
   openUpdatePage,
 } from './lib/ipc.js';
+import { ExpertProvider } from './lib/expert.js';
 import { PlatformProvider } from './lib/platform.js';
 import { applyTheme } from './lib/theme.js';
 
@@ -46,6 +47,7 @@ export function App() {
   const [screen, setScreen] = useState(
     /** @type {import('./components/Sidebar.jsx').ScreenId} */ ('apps'),
   );
+  const [showsSettings, setShowsSettings] = useState(false);
   const [removed, setRemoved] = useState(
     /** @type {import('./features/review/RemovalScreen.jsx').Subject | null} */ (null),
   );
@@ -70,7 +72,7 @@ export function App() {
   useEffect(forgetLeftovers, [forgetLeftovers, settings.isExpert]);
 
   const onWorking = useCallback(
-    /** @param {boolean} isNow If a removal is going on. */
+    /** @type {(isNow: boolean) => void} */
     (isNow) => {
       setWorking(isNow);
       // The removed app must not stay in the list.
@@ -95,6 +97,38 @@ export function App() {
   }, []);
   useEffect(start, [start]);
 
+  const found = { leftovers, cleanup, extensions };
+  const lookedAt = screen === 'cleanup' || screen === 'extensions' ? screen : 'leftovers';
+  const { ticked } = found[lookedAt];
+  // The screens are drawn again only when what they are given changes, so these stay the same.
+  const uninstall = useCallback(
+    /** @type {(app: import('./features/apps/app-list.js').AppItem) => void} */
+    ({ id, name, icon }) => setRemoved({ about: 'app', name, appId: id, icon }),
+    [],
+  );
+  const review = useCallback(() => {
+    setChoosing({ isBusy: true, problem: null });
+    choosePlan(lookedAt, [...ticked]).then(
+      (plan) => {
+        setChoosing({ isBusy: false, problem: null });
+        setRemoved({
+          about: lookedAt,
+          name: plan.appName || t(`about.${lookedAt}.name`),
+          plan,
+        });
+      },
+      (problem) => setChoosing({ isBusy: false, problem: problem.code }),
+    );
+  }, [lookedAt, ticked, t]);
+  const { isExpert } = settings;
+  const expert = useMemo(
+    () => ({
+      isExpert,
+      onChange: (/** @type {boolean} */ isNow) => change({ isExpert: isNow }),
+    }),
+    [isExpert, change],
+  );
+
   if (isBroken) {
     return (
       <main className="flex h-full">
@@ -112,107 +146,101 @@ export function App() {
 
   /** @type {import('./components/Sidebar.jsx').ScreenId | null} */
   const removalScreen = removed && (removed.about === 'app' ? 'apps' : removed.about);
-  const found = { leftovers, cleanup, extensions };
   const newVersion = ownUpdate.check.found?.isNewer && ownUpdate.check.found.newest;
 
-  /**
-   * Lets the engine make a plan of the choice, and opens its review.
-   *
-   * @param {keyof typeof found} about Which scan it is.
-   * @returns {void}
-   */
-  const review = (about) => {
-    setChoosing({ isBusy: true, problem: null });
-    choosePlan(about, [...found[about].ticked]).then(
-      (plan) => {
-        setChoosing({ isBusy: false, problem: null });
-        setRemoved({ about, name: plan.appName || t(`about.${about}.name`), plan });
-      },
-      (problem) => setChoosing({ isBusy: false, problem: problem.code }),
-    );
-  };
   return (
     <PlatformProvider value={info.platform}>
-      <div className="flex h-full">
-        <Sidebar
-          current={screen}
-          onOpen={(id) => {
-            setScreen(id);
-            setChoosing((before) => ({ ...before, problem: null }));
-            // The review and the result wait while another screen is open. Only a second press on
-            // the open screen goes back to the list, and never while a removal is running.
-            if (id === screen && !isWorking) setRemoved(null);
-          }}
-        />
-        <main className="flex min-w-0 flex-1 flex-col">
-          {newVersion && !isLater && screen !== 'settings' && (
-            <NewVersion version={newVersion} onLater={() => setLater(true)} />
-          )}
-          {removed && (
-            <div
-              key={removed.plan?.id ?? removed.appId}
-              className={screen === removalScreen ? 'contents' : 'hidden'}
-            >
-              <RemovalScreen
-                subject={removed}
-                onWorking={onWorking}
-                onHistory={() => {
-                  setScreen('history');
-                  setRemoved(null);
-                }}
-                onClose={() => setRemoved(null)}
-              />
-            </div>
-          )}
-          {screen === 'apps' && screen !== removalScreen && (
-            <AppsScreen
-              list={list}
-              loadDetails={getAppDetails}
-              onOpenFolder={showAppFolder}
-              onRefresh={refresh}
-              onStop={stop}
-              onUninstall={({ id, name, icon }) =>
-                setRemoved({ about: 'app', name, appId: id, icon })
+      <ExpertProvider value={expert}>
+        <div className="flex h-full">
+          <Sidebar
+            current={showsSettings ? 'settings' : screen}
+            version={info.version}
+            onOpen={(id) => {
+              if (id === 'settings') {
+                setShowsSettings(true);
+                return;
               }
-            />
-          )}
-          {screen === 'history' && <HistoryPage onChange={refresh} />}
-          {screen === 'startup' && <StartupPage isBusy={isWorking} />}
-          {(screen === 'leftovers' || screen === 'cleanup' || screen === 'extensions') &&
-            screen !== removalScreen && (
-              <FoundScreen
-                key={screen}
-                feature={screen}
-                list={found[screen].list}
-                ticked={found[screen].ticked}
-                problem={choosing.problem}
-                isBusy={isWorking || choosing.isBusy}
-                onLook={found[screen].look}
-                onStop={found[screen].stop}
-                onTick={found[screen].onTick}
-                onReview={() => review(screen)}
+              setScreen(id);
+              setChoosing((before) => ({ ...before, problem: null }));
+              // The review and the result wait while another screen is open. Only a second press on
+              // the open screen goes back to the list, and never while a removal is running.
+              if (id === screen && !isWorking) setRemoved(null);
+            }}
+          />
+          <main className="flex min-w-0 flex-1 flex-col">
+            {newVersion && !isLater && !showsSettings && (
+              <NewVersion version={newVersion} onLater={() => setLater(true)} />
+            )}
+            {problem && !showsSettings && (
+              <p role="alert" className="text-danger shrink-0 border-b px-5 py-2">
+                {t(`problem.${problem.code}`)}
+              </p>
+            )}
+            {removed && (
+              <div
+                key={removed.plan?.id ?? removed.appId}
+                className={screen === removalScreen ? 'contents' : 'hidden'}
+              >
+                <RemovalScreen
+                  subject={removed}
+                  onWorking={onWorking}
+                  onHistory={() => {
+                    setScreen('history');
+                    setRemoved(null);
+                  }}
+                  onClose={() => setRemoved(null)}
+                />
+              </div>
+            )}
+            {screen === 'apps' && screen !== removalScreen && (
+              <AppsScreen
+                list={list}
+                loadDetails={getAppDetails}
+                onOpenFolder={showAppFolder}
+                onRefresh={refresh}
+                onStop={stop}
+                onUninstall={uninstall}
               />
             )}
-          {screen === 'updates' && (
-            <UpdatesScreen
-              list={updates.list}
-              onLook={updates.look}
-              onStop={updates.stop}
-              onOpen={openUpdatePage}
-            />
-          )}
-          {screen === 'settings' && (
-            <SettingsScreen
-              settings={settings}
-              version={info.version}
-              problem={problem}
-              ownCheck={ownUpdate.check}
-              onOwnLook={ownUpdate.look}
-              onChange={change}
-            />
-          )}
-        </main>
-      </div>
+            {screen === 'history' && <HistoryPage onChange={refresh} />}
+            {screen === 'startup' && <StartupPage isBusy={isWorking} />}
+            {(screen === 'leftovers' || screen === 'cleanup' || screen === 'extensions') &&
+              screen !== removalScreen && (
+                <FoundScreen
+                  key={screen}
+                  feature={screen}
+                  list={found[screen].list}
+                  ticked={found[screen].ticked}
+                  problem={choosing.problem}
+                  isBusy={isWorking || choosing.isBusy}
+                  onLook={found[screen].look}
+                  onStop={found[screen].stop}
+                  onTick={found[screen].onTick}
+                  onReview={review}
+                />
+              )}
+            {screen === 'updates' && (
+              <UpdatesScreen
+                list={updates.list}
+                onLook={updates.look}
+                onStop={updates.stop}
+                onOpen={openUpdatePage}
+              />
+            )}
+          </main>
+        </div>
+        {showsSettings && (
+          <SettingsDialog
+            settings={settings}
+            version={info.version}
+            problem={problem}
+            ownCheck={ownUpdate.check}
+            onOwnLook={ownUpdate.look}
+            onChange={change}
+            onClose={() => setShowsSettings(false)}
+          />
+        )}
+      </ExpertProvider>
     </PlatformProvider>
   );
 }
@@ -221,7 +249,7 @@ export function App() {
  * Reads the settings once, applies them and saves changes. If saving fails, the old settings come
  * back, so that the screen never shows something that is not saved.
  *
- * @returns {{ settings: Settings, problem: EngineProblem | null, change: (next: Settings) => void }}
+ * @returns {{ settings: Settings, problem: EngineProblem | null, change: (part: Partial<Settings>) => void }}
  *   The settings, the last problem, and a way to change them.
  */
 function useSettings() {
@@ -233,9 +261,13 @@ function useSettings() {
   }, []);
   useEffect(() => applyTheme(settings.theme), [settings.theme]);
 
-  /** @param {Settings} next The new settings. */
-  const change = (next) => {
-    const before = settings;
+  const now = useRef(settings);
+  useEffect(() => {
+    now.current = settings;
+  }, [settings]);
+  const change = useCallback((/** @type {Partial<Settings>} */ part) => {
+    const before = now.current;
+    const next = { ...before, ...part };
     setSettings(next);
     saveSettings(next).then(
       (saved) => {
@@ -247,6 +279,6 @@ function useSettings() {
         setProblem(error);
       },
     );
-  };
+  }, []);
   return { settings, problem, change };
 }

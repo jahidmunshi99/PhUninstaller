@@ -195,7 +195,7 @@ The rows of `job_start` for Leftovers, Cleanup and Extensions are `group` (why, 
 
 The rows for Startup are `item` and `summary` (places that could not be read). `startup_set` works only with an id of the newest list. The engine reads the list again first, and refuses if the item is gone or starts something else now. The answer has the state that the system gives afterwards, and a reason if nothing was switched.
 
-The rows for Updates are `update` (an app with a newer version, and who says so) and at the end one `summary`: how many apps are up to date, the names of those that nobody could check, and the services that did not answer. A cancelled check has no `summary`, and the interface then shows nothing.
+The rows for Updates are `update` (an app with a newer version, and who says so) and at the end one `summary`: the apps that are up to date, the names of those that nobody could check, and the services that did not answer. A cancelled check has no `summary`, and the interface then shows nothing.
 
 The rows of `plan_execute` are `step` (`uninstaller`, `files`, `admin`), `item` with the code of the reason if it was left, and at the end perhaps `next`: a new plan with what was left and what was found after the uninstaller. It has new ids and needs its own review.
 

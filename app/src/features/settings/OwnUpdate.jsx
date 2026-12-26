@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/Button.jsx';
-import { Checkbox } from '../../components/Checkbox.jsx';
+import { SettingCard } from './SettingCard.jsx';
+import { Switch } from '../../components/Switch.jsx';
 import { getOwnUpdate, openOwnPage } from '../../lib/ipc.js';
 
 /**
@@ -92,36 +93,49 @@ export function NewVersion({ version, onLater }) {
 /**
  * The switch, and a button to look now.
  *
- * @param {{ isAllowed: boolean, check: OwnCheck, onChange: (isAllowed: boolean) => void, onLook: () => void }} props
- *   If the check at the start is on, what is known, and what to do.
- * @returns {import('react').ReactElement} The section.
+ * @param {{ version: string, isAllowed: boolean, check: OwnCheck, onChange: (isAllowed: boolean) => void, onLook: () => void }} props
+ *   This version, if the check at the start is on, what is known, and what to do.
+ * @returns {import('react').ReactElement} Two cards.
  */
-export function OwnUpdate({ isAllowed, check, onChange, onLook }) {
+export function OwnUpdate({ version, isAllowed, check, onChange, onLook }) {
   const { t } = useTranslation();
   const { phase, found, problem } = check;
   const answer = found && (found.isNewer ? 'newer' : found.newest === null ? 'none' : 'current');
   return (
-    <section className="flex max-w-xl flex-col gap-2">
-      <h2 className="text-strong font-semibold">{t('settings.updates.title')}</h2>
-      <Checkbox isSelected={isAllowed} onChange={onChange}>
-        {t('settings.updates.label')}
-      </Checkbox>
-      <p className="text-secondary">{t('settings.updates.text')}</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button onPress={onLook} isPending={phase === 'looking'}>
-          {t('settings.updates.now')}
-        </Button>
-        {answer === 'newer' && <OpenPage />}
-        <p role="status">
-          {phase === 'looking' && t('settings.updates.looking')}
-          {answer && t(`settings.updates.${answer}`, { version: found?.newest })}
-        </p>
-      </div>
-      {problem && (
-        <p role="alert" className="text-danger">
-          {t(`problem.${problem}`)}
-        </p>
-      )}
-    </section>
+    <>
+      <SettingCard
+        title={t('settings.updates.label')}
+        text={t('settings.updates.text')}
+        control={
+          <Switch
+            aria-label={t('settings.updates.label')}
+            isSelected={isAllowed}
+            onChange={onChange}
+          />
+        }
+      />
+      <SettingCard
+        title={t('settings.updates.title')}
+        text={`${t('settings.version', { version })}. ${t('settings.license')}`}
+        control={
+          <Button onPress={onLook} isPending={phase === 'looking'}>
+            {t('settings.updates.now')}
+          </Button>
+        }
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="status" className="font-semibold">
+            {phase === 'looking' && t('settings.updates.looking')}
+            {answer && t(`settings.updates.${answer}`, { version: found?.newest })}
+          </p>
+          {answer === 'newer' && <OpenPage />}
+        </div>
+        {problem && (
+          <p role="alert" className="text-danger">
+            {t(`problem.${problem}`)}
+          </p>
+        )}
+      </SettingCard>
+    </>
   );
 }

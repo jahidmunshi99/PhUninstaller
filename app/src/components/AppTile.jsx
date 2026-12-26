@@ -8,14 +8,13 @@
  * @returns {import('react').ReactElement} The tile.
  */
 export function AppTile({ name, icon, isLarge = false }) {
-  if (icon) {
-    return <img src={icon} alt="" className={`shrink-0 ${isLarge ? 'size-12' : 'size-7'}`} />;
-  }
+  const size = isLarge ? 'size-28 max-[60rem]:size-16' : 'size-11';
+  if (icon) return <img src={icon} alt="" className={`shrink-0 object-contain ${size}`} />;
   return (
     <span
       aria-hidden
-      className={`bg-accent-soft text-accent flex shrink-0 items-center justify-center font-semibold ${
-        isLarge ? 'rounded-card text-title size-12' : 'rounded-control text-small size-7'
+      className={`bg-hover text-secondary flex shrink-0 items-center justify-center font-bold ${size} ${
+        isLarge ? 'rounded-card text-headline' : 'rounded-control text-strong'
       }`}
     >
       {name.charAt(0)}
