@@ -40,5 +40,3 @@ How to use the app is in the [user guide](docs/13-USER-GUIDE.md). Developers sta
 ## Credits and license
 
 PhUninstaller is released under the [MIT License](LICENSE).
-
-The idea and feature set follow [BHUninstaller](https://github.com/wpexpertinbd/BHUninstaller) by Benjamin Biswas (BiswasHost), also MIT. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). PhUninstaller is a separate project and is not made or endorsed by BiswasHost.
