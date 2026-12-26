@@ -1,6 +1,6 @@
 /** @file Tests for the window without a real engine. */
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import info from '../../tests/ipc/app-info.json';
@@ -546,6 +546,45 @@ test('a stopped check says nothing about any app', async () => {
   expect(screen.queryByText('Harbor Notes')).toBeNull();
 });
 
+test('a new version of PhUninstaller is installed on demand, and a problem changes nothing', async () => {
+  /** @type {((message: object) => void)[]} */
+  const jobs = [];
+  /** @type {unknown[]} */
+  const stopped = [];
+  mockEngine({
+    settings_get: () => ({ theme: 'system', isExpert: false, checksForUpdates: true }),
+    own_update: () => ownUpdate,
+    own_update_install: ({ events }) => {
+      jobs.push((message) => events.onmessage(message));
+      return `job-${jobs.length}`;
+    },
+    job_cancel: ({ jobId }) => {
+      stopped.push(jobId);
+      return null;
+    },
+  });
+  render(<App />);
+  const install = { name: en.settings.updates.install };
+  await userEvent.click(await screen.findByRole('button', install));
+  act(() => jobs[0]?.({ type: 'progress', checked: 40 }));
+  expect(screen.getByText('Downloading, 40 %')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: en.settings.updates.stop }));
+  expect(stopped).toEqual(['job-1']);
+  act(() => jobs[0]?.({ type: 'done', outcome: 'cancelled' }));
+
+  await userEvent.click(screen.getByRole('button', install));
+  act(() => jobs[1]?.({ type: 'failed', error: { code: 'UPDATE_FAILED', detail: '' } }));
+  expect(screen.getByRole('alert')).toHaveTextContent(en.problem.UPDATE_FAILED);
+
+  await userEvent.click(screen.getByRole('button', install));
+  act(() => jobs[2]?.({ type: 'progress', checked: 100 }));
+  act(() => jobs[2]?.({ type: 'done', outcome: 'finished' }));
+  expect(screen.getByText(en.settings.updates.installing)).toBeVisible();
+  // Installing cannot be stopped half way.
+  expect(screen.queryByRole('button', { name: en.settings.updates.stop })).toBeNull();
+  expect(screen.queryByRole('button', install)).toBeNull();
+});
+
 test('a new version of PhUninstaller is only looked for at the start if that is allowed', async () => {
   let asked = 0;
   mockEngine({
@@ -556,9 +595,9 @@ test('a new version of PhUninstaller is only looked for at the start if that is 
     },
   });
   render(<App />);
-  expect(await screen.findByText('Version 1.0.0 is out.')).toBeVisible();
+  expect(await screen.findByText('Version 2.0.0 is out.')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: en.settings.updates.later }));
-  expect(screen.queryByText('Version 1.0.0 is out.')).toBeNull();
+  expect(screen.queryByText('Version 2.0.0 is out.')).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
   expect(screen.getByRole('switch', { name: en.settings.updates.label })).toBeChecked();
   await userEvent.click(screen.getByRole('button', { name: en.settings.updates.now }));

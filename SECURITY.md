@@ -19,4 +19,4 @@ Say what you did, what happened, and which version and operating system you used
 
 ## Supported versions
 
-Only the newest release gets fixes. There is no release yet.
+Only the newest release gets fixes. PhUninstaller says when there is a newer one.

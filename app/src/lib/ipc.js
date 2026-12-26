@@ -236,6 +236,16 @@ export const openUpdatePage = (appId) => call('update_open', v.null(), { appId }
 export const getOwnUpdate = () => call('own_update', ownUpdateSchema);
 
 /**
+ * Loads and installs the newest PhUninstaller. The app then starts again by itself.
+ *
+ * @param {(event: import('./schemas.js').JobEvent) => void} onEvent Gets every message. `progress`
+ *   counts percent.
+ * @returns {Promise<string>} The id of the job.
+ */
+export const installOwnUpdate = (onEvent) =>
+  call('own_update_install', jobIdSchema, { events: channel(onEvent) });
+
+/**
  * Opens the page with the releases of PhUninstaller.
  *
  * @returns {Promise<null>} Nothing. Fails if it did not open.

@@ -61,5 +61,15 @@
       "signingIdentity": "-",
       "hardenedRuntime": true
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "OWNER_KEY_MISSING",
+      "endpoints": [
+        "https://github.com/jahidmunshi99/PhUninstaller/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": { "installMode": "passive" }
+    }
   }
 }

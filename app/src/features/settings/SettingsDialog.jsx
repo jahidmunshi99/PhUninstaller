@@ -24,21 +24,12 @@ const THEMES = /** @type {const} */ (['system', 'light', 'dark']);
  * @param {import('../../lib/schemas.js').Settings} props.settings The settings now.
  * @param {string} props.version Version of the app.
  * @param {import('../../lib/ipc.js').EngineProblem | null} props.problem Why reading or saving failed.
- * @param {import('./OwnUpdate.jsx').OwnCheck} props.ownCheck What is known about newer versions.
- * @param {() => void} props.onOwnLook Asks for a newer version.
+ * @param {import('./OwnUpdate.jsx').Own} props.own What is known about newer versions.
  * @param {(settings: import('../../lib/schemas.js').Settings) => void} props.onChange Saves a change.
  * @param {() => void} props.onClose Closes the dialog.
  * @returns {import('react').ReactElement} The dialog.
  */
-export function SettingsDialog({
-  settings,
-  version,
-  problem,
-  ownCheck,
-  onOwnLook,
-  onChange,
-  onClose,
-}) {
+export function SettingsDialog({ settings, version, problem, own, onChange, onClose }) {
   const { t } = useTranslation();
   return (
     <ModalOverlay
@@ -94,9 +85,8 @@ export function SettingsDialog({
             <OwnUpdate
               version={version}
               isAllowed={settings.checksForUpdates}
-              check={ownCheck}
+              own={own}
               onChange={(checksForUpdates) => onChange({ ...settings, checksForUpdates })}
-              onLook={onOwnLook}
             />
             <FullDiskAccess />
           </div>

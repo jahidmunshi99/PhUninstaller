@@ -26,7 +26,7 @@ pub enum ThemeChoice {
 
 /// All settings. A field that is missing in the file gets its default, and a field from a newer
 /// version is ignored, so that going back to an older version works.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     /// Which colours the window uses.
@@ -35,6 +35,18 @@ pub struct Settings {
     pub is_expert: bool,
     /// If PhUninstaller may ask GitHub for a newer version of itself when it starts.
     pub checks_for_updates: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme: ThemeChoice::default(),
+            is_expert: false,
+            // Without this, most people would never hear of a version that fixes a mistake. It sends
+            // nothing about the user and installs nothing. See docs/decisions/0009.
+            checks_for_updates: true,
+        }
+    }
 }
 
 /// Reads and writes the settings in one folder.
@@ -151,6 +163,15 @@ mod tests {
         fs::create_dir_all(&store.folder).unwrap();
         fs::write(store.file(), r#"{ "theme": "dark", "later": 1 }"#).unwrap();
         assert_eq!(store.load().unwrap().theme, ThemeChoice::Dark);
+    }
+
+    #[test]
+    fn a_no_to_the_check_for_new_versions_stays_a_no() {
+        let (_folder, store) = store();
+        assert!(store.load().unwrap().checks_for_updates);
+        fs::create_dir_all(&store.folder).unwrap();
+        fs::write(store.file(), r#"{ "checksForUpdates": false }"#).unwrap();
+        assert!(!store.load().unwrap().checks_for_updates);
     }
 
     #[test]

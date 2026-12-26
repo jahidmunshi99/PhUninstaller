@@ -3,6 +3,7 @@
 
 pub mod commands;
 pub mod logging;
+pub mod own_update;
 
 use std::error::Error;
 use std::path::PathBuf;
@@ -109,6 +110,8 @@ fn with_commands<R: tauri::Runtime>(
     let plans = Arc::new(Plans::new(Arc::clone(&platform), Arc::clone(&apps)));
     let removals = Removals::new(Arc::clone(&platform), actions, Arc::clone(&plans), &data);
     builder
+        // Its own commands stay closed to the interface: the capabilities do not name them.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(store)
         .manage(Jobs::default())
         .manage(apps)
@@ -135,6 +138,7 @@ fn with_commands<R: tauri::Runtime>(
             commands::system::system_access,
             commands::system::system_open,
             commands::updates::own_update,
+            commands::updates::own_update_install,
             commands::updates::own_update_open,
             commands::updates::update_open,
         ])
@@ -168,7 +172,7 @@ mod tests {
             let folder = tempfile::tempdir().unwrap();
             let platform = FakePlatform {
                 all_users: vec![fake::app("Example", Scope::AllUsers, None)],
-                web: [(RELEASE.into(), r#"{"tag_name":"v1.0.0"}"#.into())].into(),
+                web: [(RELEASE.into(), r#"{"tag_name":"v2.0.0"}"#.into())].into(),
                 files: vec![r"C:\ProgramData\Example\file".into()],
                 ..FakePlatform::default()
             };
@@ -231,7 +235,7 @@ mod tests {
         let app = TestApp::new();
         assert_eq!(
             app.call("settings_get", json!({})),
-            Ok(json!({ "theme": "system", "isExpert": false, "checksForUpdates": false }))
+            Ok(json!({ "theme": "system", "isExpert": false, "checksForUpdates": true }))
         );
         let dark = example("settings");
         assert_eq!(
@@ -257,7 +261,7 @@ mod tests {
         }
         assert_eq!(
             app.call("settings_get", json!({})),
-            Ok(json!({ "theme": "system", "isExpert": false, "checksForUpdates": false }))
+            Ok(json!({ "theme": "system", "isExpert": false, "checksForUpdates": true }))
         );
     }
 
@@ -351,6 +355,11 @@ mod tests {
         let app = TestApp::new();
         assert_eq!(app.call("own_update", json!({})), Ok(example("own-update")));
         assert_eq!(app.call("own_update_open", json!({})), Ok(Value::Null));
+        // The interface cannot go around the engine and ask the plug-in itself.
+        for command in ["check", "download_and_install"] {
+            let command = format!("plugin:updater|{command}");
+            assert!(app.call(&command, json!({})).is_err());
+        }
         let start = json!({ "feature": "updates", "events": "__CHANNEL__:1" });
         assert!(app.call("job_start", start).unwrap().is_string());
         let open = json!({ "appId": "https://example.com" });

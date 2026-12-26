@@ -40,6 +40,9 @@ pub enum ErrorCode {
     RemovalNotFound,
     /// Nobody could be asked for a newer version of PhUninstaller.
     UpdateCheckFailed,
+    /// The new version could not be loaded, has a wrong signature or did not install. The old one
+    /// is still there.
+    UpdateFailed,
     /// The settings file exists but could not be read.
     SettingsUnreadable,
     /// The settings could not be written. The old file is still there.

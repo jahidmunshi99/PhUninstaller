@@ -27,7 +27,7 @@ use crate::features::finder::Finder;
 use crate::features::leftovers::RemovedApp;
 use crate::features::startup::StartupEntry;
 use crate::jobs::JobContext;
-use crate::journal::{Intent, Journal, Journals, Line, Method, write_whole};
+use crate::journal::{Intent, Journal, Journals, Line, Lock, Method, write_whole};
 use crate::model::app::{App, RunState};
 use crate::model::size::Size;
 use crate::model::target::{Hive, RegistryKey, Target};
@@ -183,6 +183,16 @@ impl Removals {
     /// Finds leftovers and things to clear, and turns a choice of them into a plan.
     pub fn finder(&self) -> &Arc<Finder> {
         &self.finder
+    }
+
+    /// Keeps every removal from starting for as long as the answer is held, for example while
+    /// PhUninstaller is replaced by a newer version.
+    ///
+    /// # Errors
+    ///
+    /// `Busy` if a removal is going on, `JournalFailed` if the folder cannot be written.
+    pub fn pause(&self) -> Result<Lock, EngineError> {
+        self.journals.lock()
     }
 
     /// For tests, which should not wait for a made-up uninstaller.

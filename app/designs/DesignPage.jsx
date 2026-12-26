@@ -12,7 +12,7 @@ import { ResultScreen } from '../src/features/review/ResultScreen.jsx';
 import { ReviewScreen } from '../src/features/review/ReviewScreen.jsx';
 import { StartupScreen } from '../src/features/startup/StartupScreen.jsx';
 import { SettingsDialog } from '../src/features/settings/SettingsDialog.jsx';
-import { NOT_ASKED } from '../src/features/settings/OwnUpdate.jsx';
+import { NOT_ASKED, NOT_STARTED } from '../src/features/settings/OwnUpdate.jsx';
 import { UpdatesScreen } from '../src/features/updates/UpdatesScreen.jsx';
 import { NOT_ASKED as NO_UPDATES } from '../src/features/updates/useUpdates.js';
 import { ExpertProvider } from '../src/lib/expert.js';
@@ -239,7 +239,7 @@ function Window({ platform, theme, onTheme }) {
     <ExpertProvider value={{ isExpert, onChange: setExpert }}>
       <div className="flex min-h-0 flex-1">
         <Sidebar
-          version="0.1.0"
+          version="1.0.0"
           current={
             showsSettings ? 'settings' : screen === 'review' || screen === 'result' ? start : screen
           }
@@ -347,9 +347,14 @@ function Window({ platform, theme, onTheme }) {
       {showsSettings && (
         <SettingsDialog
           settings={{ theme, isExpert, checksForUpdates: false }}
-          ownCheck={NOT_ASKED}
-          onOwnLook={() => {}}
-          version="0.1.0"
+          own={{
+            check: NOT_ASKED,
+            install: NOT_STARTED,
+            look: () => {},
+            start: () => {},
+            stop: () => {},
+          }}
+          version="1.0.0"
           problem={null}
           onClose={() => setShowsSettings(false)}
           onChange={(settings) => {

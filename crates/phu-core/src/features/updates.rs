@@ -1,5 +1,5 @@
-//! Newer versions of installed apps, and of PhUninstaller itself. This is the only part that uses
-//! the internet, and only after the user asked for it. It installs nothing.
+//! Newer versions of installed apps, and of PhUninstaller itself. It installs nothing.
+//! The download of a new PhUninstaller is in the desktop app, see `own_update.rs` there.
 
 use std::cmp::Ordering;
 use std::collections::HashMap;

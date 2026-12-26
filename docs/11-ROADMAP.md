@@ -91,16 +91,17 @@ Started on 2026-12-25, on the owner's earlier words to go on with the next work.
 
 ## Phase 7: 1.0 (now)
 
-Started on 2026-12-25 on its own branch, on the owner's earlier words to go on with the next work. They did not approve Phase 7 by its name. Nothing is published before the owner says so.
+Started on 2026-12-25 on its own branch, on the owner's earlier words to go on with the next work. They did not approve Phase 7 by its name. On 2026-12-26 they asked for the release and chose the number 1.0.0, knowing that removing an app was not tried on a real computer yet.
 
-- [x] UPD-01, UPD-02, SET-02 as a check that opens the page, `phu updates`
+- [x] UPD-01, UPD-02, `phu updates`, and SET-02 with updates in one click, see [decision 0009](decisions/0009-updates-with-one-click.md)
 - [x] The questions of the safety review are answered in [05](05-SAFETY-MODEL.md)
 - [x] The installer brings the license texts, and its uninstaller warns about the quarantine
 - [x] Release workflow that makes a draft, [user guide](13-USER-GUIDE.md), form for [test reports](test-reports/README.md)
 - [ ] The owner has seen the Updates screen
 - [ ] The hand tests of all phases on both systems
-- [ ] The owner has decided about signing, updates with one click, and the icon
-- [ ] The owner has agreed to a beta, and then to 1.0
+- [x] The owner has decided for updates with one click
+- [ ] The owner has decided about signing and the icon
+- [x] The owner has agreed to 1.0.0, without a beta
 
 **Ends when:** the release steps in [10](10-BUILD-AND-RELEASE.md) are done and no known bug can lose files.
 

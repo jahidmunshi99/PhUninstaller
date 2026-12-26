@@ -32,6 +32,7 @@ import { applyTheme } from './lib/theme.js';
 /** @typedef {import('./lib/schemas.js').Settings} Settings */
 /** @typedef {import('./lib/ipc.js').EngineProblem} EngineProblem */
 
+// Until the settings are read, nobody is asked for a new version.
 /** @type {Settings} */
 const DEFAULTS = { theme: 'system', isExpert: false, checksForUpdates: false };
 
@@ -169,7 +170,7 @@ export function App() {
           />
           <main className="flex min-w-0 flex-1 flex-col">
             {newVersion && !isLater && !showsSettings && (
-              <NewVersion version={newVersion} onLater={() => setLater(true)} />
+              <NewVersion version={newVersion} own={ownUpdate} onLater={() => setLater(true)} />
             )}
             {problem && !showsSettings && (
               <p role="alert" className="text-danger shrink-0 border-b px-5 py-2">
@@ -234,8 +235,7 @@ export function App() {
             settings={settings}
             version={info.version}
             problem={problem}
-            ownCheck={ownUpdate.check}
-            onOwnLook={ownUpdate.look}
+            own={ownUpdate}
             onChange={change}
             onClose={() => setShowsSettings(false)}
           />

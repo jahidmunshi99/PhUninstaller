@@ -12,6 +12,7 @@
     "allow-job-cancel",
     "allow-job-start",
     "allow-own-update",
+    "allow-own-update-install",
     "allow-own-update-open",
     "allow-plan-choose",
     "allow-plan-create",

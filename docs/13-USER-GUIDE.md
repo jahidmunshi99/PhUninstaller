@@ -1,6 +1,6 @@
 # 13. User guide
 
-How to install and use PhUninstaller. There is no release yet, so this guide describes the test builds of Phase 7.
+How to install and use PhUninstaller. The files are on the [releases page](https://github.com/jahidmunshi99/PhUninstaller/releases/latest).
 
 ## Before you start
 
@@ -61,9 +61,13 @@ Open History, choose the removal and press "Put back". This works for whole remo
 
 ## Internet
 
-PhUninstaller uses the internet only for the Updates screen, and to look for a new version of itself. Both happen only when you press the button. The second one can also run at every start if you switch that on in the settings. Which services are asked is in the [safety model](05-SAFETY-MODEL.md#network-and-privacy).
+PhUninstaller uses the internet only for the Updates screen, and to look for a new version of itself. The Updates screen asks only when you press the button. The second check runs at every start, and you can switch it off in the settings. Which services are asked is in the [safety model](05-SAFETY-MODEL.md#network-and-privacy).
 
-PhUninstaller does not update itself. Download the new version and install it over the old one. History and quarantine stay.
+## Update PhUninstaller
+
+When there is a new version, a line above the screen says so. Press "Update now". PhUninstaller loads it, checks its signature, closes and opens again. On Windows you are asked for administrator rights. History and quarantine stay.
+
+If that does not work, press "Open the page", download the new version and install it over the old one.
 
 ## Command line
 
