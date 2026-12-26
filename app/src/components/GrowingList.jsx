@@ -9,7 +9,7 @@ const STEP = 100;
  * stop the window for seconds. Counts, sums and "choose all" must use the whole list.
  *
  * @template T
- * @param {{ items: readonly T[], children: (item: T) => import('react').ReactNode, as?: 'li' | 'div' }} props
+ * @param {{ items: readonly T[], children: (item: T, index: number) => import('react').ReactNode, as?: 'li' | 'div' }} props
  *   All items, how to draw one, and what the mark at the end is, so that it fits into its parent.
  * @returns {import('react').ReactElement} The rows, without an element around them.
  */
