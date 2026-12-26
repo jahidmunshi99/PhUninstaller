@@ -23,7 +23,7 @@
 +--------+----------------------+---------------------------------------+
 ```
 
-- Blue side bar, 120 px wide, with a small sign (22 px) above the word. The items keep a clear distance, so that the tile of the open one touches no other. The open screen is a white tile. Name and version stand at the bottom.
+- Blue side bar, 104 px wide. Each item is a square of 70 px with a small sign (22 px) above the word, and the open one is white. There are 16 to 24 px between them, depending on the height. In a window lower than 712 px the words do not fit, so squares of 40 px show only the signs, with the names as tooltips. The version stands at the bottom.
 - Every list screen has two sides (`Panes.jsx`): cards on the left, and on the right what is chosen. Without a choice, the right side says what the screen is for.
 - The main button is at the bottom right. "Remove" on Remaining Files, Cleanup and Extensions opens the review and moves nothing.
 - "Select all remaining files" leaves out folders with an unknown owner.
@@ -126,7 +126,7 @@ The light colours follow the owner's screenshots. Some are a little darker, so t
 ## Type, space, icons
 
 - System font: Segoe UI Variable on Windows, SF Pro on macOS. Bangla falls back to Nirmala UI or Kohinoor Bangla.
-- Sizes: 12, 13, 14, 16, 20 and 28 px. Body text 14 px. Numbers in tables use equal widths.
+- Sizes: 11 (side bar only), 12, 13, 14, 16, 20 and 28 px. Body text 14 px. Numbers in tables use equal widths.
 - Space in steps of 4 px. Cards in a list are at least 72 px high.
 - One icon set: Lucide. Every icon has a fixed size.
 - Movement lasts at most 150 ms and is off when the system asks for reduced motion.
