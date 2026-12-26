@@ -40,5 +40,3 @@ Start with [docs/README.md](docs/README.md). AI coding agents start with [AGENTS
 ## Credits and license
 
 PhUninstaller is released under the [MIT License](LICENSE).
-
-The idea and feature set follow [BHUninstaller](https://github.com/wpexpertinbd/BHUninstaller) by Benjamin Biswas (BiswasHost), also MIT. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). PhUninstaller is a separate project and is not made or endorsed by BiswasHost.
