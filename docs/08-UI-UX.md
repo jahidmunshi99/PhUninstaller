@@ -23,7 +23,7 @@
 +--------+----------------------+---------------------------------------+
 ```
 
-- Blue side bar, 120 px wide, with the sign above the word. The open screen is a white tile. Name and version stand at the bottom.
+- Blue side bar, 120 px wide, with a small sign (22 px) above the word. The items keep a clear distance, so that the tile of the open one touches no other. The open screen is a white tile. Name and version stand at the bottom.
 - Every list screen has two sides (`Panes.jsx`): cards on the left, and on the right what is chosen. Without a choice, the right side says what the screen is for.
 - The main button is at the bottom right. "Remove" on Remaining Files, Cleanup and Extensions opens the review and moves nothing.
 - "Select all remaining files" leaves out folders with an unknown owner.
