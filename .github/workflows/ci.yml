@@ -195,12 +195,16 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then
             folder="$(cygpath "$PROGRAMFILES")/PhUninstaller"
             rm "$folder/THIRD-PARTY-LICENSES.txt"
+            logs="$(cygpath "$LOCALAPPDATA")/PhUninstaller/logs"
+            rm "$logs"/*
             .github/scripts/try-update.sh out "$folder/phuninstaller.exe" "$folder/THIRD-PARTY-LICENSES.txt"
-            # The installer starts the new version by itself.
+            # The installer starts the new version by itself. It is stopped only when it has fully
+            # started, because its web view cannot be ended while it is still starting.
             for _ in $(seq 60); do
-              tasklist //FI 'IMAGENAME eq phuninstaller.exe' | grep -q phuninstaller.exe && break
+              grep -qs 'The icons were read' "$logs"/* && break
               sleep 1
             done
+            grep -qE 'The icons were read icons=[1-9]' "$logs"/*
             taskkill //F //T //IM phuninstaller.exe
           else
             app=/Applications/PhUninstaller.app
