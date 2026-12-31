@@ -14,6 +14,7 @@ A decision record says what was chosen, why, and what it costs. Accepted records
 | [0006](0006-elevated-helper.md) | Separate helper for administrator rights, installed for all users | Proposed |
 | [0007](0007-plan-stays-in-engine.md) | The interface sends ids, the engine keeps the plan | Proposed |
 | [0008](0008-layout-of-the-reference.md) | The layout follows the reference app | Accepted 2026-12-26 |
+| [0009](0009-updates-with-one-click.md) | PhUninstaller updates itself with one click | Accepted 2026-12-26 |
 
 ## Questions for the owner
 
@@ -23,7 +24,6 @@ A decision record says what was chosen, why, and what it costs. Accepted records
 | Q3 | JavaScript or TypeScript for the interface? | JavaScript, as in Ph Reader and PhCapture |
 | Q4 | Which name goes in the license? | Jahid Munshi, as in Ph Reader |
 | Q5 | Pay for or apply for code signing? | No. Decide before the beta in Phase 7 |
-| Q6 | Updates of PhUninstaller with one click? | No. It looks for a new version and opens the page. One click needs a key that only you may keep, see [10](../10-BUILD-AND-RELEASE.md#updates-of-phuninstaller-itself) |
 
 ## Form
 

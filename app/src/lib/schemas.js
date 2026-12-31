@@ -49,6 +49,7 @@ export const errorSchema = v.object({
     'JOURNAL_FAILED',
     'REMOVAL_NOT_FOUND',
     'UPDATE_CHECK_FAILED',
+    'UPDATE_FAILED',
     'SETTINGS_UNREADABLE',
     'SETTINGS_NOT_SAVED',
     'INTERNAL',

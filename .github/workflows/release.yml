@@ -33,9 +33,30 @@ jobs:
           fi
           .github/scripts/release-notes.sh "$version"
 
+  key:
+    name: Check the key for updates
+    needs: tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with: { package_json_file: app/package.json }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc }
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: app
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+      - name: The secret key belongs to the key in the app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: .github/scripts/sign.sh "${GITHUB_REF_NAME#v}" LICENSE
+
   checks:
     name: Checks
-    needs: tag
+    needs: [tag, key]
     uses: ./.github/workflows/ci.yml
 
   draft:
@@ -48,8 +69,27 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with: { package_json_file: app/package.json }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc }
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: app
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: test-build-*, merge-multiple: true, path: out }
+      - name: Sign the files and say where they will be
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          address="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          .github/scripts/sign.sh "$version" out/*.exe out/*.app.tar.gz
+          .github/scripts/latest-json.sh "$version" "$address" out | tee latest.json
+          jq -e '.platforms | has("windows-x86_64") and has("darwin-aarch64")' latest.json
+          rm out/*.sig
+          mv latest.json out/
       - name: Make the draft
         env:
           GH_TOKEN: ${{ github.token }}

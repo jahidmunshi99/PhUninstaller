@@ -179,6 +179,7 @@ Every command has a schema on both sides. The engine rejects unknown fields. All
 | `startup_set` | item id, on or off | the state read back from the system | 6 |
 | `update_open` | `appId` | none; opens the page that the engine found for this app, only `https` | 7 |
 | `own_update` | none | the newest released version, or none, and if it is newer | 7 |
+| `own_update_install` | channel | `jobId`; `progress` counts percent, and after `done` the app starts again | 7 |
 | `own_update_open` | none | none; opens the page with the releases | 7 |
 | `system_open` | one of a fixed list of settings pages | none | 2 |
 

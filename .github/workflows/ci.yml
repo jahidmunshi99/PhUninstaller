@@ -132,6 +132,25 @@ jobs:
           codesign -dvvv "$app" 2>&1 | grep -E 'flags=.*adhoc.*runtime'
           codesign --verify --strict --verbose=2 "$app/Contents/MacOS/phu-helper"
           ls -l "$app/Contents/Resources/THIRD-PARTY-LICENSES.txt"
+      - name: Pack the build
+        run: |
+          mkdir out
+          title="PhUninstaller TEST BUILD"
+          name="PhUninstaller-TEST-BUILD-ONLY-${{ matrix.file }}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            title="PhUninstaller"
+            name="PhUninstaller-${GITHUB_REF_NAME#v}-${{ matrix.file }}"
+          fi
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/release/bundle/nsis/*-setup.exe "out/$name.exe"
+          else
+            mkdir dmg
+            ditto "target/release/bundle/macos/PhUninstaller.app" "dmg/PhUninstaller.app"
+            ln -s /Applications dmg/Applications
+            hdiutil create -volname "$title" -srcfolder dmg -format UDZO "out/$name.dmg"
+            # What an installed PhUninstaller loads to update itself.
+            COPYFILE_DISABLE=1 tar -czf "out/$name.app.tar.gz" -C dmg PhUninstaller.app
+          fi
       - name: Install it for all users
         if: runner.os == 'Windows'
         shell: pwsh
@@ -170,6 +189,34 @@ jobs:
           else
             kill "$pid"
           fi
+      - name: Let it update itself
+        timeout-minutes: 10
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            folder="$(cygpath "$PROGRAMFILES")/PhUninstaller"
+            rm "$folder/THIRD-PARTY-LICENSES.txt"
+            logs="$(cygpath "$LOCALAPPDATA")/PhUninstaller/logs"
+            rm "$logs"/*
+            .github/scripts/try-update.sh out "$folder/phuninstaller.exe" "$folder/THIRD-PARTY-LICENSES.txt"
+            # The installer starts the new version by itself. It is stopped only when it has fully
+            # started, because its web view cannot be ended while it is still starting.
+            for _ in $(seq 60); do
+              grep -qs 'The icons were read' "$logs"/* && break
+              sleep 1
+            done
+            grep -qE 'The icons were read icons=[1-9]' "$logs"/*
+            taskkill //F //T //IM phuninstaller.exe
+          else
+            app=/Applications/PhUninstaller.app
+            ditto target/release/bundle/macos/PhUninstaller.app "$app"
+            touch "$app/Contents/Resources/old"
+            .github/scripts/try-update.sh out "$app/Contents/MacOS/phuninstaller" "$app/Contents/Resources/old"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            "$app/Contents/MacOS/phuninstaller" & pid=$!
+            sleep 10
+            kill "$pid"
+            rm -r "$app"
+          fi
       - name: Uninstall it
         if: runner.os == 'Windows'
         shell: pwsh
@@ -191,23 +238,6 @@ jobs:
         timeout-minutes: 5
         shell: pwsh
         run: .github/scripts/task-manager.ps1 target/release/phu.exe
-      - name: Pack the build
-        run: |
-          mkdir out
-          title="PhUninstaller TEST BUILD"
-          name="PhUninstaller-TEST-BUILD-ONLY-${{ matrix.file }}"
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            title="PhUninstaller"
-            name="PhUninstaller-${GITHUB_REF_NAME#v}-${{ matrix.file }}"
-          fi
-          if [ "$RUNNER_OS" = Windows ]; then
-            cp target/release/bundle/nsis/*-setup.exe "out/$name.exe"
-          else
-            mkdir dmg
-            ditto "target/release/bundle/macos/PhUninstaller.app" "dmg/PhUninstaller.app"
-            ln -s /Applications dmg/Applications
-            hdiutil create -volname "$title" -srcfolder dmg -format UDZO "out/$name.dmg"
-          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-build-${{ matrix.file }}

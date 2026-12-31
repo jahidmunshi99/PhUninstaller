@@ -10,6 +10,7 @@ fn main() {
         "job_cancel",
         "job_start",
         "own_update",
+        "own_update_install",
         "own_update_open",
         "plan_choose",
         "plan_create",

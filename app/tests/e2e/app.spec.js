@@ -91,7 +91,7 @@ async function open(page, failing = [], count = 20) {
           return 'removal';
         },
         startup_set: ({ isOn }) => ({ state: isOn ? 'on' : 'off', left: null }),
-        own_update: () => ({ newest: '1.0.0', isNewer: true }),
+        own_update: () => ({ newest: '2.0.0', isNewer: true }),
         history_list: () => past,
         job_cancel: () => null,
         system_access: () => ({ fullDiskAccess: 'missing' }),
@@ -292,9 +292,10 @@ test('newer versions can be read by everyone in the smallest window', async ({ p
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('switch', { name: 'Check for a new version automatically' }).focus();
   await page.keyboard.press('Space');
-  await expect(page.getByText('Version 1.0.0 is out.')).toBeVisible();
+  await expect(page.getByText('Version 2.0.0 is out.')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Applications' }).click();
-  await expect(page.getByText('Version 1.0.0 is out.')).toBeVisible();
+  await expect(page.getByText('Version 2.0.0 is out.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Update now' })).toBeInViewport({ ratio: 1 });
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });

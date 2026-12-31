@@ -1,6 +1,6 @@
 # 10. Build and release
 
-The app builds and the release workflow is ready, but there is no release yet. The owner decides when there is one.
+The files of every version are on the [releases page](https://github.com/jahidmunshi99/PhUninstaller/releases). The owner decides when there is a new one.
 
 ## Tools
 
@@ -65,9 +65,18 @@ Sources, read on 2026-12-24: [Microsoft, code signing options](https://learn.mic
 
 ## Updates of PhUninstaller itself
 
-In 1.0 PhUninstaller only looks for a new version and opens the page with the releases. The user downloads and installs it. The check runs on a click, or at every start if the user switched that on. It reads the newest finished release from GitHub. Drafts and test versions such as `1.0.0-beta.1` are not offered.
+The reasons are in [decision 0009](decisions/0009-updates-with-one-click.md). At the start PhUninstaller asks GitHub for the newest finished release, unless the user switched that off. "Update now" reads `latest.json` of that release, loads the file for the system, checks the signature and the version in it, and installs it. Drafts and test versions such as `1.0.0-beta.1` are not offered.
 
-**Open for the owner: updates with one click.** Tauri's updater can do that. It needs a private key that only the owner may make and keep, with a second copy offline. If the key is lost, existing installations cannot update any more. If it is stolen, somebody else can send them a program. So it is not built before the owner wants it.
+| File of the release | For |
+|---|---|
+| `PhUninstaller-X.Y.Z-windows-x64.exe` | Installing by hand, and the update on Windows |
+| `PhUninstaller-X.Y.Z-macos-apple-silicon.dmg` | Installing by hand |
+| `PhUninstaller-X.Y.Z-macos-apple-silicon.app.tar.gz` | The update on macOS |
+| `latest.json` | The newest version, and the address and signature of each file |
+
+**The key.** The owner makes it once with `pnpm tauri signer generate`, on their own computer. The private part goes into the GitHub secret `TAURI_SIGNING_PRIVATE_KEY`, and if it has a password, that goes into `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. A second copy stays offline. The public part goes into `app/src-tauri/tauri.conf.json`. Changing it later cuts off everybody who has an older version.
+
+The CI updates an installed copy on Windows and macOS with a key that it throws away, and sees that a wrong signature and a file of another version are refused.
 
 ## Versions
 
@@ -79,8 +88,8 @@ Semantic versions. The version is written once in `Cargo.toml`; Tauri reads it f
 2. Hand tests for both systems are recorded.
 3. `CHANGELOG.md` and the status in [03](03-FEATURES.md) are correct.
 4. The owner agrees to the version. The version in `Cargo.toml` and `app/package.json` and the part `## [X.Y.Z]` in `CHANGELOG.md` are on `main`.
-5. A tag `vX.Y.Z` on `main` starts `release.yml`. It stops if the tag is not the version, not on `main`, or has no notes. It runs all checks of the CI and makes a **draft** with the files that passed them and `SHA256SUMS.txt`.
+5. A tag `vX.Y.Z` on `main` starts `release.yml`. It stops if the tag is not the version, not on `main`, or has no notes, or if the secret key does not belong to the key in the app. It runs all checks of the CI, signs the files that passed them, and makes a **draft** with them, `latest.json` and `SHA256SUMS.txt`.
 6. Download the draft's files, compare SHA-256, install on a clean virtual machine, update from the version before.
-7. The owner publishes.
+7. The owner publishes. From that moment installed copies offer the new version.
 
 Older releases stay available. Uninstalling PhUninstaller is part of the hand test.

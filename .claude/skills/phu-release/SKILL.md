@@ -16,6 +16,7 @@ Read first: `docs/10-BUILD-AND-RELEASE.md`. Only the owner publishes and only th
 - [ ] The version is the same in all files.
 - [ ] The owner has agreed to this version by its number. Without that, no tag.
 - [ ] `CHANGELOG.md`, feature status and `THIRD_PARTY_NOTICES.md` are correct.
+- [ ] The key in `tauri.conf.json` is the one of the version before. Another one cuts off everybody who has it.
 - [ ] No secret, private path or personal data is in the repository or the package.
 
 ## The draft

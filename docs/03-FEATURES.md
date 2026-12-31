@@ -138,7 +138,7 @@
 | Id | Feature | Platform | Phase | Status |
 |---|---|---|---|---|
 | SET-01 | Theme: system, light, dark | W M | 1 | built |
-| SET-02 | Update check for PhUninstaller, off until the user turns it on. It opens the page and installs nothing | W M | 7 | built |
+| SET-02 | PhUninstaller looks for a new version of itself at the start, which can be switched off, and installs it after a click | W M | 7 | built |
 | SET-03 | Full Disk Access: what is hidden and how to allow it | M | 2 | built |
 | SET-04 | Expert mode: show folders with an unknown owner, see LEF-02 | W M | 5 | built |
 | CLI-01 | `phu list`, `phu info`, `phu plan`, all read-only, with `--json` | W M | 2 and 3 | built |

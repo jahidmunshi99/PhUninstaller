@@ -50,12 +50,17 @@
     "updates": {
       "title": "This version",
       "label": "Check for a new version automatically",
-      "text": "At every start, PhUninstaller asks GitHub for the newest version number. It sends nothing about you or your apps, and it installs nothing.",
+      "text": "At every start, PhUninstaller asks GitHub for the newest version number. It sends nothing about you or your apps, and it installs nothing before you say so.",
       "now": "Check now",
       "looking": "Asking GitHub",
       "none": "There is no released version yet.",
       "current": "You have the newest version.",
       "newer": "Version {{version}} is out.",
+      "install": "Update now",
+      "loading": "Downloading",
+      "loaded": "Downloading, {{percent}} %",
+      "installing": "Installing. PhUninstaller closes and opens again.",
+      "stop": "Cancel",
       "open": "Open the page",
       "later": "Not now",
       "notOpened": "The browser did not open."
@@ -83,6 +88,7 @@
     "JOURNAL_FAILED": "PhUninstaller could not write down what it does, so it stopped. History shows what was moved until then. Perhaps the disk is full.",
     "REMOVAL_NOT_FOUND": "This removal is not in the history any more.",
     "ONLY_ONE": "A folder with an unknown owner can only be moved alone.",
+    "UPDATE_FAILED": "The new version was not installed. This version still works. Try again, or open the page and install it from there.",
     "UPDATE_CHECK_FAILED": "GitHub did not answer, so it is not known if there is a newer version. Try again later."
   },
   "broken": {
