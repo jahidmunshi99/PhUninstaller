@@ -64,7 +64,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERBQTAzMDJCMDgyQUQ5NjEKUldSaDJTb0lLekNnMnZCYTRyWTl6TjJ4Z3RoSUhpWU45WGtDOUh1WkNOZGZBQTgwV1kySjU2Z3IK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI3Qjc2ODFCRDA5QTY5OEQKUldTTmFaclFHMmkzdHhxdkUwVDgxVHRQM2dDMDhCZTJ4THpucjh4dVpjZUNWTXBJVGRKeUM4OTUK",
       "endpoints": [
         "https://github.com/jahidmunshi99/PhUninstaller/releases/latest/download/latest.json"
       ],
