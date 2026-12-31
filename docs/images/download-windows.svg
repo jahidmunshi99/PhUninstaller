@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="190" height="56" viewBox="0 0 190 56" role="img" aria-label="Download for Windows 11">
+  <rect x="0.5" y="0.5" width="189" height="55" rx="10" fill="#0B5FE8" stroke="#7D8590"/>
+  <path transform="translate(20 16)" fill="#fff" d="M0 0h11.3v11.3H0zM12.7 0H24v11.3H12.7zM0 12.7h11.3V24H0zM12.7 12.7H24V24H12.7z"/>
+  <g fill="#fff" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="58" y="22" font-size="12">Download for</text>
+    <text x="58" y="42" font-size="19" font-weight="600">Windows 11</text>
+  </g>
+</svg>

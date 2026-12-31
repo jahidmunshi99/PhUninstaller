@@ -26,6 +26,7 @@ Read first: `docs/10-BUILD-AND-RELEASE.md`. Only the owner publishes and only th
 3. On clean virtual machines: install, start, uninstall one test app, put it back, update from the version before, uninstall PhUninstaller.
 4. Write the notes: what is new, what is fixed, what is not tested, and that the files are unsigned if they are.
 5. Ask the owner to publish.
+6. After that, put the new version in the download links of `README.md`, and new pictures in `docs/images` if the screens changed. Not earlier, because the links would lead nowhere.
 
 ## Never
 

@@ -102,6 +102,7 @@ Started on 2026-12-25 on its own branch, on the owner's earlier words to go on w
 - [x] The owner has decided for updates with one click
 - [ ] The owner has decided about signing and the icon
 - [x] The owner has agreed to 1.0.0, without a beta
+- [x] 1.0.0 is published, on 2026-12-31
 
 **Ends when:** the release steps in [10](10-BUILD-AND-RELEASE.md) are done and no known bug can lose files.
 
