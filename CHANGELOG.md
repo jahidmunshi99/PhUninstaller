@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The start page of the project has download buttons for Windows and macOS, pictures and the steps to install.
+
 ## [1.0.0] - 2026-12-31
 
 The first release, for Windows 11 and macOS 15.
